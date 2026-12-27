@@ -12,7 +12,7 @@ for (const token of ["function reset()", "function end(", "function enemyAI(", "
   assert.ok(script[1].includes(token), `gameplay safeguard exists: ${token}`);
 }
 const temp = ".elemental-clash-module-check.mjs";
-writeFileSync(temp, script[1].replaceAll("\\\\n", "\\n"));
+writeFileSync(temp, script[1].replaceAll("\\n", "\n"));
 const syntax = spawnSync(process.execPath, ["--check", temp], { encoding: "utf8" });
 unlinkSync(temp);
 assert.equal(syntax.status, 0, syntax.stderr || syntax.stdout);
