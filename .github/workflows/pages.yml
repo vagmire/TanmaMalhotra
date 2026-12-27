@@ -15,7 +15,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4\n        with:\n          node-version: 22\n      - name: Run gameplay smoke tests\n        run: node scripts/smoke-test.mjs\n      - uses: actions/configure-pages@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run gameplay smoke tests
+        run: node scripts/smoke-test.mjs
+      - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
           path: .
