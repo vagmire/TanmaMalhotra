@@ -1,31 +1,28 @@
-# Elemental Clash
+# Elemental Clash · Riftfall
 
-A mobile-first, real-time 3D creature combat prototype.
+A real-time WebGL arena game with two playable creatures, two solo difficulties and a local duel on one device. The original game is on the parent commit of this branch.
 
-## Play locally
-Serve this directory over HTTP (ES modules do not work reliably from file://):
-```bash
-python3 -m http.server 8000
-```
-Then open http://localhost:8000.
+## Play
+Serve this directory over HTTP with `python3 -m http.server 8000`, then visit http://localhost:8000. The repository version loads Three.js r160 from jsDelivr. It requires a network connection and a browser with WebGL. Turn the phone sideways for local two-player.
 
-## Controls
-- Touch: drag the left joystick to move.
-- Hold **Fire** for continuous flame breath.
-- **Flame Wave** launches three fire bolts.
-- **Magma** deals close-range area damage.
-- **Fly** toggles flight; **Shield** blocks attacks from the front.
-- Keyboard: WASD or arrow keys to move; J to breathe fire, K for Flame Wave, L for Magma.
+Choose a creature for P1 and a mode, then enter the arena. Automatic aiming lets you focus on positioning. Avoid incoming attacks by strafing. Keep moving to get inside burst range.
 
-## Deployment
-GitHub Pages is configured to deploy from the Actions workflow in `.github/workflows/pages.yml`.
-The repository owner must enable Pages once:
-1. Open Settings → Pages in this repository.
-2. Under Build and deployment, choose **GitHub Actions** as the source.
-3. Save. The workflow will then deploy on the next push.
+| Action | Solo or P2 | P1 in local duel |
+| --- | --- | --- |
+| Move | Arrows (WASD also works solo) | WASD |
+| Hold breath attack | J | F |
+| Three-shot wave | K | G |
+| Area burst | L | H |
+| Toggle flight | U | R |
+| Toggle shield | I | T |
+| Ultimate at 100% | O | Y |
 
-## Current prototype limitations
-- Cindermaw and Tidemantle are procedural 3D placeholder meshes in this build, not the supplied GLB character models.
-- No skeletal creature animation, multiplayer, sound, or persistent progression yet.
-- Three.js loads from jsDelivr, so gameplay needs an internet connection.
-- Test on the target iPhone/Safari device before treating this as release-ready.
+Use Escape or the pause button to pause or exit to the menu. Touch players have a virtual stick and six buttons each. Shield reduces damage by 80% and prevents attacks. Both flight and shield drain gold stamina. Land and drop your shield to recharge. Damage taken and dealt charges the ultimate percentage. Cindermaw has higher close-range damage. Tidemantle has longer breath range and heals six health per burst. Solo wins are saved in local browser storage when available.
+
+## Development
+Run `node scripts/smoke-test.mjs` for source and syntax checks. Install Playwright and Chromium with `npm install --no-save playwright` and `npx playwright install --with-deps chromium`, then run `node scripts/browser-test.mjs`. The test starts a temporary HTTP server on port 4173.
+
+The existing Pages workflow runs tests before deploying pushes to main. Pages must be enabled with GitHub Actions as the source. Feature branches do not publish automatically.
+
+## Scope
+Both models use original procedural meshes and articulated joints. Audio effects use Web Audio. There are no external character files, online matchmaking, network multiplayer or accounts. Real-device frame rate and Safari compatibility still need testing.
