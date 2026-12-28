@@ -13,18 +13,23 @@ const server = createServer((req, res) => {
     res.end("Not found");
   }
 });
-await new Promise(resolve => server.listen(4173, "127.0.0.1", resolve));
+await new Promise((resolve) => server.listen(4173, "127.0.0.1", resolve));
 
 let browser;
 try {
-  browser = await chromium.launch({ headless: true, args: ["--no-sandbox", "--enable-webgl", "--use-gl=angle", "--use-angle=swiftshader"] });
+  browser = await chromium.launch({
+    headless: true,
+    args: ["--no-sandbox", "--enable-webgl", "--use-gl=angle", "--use-angle=swiftshader"],
+  });
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
   const pageErrors = [];
-  page.on("pageerror", error => pageErrors.push(error.message));
+  page.on("pageerror", (error) => pageErrors.push(error.message));
 
   await page.goto("http://127.0.0.1:4173", { waitUntil: "networkidle", timeout: 45000 });
   await page.waitForSelector("canvas", { timeout: 15000 });
-  const canvasSize = await page.locator("canvas").evaluate(canvas => ({ width: canvas.width, height: canvas.height }));
+  const canvasSize = await page
+    .locator("canvas")
+    .evaluate((canvas) => ({ width: canvas.width, height: canvas.height }));
   assert.ok(canvasSize.width > 0 && canvasSize.height > 0, "3D renderer canvas has a real drawing size");
 
   await page.getByRole("button", { name: "ENTER ARENA" }).click();
@@ -49,10 +54,35 @@ try {
   await page.locator("#reset").click();
   assert.equal(await page.locator("#pht").textContent(), "100 / 100");
   assert.equal(await page.locator("#eht").textContent(), "100 / 100");
+  await page.click("#pause");
+  await page.click("#back");
+  await page.click("#tide");
+  await page.selectOption("#mode", "duo");
+  await page.click("#enter");
+  assert.match(await page.textContent("#pn"), /Tidemantle/);
+  assert.match(await page.textContent("#en"), /Cindermaw/);
+  await page.keyboard.press("k");
+  await page.waitForFunction(() => parseInt(document.querySelector("#pht").textContent) < 100);
+  await page.keyboard.down("f");
+  await page.waitForFunction(() => document.querySelector("#result").textContent === "PLAYER 1 WINS", null, {
+    timeout: 90000,
+  });
+  await page.keyboard.up("f");
+  await page.click("#again");
+  assert.equal(await page.textContent("#eht"), "100 / 100");
+  await page.keyboard.press("Escape");
+  await page.click("#back");
+  await page.selectOption("#mode", "hard");
+  await page.click("#enter");
+  assert.match(await page.textContent("#fire"), /WATER/);
+  await page.click("#wave");
+  await page.waitForFunction(() => parseInt(document.querySelector("#eht").textContent) < 100);
   assert.ok(pageErrors.length === 0, `browser runtime has no uncaught errors: ${pageErrors.join("; ")}`);
 
-  console.log("Elemental Clash browser checks passed: renderer, arena start, flight, shield, fire damage and reset.");
+  console.log(
+    "Elemental Clash browser checks passed: renderer, arena start, flight, shield, fire damage, reset, water, local duel, knockout, rematch and hard mode.",
+  );
 } finally {
   if (browser) await browser.close();
-  await new Promise(resolve => server.close(resolve));
+  await new Promise((resolve) => server.close(resolve));
 }
