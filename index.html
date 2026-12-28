@@ -48,6 +48,19 @@ function v27Mesh(parent,geo,material,x,y,z,sx=1,sy=1,sz=1){const m=new T.Mesh(ge
 for(let row=0;row<5;row++)for(let col=-2;col<=2;col++){const m=v27Mesh(dragon,new T.IcosahedronGeometry(.19,0),row%2?v27Copper:v27Dark,col*.23,1.57-.065*col*col,.62-row*.29,1,.45,1.25);m.rotation.x=-.22;}
 for(const side of [-1,1])for(let i=0;i<3;i++){const tooth=v27Mesh(dragon,new T.ConeGeometry(.047,.17,6),v27Ivory,side*(.15+i*.065),1.29,1.23-i*.07);tooth.rotation.z=Math.PI;const claw=v27Mesh(dragon,new T.ConeGeometry(.065,.23,7),v27Ivory,side*.48+(i-1)*.13,.16,.61);claw.rotation.x=Math.PI/2;v27Mesh(turtle,new T.SphereGeometry(.085,10,7),v27Ivory,side*.34+(i-1)*.12,.15,.62,1,.65,1.2);}
 v27Mesh(turtle,new T.TorusGeometry(.61,.075,10,40),mat(0x154b57),0,1.1,-.64,1,1.2,1);
+// Creature silhouette pass: preserve existing combat rigs and hitboxes.
+const aquaShell=mat(0x234b52),aquaScute=mat(0x397b78),aquaEdge=mat(0xc0a477);
+for(const o of turtle.children){if(o.isMesh&&((o.position.y>2.35&&Math.abs(o.position.x)>.3)||(o.position.z<-.8&&o.scale.y>.4)))o.visible=false;}
+v27Mesh(turtle,new T.SphereGeometry(1,24,18),aquaShell,0,1.12,-.48,.78,.88,.62);
+v27Mesh(turtle,new T.TorusGeometry(.69,.075,10,40),aquaEdge,0,1.12,-.43,1,1.18,1);
+for(let i=0;i<7;i++){const a=i*Math.PI*2/7;const p=v27Mesh(turtle,new T.CylinderGeometry(.23,.26,.085,6),aquaScute,Math.cos(a)*.43,1.12+Math.sin(a)*.49,-.96);p.rotation.x=Math.PI/2;p.rotation.z=a;}
+v27Mesh(turtle,new T.CylinderGeometry(.28,.30,.09,6),aquaScute,0,1.12,-1.10).rotation.x=Math.PI/2;
+const dragonHorn=mat(0xcba77a),dragonFace=mat(0x60271c);
+for(const side of [-1,1]){
+ const horn=v27Mesh(dragon,new T.ConeGeometry(.15,.78,8),dragonHorn,side*.36,2.12,.53);horn.rotation.set(-.48,0,-side*.34);
+ const cheek=v27Mesh(dragon,new T.SphereGeometry(1,16,12),dragonFace,side*.36,1.47,.92,.23,.25,.38);cheek.rotation.y=side*.25;
+ const nostril=v27Mesh(dragon,new T.SphereGeometry(.055,10,8),v27Dark,side*.16,1.48,1.30);nostril.scale.set(1,.65,.7);
+}
 const v27Arena=new T.Group();scene.add(v27Arena);const v27Rock=new T.DodecahedronGeometry(1,0),v27Stone=mat(0x292b35),v27Ember=new T.MeshBasicMaterial({color:0xff7432}),v27Crystal=new T.MeshStandardMaterial({color:0x167d9b,emissive:0x07566d,emissiveIntensity:.8,roughness:.25,metalness:.35});
 for(let i=0;i<24;i++){const a=i*Math.PI/12,r=15.8+Math.sin(i*3.1)*.65,x=Math.cos(a)*r,z=Math.sin(a)*r;const rock=v27Mesh(v27Arena,v27Rock,v27Stone,x,.4,z,.8,1.3+(i%3)*.6,.9);rock.rotation.set(i*.3,i*.8,.2);if(i%3===0)v27Mesh(v27Arena,new T.CylinderGeometry(0,.33,1.6,5),i%2?v27Crystal:v27Ember,x,1.5,z).rotation.z=.22;}
 const v27Geo=new T.BufferGeometry(),v27Pos=new Float32Array(90*3);for(let i=0;i<90;i++){const a=i*2.399,r=8+(i%9)*.9;v27Pos[i*3]=Math.cos(a)*r;v27Pos[i*3+1]=.3+(i%17)*.24;v27Pos[i*3+2]=Math.sin(a)*r;}v27Geo.setAttribute('position',new T.BufferAttribute(v27Pos,3));const v27Motes=new T.Points(v27Geo,new T.PointsMaterial({color:0xffa55b,size:.075,transparent:true,opacity:.7,depthWrite:false}));scene.add(v27Motes);
