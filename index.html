@@ -61,6 +61,14 @@ for(const side of [-1,1]){
  const cheek=v27Mesh(dragon,new T.SphereGeometry(1,16,12),dragonFace,side*.36,1.47,.92,.23,.25,.38);cheek.rotation.y=side*.25;
  const nostril=v27Mesh(dragon,new T.SphereGeometry(.055,10,8),v27Dark,side*.16,1.48,1.30);nostril.scale.set(1,.65,.7);
 }
+// Sculpted silhouette accents, using shared geometry to limit allocation.
+const crestGeo=new T.ConeGeometry(.13,.42,7),crestMat=mat(0xb94b20),finMat=mat(0x247c99),bellyMat=mat(0xd4c3a1);
+for(let i=0;i<5;i++){const z=.55-i*.23;const crest=v27Mesh(dragon,crestGeo,crestMat,0,1.94-i*.065,z,1,1-i*.09,1);crest.rotation.x=-.45;}
+for(const side of [-1,1]){
+ const brow=v27Mesh(dragon,new T.SphereGeometry(1,12,8),v27Dark,side*.30,1.78,1.02,.23,.085,.16);brow.rotation.z=side*.28;
+ const fin=v27Mesh(turtle,new T.SphereGeometry(1,16,10),finMat,side*.68,1.87,.05,.17,.29,.27);fin.rotation.z=-side*.45;
+ for(let i=0;i<3;i++){const ridge=v27Mesh(turtle,new T.SphereGeometry(1,12,8),aquaEdge,side*.26, .76+i*.24,.49,.21,.027,.065);ridge.rotation.z=side*.12;}
+}
 const v27Arena=new T.Group();scene.add(v27Arena);const v27Rock=new T.DodecahedronGeometry(1,0),v27Stone=mat(0x292b35),v27Ember=new T.MeshBasicMaterial({color:0xff7432}),v27Crystal=new T.MeshStandardMaterial({color:0x167d9b,emissive:0x07566d,emissiveIntensity:.8,roughness:.25,metalness:.35});
 for(let i=0;i<24;i++){const a=i*Math.PI/12,r=15.8+Math.sin(i*3.1)*.65,x=Math.cos(a)*r,z=Math.sin(a)*r;const rock=v27Mesh(v27Arena,v27Rock,v27Stone,x,.4,z,.8,1.3+(i%3)*.6,.9);rock.rotation.set(i*.3,i*.8,.2);if(i%3===0)v27Mesh(v27Arena,new T.CylinderGeometry(0,.33,1.6,5),i%2?v27Crystal:v27Ember,x,1.5,z).rotation.z=.22;}
 const v27Geo=new T.BufferGeometry(),v27Pos=new Float32Array(90*3);for(let i=0;i<90;i++){const a=i*2.399,r=8+(i%9)*.9;v27Pos[i*3]=Math.cos(a)*r;v27Pos[i*3+1]=.3+(i%17)*.24;v27Pos[i*3+2]=Math.sin(a)*r;}v27Geo.setAttribute('position',new T.BufferAttribute(v27Pos,3));const v27Motes=new T.Points(v27Geo,new T.PointsMaterial({color:0xffa55b,size:.075,transparent:true,opacity:.7,depthWrite:false}));scene.add(v27Motes);
