@@ -39,9 +39,10 @@ try {
   await page.locator("#fly").click();
 
   const enemyBefore = await page.locator("#eht").textContent();
-  await page.locator("#fire").dispatchEvent("pointerdown", { pointerId: 1, pointerType: "mouse", isPrimary: true, button: 0, buttons: 1, clientX: 10, clientY: 10 });
+  await page.locator("#fire").hover();
+  await page.mouse.down();
   await page.waitForTimeout(4500);
-  await page.locator("#fire").dispatchEvent("pointerup", { pointerId: 1, pointerType: "mouse", isPrimary: true, button: 0, buttons: 0, clientX: 10, clientY: 10 });
+  await page.mouse.up();
   const enemyAfter = Number.parseInt(await page.locator("#eht").textContent(), 10);
   assert.ok(enemyAfter < Number.parseInt(enemyBefore, 10), "holding fire damages Tidemantle");
 
