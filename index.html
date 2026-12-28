@@ -1,48 +1,1414 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><meta name="theme-color" content="#101722"><title>Elemental Clash — 3D Arena</title>
-<style>
-*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101722;color:white;font-family:system-ui;touch-action:none}body{overscroll-behavior:none}canvas{position:fixed;inset:0}canvas{display:block}#hud{position:fixed;inset:0;pointer-events:none;padding:calc(10px + env(safe-area-inset-top)) 10px calc(10px + env(safe-area-inset-bottom));display:flex;flex-direction:column;justify-content:space-between;background:linear-gradient(#0008,transparent 30%,transparent 72%,#0008)}.stats{display:flex;gap:8px;max-width:760px;width:100%;margin:0 auto}.stat{flex:1;min-width:0;background:#091522e8;border:1px solid #ffffff45;border-radius:10px;padding:7px;font-size:clamp(10px,2.5vw,13px)}.track{height:8px;background:#334155;border-radius:9px;overflow:hidden;margin:4px 0}.fill{height:100%;background:#f47727;width:100%}.enemy .fill{background:#29c5e6}#msg{align-self:center;background:#091522df;border:1px solid #ffffff40;border-radius:20px;padding:8px 12px;font-size:12px;margin-top:12px;text-align:center}#bottom{display:flex;align-items:end;justify-content:space-between;gap:8px;pointer-events:auto;width:100%;max-width:760px;margin:0 auto;padding-bottom:max(2px,env(safe-area-inset-bottom))}.stick{width:clamp(76px,23vw,105px);height:clamp(76px,23vw,105px);border:2px solid #ffffff80;border-radius:50%;background:#ffffff20;position:relative;touch-action:none;flex:none}.knob{position:absolute;left:29px;top:29px;width:44px;height:44px;border-radius:50%;background:#dce7f0dd;border:2px solid white;pointer-events:none}.buttons{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;width:min(68vw,360px);max-width:360px}button{min-height:clamp(42px,8vh,52px);border:1px solid #ffffff60;border-radius:10px;padding:7px 3px;background:#203b55;color:white;font-size:clamp(9px,2.6vw,12px);font-weight:800;touch-action:manipulation;white-space:normal;line-height:1.15}button:active,button.on{filter:brightness(1.5);border-color:#ffd18a}#start{position:fixed;z-index:5;inset:0;display:grid;place-items:center;padding:20px;background:radial-gradient(ellipse,#263e52,#080e17 80%)}.card{max-width:420px;width:100%;background:#0c1b2b;border:1px solid #ffffff44;border-radius:20px;padding:22px;text-align:center}.card h1{margin:0 0 8px}.card p{font-size:13px;line-height:1.5;color:#c8d5e1}.card button{width:100%;background:#98451f;font-size:14px;margin-top:8px}@media(max-width:390px){.stick{width:92px;height:92px}.knob{left:24px;top:24px;width:40px;height:40px}.buttons{grid-template-columns:repeat(3,minmax(58px,1fr))}}@media(orientation:landscape) and (max-height:500px){.stick{width:78px;height:78px}.knob{left:18px;top:18px;width:38px;height:38px}button{min-height:36px;padding:4px 2px}#hud{padding:5px 8px}}
-</style></head><body><div id="hud"><div class="stats"><div class="stat"><b style="color:#ffad70">CINDERMAW</b><div class="track"><div id="ph" class="fill"></div></div><span id="pht">100 / 100</span></div><div class="stat enemy"><b style="color:#74e7f6">TIDEMANTLE · AI</b><div class="track"><div id="eh" class="fill"></div></div><span id="eht">100 / 100</span></div></div><div id="msg">Enter the arena to begin.</div><div id="bottom"><div><div class="stick" id="stick"><div class="knob" id="knob"></div></div><small>MOVE</small></div><div class="buttons"><button id="fire">🔥 FIRE · HOLD</button><button id="wave">🌊 FLAME WAVE</button><button id="magma">💥 MAGMA</button><button id="fly">🪽 FLY OFF</button><button id="shield">🛡️ SHIELD OFF</button><button id="reset">↻ RESET</button></div></div></div>
-<div id="start"><div class="card"><h1>ELEMENTAL CLASH</h1><p>Take control of Cindermaw in a volcanic arena. Fight Tidemantle using fire breath, flame waves, magma, flight and a frontal shield.</p><button id="enter">ENTER ARENA</button></div></div>
-<script type="module">
-import * as T from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
-const $=id=>document.getElementById(id),scene=new T.Scene();scene.background=new T.Color(0x83b9dc);scene.fog=new T.Fog(0x83b9dc,38,90);
-const camera=new T.PerspectiveCamera(48,innerWidth/innerHeight,.1,140),renderer=new T.WebGLRenderer({antialias:true, powerPreference:"high-performance"});renderer.setPixelRatio(Math.min(devicePixelRatio,1.35));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;document.body.appendChild(renderer.domElement);
-scene.add(new T.HemisphereLight(0xdaf0ff,0x392016,2.0));const sun=new T.DirectionalLight(0xffe0a6,2.8);sun.position.set(-7,13,8);sun.castShadow=true;scene.add(sun);
-const mat=(c,e=0)=>new T.MeshStandardMaterial({color:c,roughness:.68,emissive:e,emissiveIntensity:.35});
-const skyDome=new T.Mesh(new T.SphereGeometry(110,24,16),new T.MeshBasicMaterial({color:0x82bce4,side:T.BackSide}));scene.add(skyDome);const floor=new T.Mesh(new T.CylinderGeometry(14,15,.6,64),mat(0x414347));floor.position.y=-.35;floor.receiveShadow=true;scene.add(floor);const inner=new T.Mesh(new T.CylinderGeometry(10.5,10.5,.12,64),mat(0x62605a));inner.position.y=.02;scene.add(inner);const rim=new T.Mesh(new T.TorusGeometry(10.4,.13,8,100),mat(0xf06b25,0x722500));rim.rotation.x=Math.PI/2;rim.position.y=.1;scene.add(rim);
-for(let i=0;i<24;i++){let a=i*Math.PI/12,h=2.3+Math.random()*2.2,o=new T.Mesh(new T.ConeGeometry(.7,h,5),mat(0x555052));o.position.set(Math.cos(a)*13.2,h/2-.2,Math.sin(a)*13.2);scene.add(o)}
-// Stadium tiers, pillars and distant cloud banks create a readable battle venue.
-for(let row=0;row<3;row++){const tier=new T.Mesh(new T.TorusGeometry(15.2+row*.9,.48,8,96),mat(row%2?0x344d67:0x25394f));tier.rotation.x=Math.PI/2;tier.position.y=1.2+row*.85;scene.add(tier)}
-for(let i=0;i<32;i++){const a=i*Math.PI/16;const pillar=new T.Mesh(new T.CylinderGeometry(.22,.32,3.1,8),mat(0x9b7956));pillar.position.set(Math.cos(a)*16.5,2.4,Math.sin(a)*16.5);scene.add(pillar)}
-for(let i=0;i<9;i++){const cloud=new T.Group();for(let j=0;j<4;j++){const puff=new T.Mesh(new T.SphereGeometry(1.2+Math.random()*.55,10,8),new T.MeshBasicMaterial({color:0xf1f7fb}));puff.position.set(j*1.1,Math.random()*.5,Math.random()*.4);cloud.add(puff)}cloud.position.set(-34+i*8,12+Math.sin(i)*3,-34-(i%3)*8);cloud.scale.setScalar(1.1);scene.add(cloud)}
-function beast(fire){const g=new T.Group(),body=mat(fire?0x78351f:0x155d76),accent=mat(fire?0xe86b22:0x31a1b8,fire?0x762500:0x06465a);function ball(m,x,y,z,sx,sy,sz){let o=new T.Mesh(new T.SphereGeometry(1,16,12),m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);o.castShadow=true;g.add(o)}const torso=new T.Mesh(new T.IcosahedronGeometry(1,1),body);torso.position.set(0,1,0);torso.scale.set(fire?1.08:1.12,.72,1.22);torso.castShadow=true;g.add(torso);ball(accent,0,1.55,.72,.46,.38,.55);
-// angular brow, muzzle and visible feet break up the toy-ball silhouette
-ball(body,0,1.32,1.02,.34,.22,.32);for(const s of [-1,1]){const brow=new T.Mesh(new T.ConeGeometry(.12,.34,5),accent);brow.position.set(s*.27,1.82,.9);brow.rotation.z=s*.55;g.add(brow)}for(const s of [-1,1]){ball(body,s*.48,.48,.05,.2,.42,.23);ball(accent,s*.9,1.42,-.25,.16,.72,.34);ball(body,s*.48,.22,.28,.28,.18,.38);if(fire){let horn=new T.Mesh(new T.ConeGeometry(.16,.58,6),accent);horn.position.set(s*.34,2.03,.65);horn.rotation.z=-s*.25;g.add(horn)}}if(fire){let tail=new T.Mesh(new T.ConeGeometry(.24,1.35,7),accent);tail.position.set(0,.72,-1.35);tail.rotation.x=-Math.PI/2;g.add(tail);for(const s of [-1,1]){let wing=new T.Mesh(new T.ConeGeometry(.65,1.5,5),body);wing.position.set(s*.88,1.65,-.2);wing.rotation.z=s*-.8;wing.rotation.x=-.4;g.add(wing)}}else{ball(accent,0,.48,-.95,1.12,.28,.48);for(let i=-1;i<=1;i++){let fin=new T.Mesh(new T.ConeGeometry(.18,.65,5),accent);fin.position.set(i*.42,1.55,-.55);fin.rotation.x=-.35;g.add(fin)}}return g}
-const player=beast(true),enemy=beast(false);scene.add(player,enemy);player.position.set(-4,0,2);enemy.position.set(4,0,-2);
-const breath=new T.Group();for(const [r,h,c,op] of [[1.05,5.8,0xff6a1a,.34],[.55,5.2,0xffd05a,.52]]){let o=new T.Mesh(new T.ConeGeometry(r,h,20,1,true),new T.MeshBasicMaterial({color:c,transparent:true,opacity:op,side:T.DoubleSide,depthWrite:false}));o.rotation.x=Math.PI/2;o.position.z=h/2;breath.add(o)}breath.visible=false;scene.add(breath);
-const shieldMesh=new T.Mesh(new T.SphereGeometry(1,24,16,0,Math.PI),new T.MeshBasicMaterial({color:0x48dcff,transparent:true,opacity:.38,side:T.DoubleSide}));shieldMesh.scale.set(1.1,1.1,.3);shieldMesh.visible=false;scene.add(shieldMesh);
-let php=100,ehp=100,active=false,ended=false,fireHeld=false,shield=false,flying=false,joy={x:0,y:0},shots=[],effects=[],flames=[],waveCD=0,magmaCD=0,enemyTimer=.8,wind=0,windKind='';const clock=new T.Clock();
-function say(s){$('msg').textContent=s}
-// Lightweight pooled flame particles: animated hot cores, fading embers and smoke.
-const flameGeo=new T.BufferGeometry(),flamePos=new Float32Array(360*3),flameCol=new Float32Array(360*3);flameGeo.setAttribute("position",new T.BufferAttribute(flamePos,3));flameGeo.setAttribute("color",new T.BufferAttribute(flameCol,3));const flameMat=new T.PointsMaterial({size:.23,vertexColors:true,transparent:true,opacity:.95,depthWrite:false,blending:T.AdditiveBlending});const flameCloud=new T.Points(flameGeo,flameMat);flameCloud.frustumCulled=false;scene.add(flameCloud);for(let i=0;i<360;i++)flames.push({life:0,pos:new T.Vector3(),vel:new T.Vector3(),hot:false});let flameCursor=0;function emitFlame(origin,dir,count=7){for(let n=0;n<count;n++){const p=flames[flameCursor++%flames.length];p.life=.25+Math.random()*.42;p.hot=Math.random()>.28;p.pos.copy(origin).add(new T.Vector3((Math.random()-.5)*.42,(Math.random()-.5)*.35,(Math.random()-.5)*.42));p.vel.copy(dir).multiplyScalar(3+Math.random()*3).add(new T.Vector3((Math.random()-.5)*1.5,Math.random()*1.4,(Math.random()-.5)*1.5))}}function tickFlames(dt){const pa=flameGeo.attributes.position,ca=flameGeo.attributes.color;for(let i=0;i<flames.length;i++){const p=flames[i];if(p.life>0){p.life-=dt;p.pos.addScaledVector(p.vel,dt);p.vel.y+=1.8*dt;pa.setXYZ(i,p.pos.x,p.pos.y,p.pos.z);const fade=Math.max(0,p.life/.67);ca.setXYZ(i,p.hot?1:fade,.18+fade*.48,.025+fade*.08)}else{pa.setXYZ(i,0,-200,0);ca.setXYZ(i,0,0,0)}}pa.needsUpdate=true;ca.needsUpdate=true}function bars(){$('ph').style.width=php+'%';$('eh').style.width=ehp+'%';$('pht').textContent=Math.ceil(php)+' / 100';$('eht').textContent=Math.ceil(ehp)+' / 100'}
-function aim(){let d=new T.Vector3(enemy.position.x-player.position.x,0,enemy.position.z-player.position.z);return d.normalize()}function effect(x,z,c){let m=new T.Mesh(new T.TorusGeometry(.4,.07,6,24),new T.MeshBasicMaterial({color:c,transparent:true,opacity:.9}));m.rotation.x=Math.PI/2;m.position.set(x,.2,z);scene.add(m);effects.push({mesh:m,t:.45})}
-function projectile(owner,dir,kind){let water=kind==='water',c=water?0x54e5ff:0xff7925,core=new T.Mesh(new T.IcosahedronGeometry(water?.32:.23,1),new T.MeshBasicMaterial({color:c,emissive:c,emissiveIntensity:water?1.1:.8})),halo=new T.Mesh(new T.TorusGeometry(water?.42:.3,.045,6,18),new T.MeshBasicMaterial({color:water?0xb9f8ff:0xffd06a,transparent:true,opacity:.8}));halo.rotation.x=Math.PI/2;let m=new T.Group();m.add(core,halo);m.position.set(owner.position.x,1.2,owner.position.z);scene.add(m);shots.push({mesh:m,dir:dir.clone().normalize(),kind,life:3,damage:water?15:9,spin:0})}
-function end(s){if(ended)return;active=false;ended=true;fireHeld=false;breath.visible=false;shieldMesh.visible=false;fire.classList.remove("on");say(s+' · Reset to play again.')}
-function wave(){if(!active||waveCD>0)return say('Flame Wave recharging.');waveCD=3;let d=aim();player.rotation.y=Math.atan2(d.x,d.z);for(let i=-1;i<=1;i++){let v=d.clone();v.x+=i*.18;projectile(player,v,'fire')}say('Flame Wave launched!')}
-function magma(){if(!active||magmaCD>0)return say('Magma Burst recharging.');magmaCD=4;effect(player.position.x,player.position.z,0xff7020);if(player.position.distanceTo(enemy.position)<4.8){ehp=Math.max(0,ehp-25);effect(enemy.position.x,enemy.position.z,0xffb23c);say('Magma Burst hit for 25!')}else say('Too far away — Magma Burst missed.');bars();if(ehp<=0)end('CINDERMAW WINS!')}
-function enemyAI(dt){let d=new T.Vector3(player.position.x-enemy.position.x,0,player.position.z-enemy.position.z),dist=d.length()||1;d.normalize();enemy.rotation.y=Math.atan2(d.x,d.z);enemyTimer-=dt;if(wind>0&&((wind-=dt)<=0)){if(windKind==='melee'&&dist<3&&!flying){let toEnemy=new T.Vector3(enemy.position.x-player.position.x,0,enemy.position.z-player.position.z).normalize(),front=new T.Vector3(Math.sin(player.rotation.y),0,Math.cos(player.rotation.y));if(shield&&front.dot(toEnemy)>.25){effect(player.position.x,player.position.z,0x48dcff);say('Shield blocked the strike!')}else{php=Math.max(0,php-14);say('Tidemantle hit Cindermaw!')}}else if(windKind==='ranged'){projectile(enemy,d,'water');say('Water bolt incoming — dodge or shield!')}else say('Tidemantle missed!');bars();if(php<=0)end('TIDEMANTLE WINS!')}
-if(enemyTimer<=0&&wind<=0){windKind=dist<3?'melee':'ranged';wind=windKind==='melee'?.72:.95;enemyTimer=1.85;say(windKind==='melee'?'Tidemantle raises its claws — dodge or shield!':'Tidemantle gathers a WATER BLAST — dodge or block!')}if(dist>2.25){enemy.position.x+=d.x*1.55*dt;enemy.position.z+=d.z*1.55*dt}}
-function reset(){php=ehp=100;player.position.set(-4,0,2);enemy.position.set(4,0,-2);shots.forEach(s=>scene.remove(s.mesh));shots=[];effects.forEach(s=>scene.remove(s.mesh));effects=[];flames.forEach(p=>p.life=0);waveCD=magmaCD=0;enemyTimer=.8;wind=0;windKind="";joy.x=joy.y=0;shield=flying=fireHeld=false;ended=false;active=true;breath.visible=shieldMesh.visible=false;fire.classList.remove("on");knob.style.transform="translate(0,0)";buttons();bars();say("Fight! Tidemantle is approaching.")}
-function buttons(){$('fly').textContent='🪽 FLY '+(flying?'ON':'OFF');$('shield').textContent='🛡️ SHIELD '+(shield?'ON':'OFF');$('fly').classList.toggle('on',flying);$('shield').classList.toggle('on',shield)}
-function update(dt){if(!active)return;waveCD=Math.max(0,waveCD-dt);magmaCD=Math.max(0,magmaCD-dt);let kx=(keys['d']||keys['arrowright']?1:0)-(keys['a']||keys['arrowleft']?1:0),ky=(keys['s']||keys['arrowdown']?1:0)-(keys['w']||keys['arrowup']?1:0);let x=joy.x+kx,y=joy.y+ky,n=Math.hypot(x,y);if(n>1){x/=n;y/=n}player.position.x=T.MathUtils.clamp(player.position.x+x*5*dt,-9,9);player.position.z=T.MathUtils.clamp(player.position.z+y*5*dt,-9,9);if(Math.hypot(x,y)>.12)player.rotation.y=Math.atan2(x,y);player.position.y=flying?.75+Math.sin(performance.now()*.008)*.12:0;
-if(fireHeld){let d=aim();player.rotation.y=Math.atan2(d.x,d.z);breath.visible=true;breath.position.set(player.position.x,1.05+(flying?.75:0),player.position.z);breath.rotation.y=player.rotation.y;let dist=player.position.distanceTo(enemy.position),front=new T.Vector3(Math.sin(player.rotation.y),0,Math.cos(player.rotation.y));if(dist<6.5&&front.dot(d)>.72){ehp=Math.max(0,ehp-23*dt);emitFlame(new T.Vector3(player.position.x,1.2+(flying?.75:0),player.position.z),d,8);if(Math.random()<.08)effect(enemy.position.x,enemy.position.z,0xff9b2e)}}else breath.visible=false;if(ehp<=0){bars();end('CINDERMAW WINS!');return}
-shieldMesh.visible=shield;if(shield){shieldMesh.position.set(player.position.x+Math.sin(player.rotation.y)*.8,player.position.y+1.05,player.position.z+Math.cos(player.rotation.y)*.8);shieldMesh.rotation.y=player.rotation.y}
-enemyAI(dt);if(!active)return;for(let s of shots){s.mesh.position.x+=s.dir.x*(s.kind==='water'?6.5:10)*dt;s.mesh.position.z+=s.dir.z*(s.kind==='water'?6.5:10)*dt;s.mesh.rotation.y+=dt*4;s.mesh.rotation.x+=dt*2;s.life-=dt;let target=s.kind==='water'?player:enemy;if(s.mesh.position.distanceTo(new T.Vector3(target.position.x,1,target.position.z))<.85){if(s.kind==='water'){let from=new T.Vector3(enemy.position.x-player.position.x,0,enemy.position.z-player.position.z).normalize(),f=new T.Vector3(Math.sin(player.rotation.y),0,Math.cos(player.rotation.y));if(shield&&f.dot(from)>.2)say('Shield blocked the water bolt!');else if(!flying){php=Math.max(0,php-s.damage);say('Water bolt hit Cindermaw!');if(php<=0)end('TIDEMANTLE WINS!')}}else{ehp=Math.max(0,ehp-s.damage);say('Flame Wave hit Tidemantle!');if(ehp<=0)end('CINDERMAW WINS!')}effect(target.position.x,target.position.z,s.kind==='water'?0x43dcff:0xff8a29);s.life=0}}
-shots=shots.filter(s=>{if(s.life<=0){scene.remove(s.mesh);return false}return true});effects.forEach(e=>{e.t-=dt;e.mesh.scale.multiplyScalar(1.08);e.mesh.material.opacity=Math.max(0,e.t/.45)});effects=effects.filter(e=>{if(e.t<=0){scene.remove(e.mesh);return false}return true});bars();if(ehp<=0)end('CINDERMAW WINS!')}
-function loop(){requestAnimationFrame(loop);let dt=Math.min(clock.getDelta(),.04);update(dt);tickFlames(dt);if(active){let dest=new T.Vector3(player.position.x-6,7.2,player.position.z+10);camera.position.lerp(dest,.055);camera.lookAt(player.position.x,1.1,player.position.z)}renderer.render(scene,camera)}
-$('enter').onclick=()=>{$('start').style.display='none';if(!active)reset()};$('reset').onclick=reset;$('wave').onclick=wave;$('magma').onclick=magma;$('fly').onclick=()=>{if(active){flying=!flying;buttons();say(flying?'Cindermaw takes flight.':'Cindermaw lands.')}};$('shield').onclick=()=>{if(active){shield=!shield;buttons();say(shield?'Front shield raised.':'Shield lowered.')}};const fire=$('fire');fire.onpointerdown=e=>{e.preventDefault();if(active){fireHeld=true;fire.classList.add("on");fire.setPointerCapture?.(e.pointerId)}};["pointerup","pointercancel","lostpointercapture"].forEach(ev=>fire.addEventListener(ev,()=>{fireHeld=false;fire.classList.remove("on")}));addEventListener("pointerup",()=>{fireHeld=false;fire.classList.remove("on")});
-const stick=$('stick'),knob=$('knob');let pid=null;function setJoy(e){let r=stick.getBoundingClientRect(),x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height/2,l=Math.hypot(x,y),m=34;if(l>m){x=x/l*m;y=y/l*m}joy.x=x/m;joy.y=y/m;knob.style.transform='translate('+x+'px,'+y+'px)'}stick.onpointerdown=e=>{pid=e.pointerId;stick.setPointerCapture(pid);setJoy(e)};stick.onpointermove=e=>{if(pid===e.pointerId)setJoy(e)};function release(){pid=null;joy.x=joy.y=0;knob.style.transform='translate(0,0)'}stick.onpointerup=release;stick.onpointercancel=release;
-addEventListener('keydown',e=>{if(e.key==='ArrowUp'||e.key==='ArrowDown'||e.key==='ArrowLeft'||e.key==='ArrowRight')e.preventDefault();keys[e.key]=true});const keys={};addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.key.toLowerCase()==='j')fireHeld=true;if(e.key.toLowerCase()==='k')wave();if(e.key.toLowerCase()==='l')magma()});addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false;if(e.key.toLowerCase()==='j')fireHeld=false});
-addEventListener("blur",()=>{fireHeld=false;release()});document.addEventListener("visibilitychange",()=>{if(document.hidden){fireHeld=false;release()}});addEventListener("resize",()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.35))});bars();loop();
-</script></body></html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1,viewport-fit=cover"
+  />
+  <title>Elemental Clash · Riftfall</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+    body {
+      margin: 0;
+      background: #101121;
+      color: #fff9ea;
+      font: 600 14px system-ui;
+      overflow: hidden;
+      text-align: center;
+      --gold: #ffe2a2;
+      --hot: #ff9050;
+      --sea: #64eaff;
+    }
+    canvas,
+    .layer {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+    canvas {
+      z-index: -2;
+    }
+    .layer {
+      pointer-events: none;
+    }
+    button,
+    select,
+    #stick,
+    .pad {
+      pointer-events: auto;
+      cursor: pointer;
+    }
+    button,
+    select {
+      color: inherit;
+      background: #0c1020de;
+      border: 1px solid #ffffff50;
+      padding: 12px 17px;
+      font: 700 12px system-ui;
+      letter-spacing: 1px;
+      border-radius: 5px;
+    }
+    button:hover,
+    select:hover {
+      border-color: white;
+    }
+    button:active,
+    .pressed {
+      filter: brightness(1.55);
+      transform: scale(0.96);
+    }
+    #start {
+      background: linear-gradient(#07071ac9, transparent 37%, transparent 57%, #060717f5 91%);
+    }
+    .top {
+      position: absolute;
+      top: 6%;
+      width: 100%;
+    }
+    small {
+      font: 700 10px system-ui;
+      letter-spacing: 4px;
+      color: var(--gold);
+    }
+    h1 {
+      font: 700 clamp(29px, min(7vw, 10vh), 104px)/1 Georgia;
+      letter-spacing: -0.04em;
+      text-shadow: 0 4px 22px #040617;
+      margin: 10px 0;
+    }
+    #sound {
+      position: fixed;
+      top: max(10px, env(safe-area-inset-top));
+      right: 12px;
+      z-index: 5;
+      padding: 8px;
+      font-size: 10px;
+    }
+    .bottom {
+      position: absolute;
+      width: 100%;
+      bottom: max(4%, env(safe-area-inset-bottom));
+    }
+    .row {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 10px;
+    }
+    .pick {
+      min-width: min(235px, 43vw);
+      font: 700 clamp(15px, 2vw, 24px) Georgia;
+      background: linear-gradient(#140f1dc7, #150e19);
+      border-bottom: 3px solid currentColor;
+    }
+    .pick span {
+      display: block;
+      font: 700 10px system-ui;
+      letter-spacing: 2px;
+      margin-top: 5px;
+    }
+    #lava {
+      color: var(--hot);
+    }
+    #tide {
+      color: var(--sea);
+    }
+    .pick[aria-pressed="false"] {
+      opacity: 0.75;
+      border-color: #fff3;
+    }
+    .pick[aria-pressed="true"] {
+      box-shadow: inset 0 -18px 40px -30px currentColor;
+    }
+    .gold {
+      background: linear-gradient(110deg, #ffeabc, #eeb469);
+      color: #221629;
+      border-color: #fff2c2;
+      letter-spacing: 2px;
+    }
+    #enter {
+      min-width: min(230px, 42vw);
+    }
+    #setup {
+      margin: 14px 0 10px;
+    }
+    #help,
+    #hint {
+      font-size: 12px;
+      color: #e0ddec;
+      margin: 8px auto;
+      max-width: 94%;
+    }
+    #hud {
+      display: none;
+      background: linear-gradient(#080719b5, transparent 19%, transparent 74%, #0807199e);
+    }
+    #meters {
+      width: min(78vw, 950px);
+      margin: max(14px, env(safe-area-inset-top)) auto 0;
+      display: flex;
+      gap: 3vw;
+    }
+    .meter {
+      width: 50%;
+      text-align: left;
+      text-shadow: 0 1px 4px black;
+    }
+    .meter:last-child {
+      text-align: right;
+    }
+    .meter:last-child i {
+      float: right;
+    }
+    .track {
+      background: #110e1cbb;
+      height: 12px;
+      margin: 5px 0;
+      overflow: hidden;
+      transform: skewX(-15deg);
+      border: 1px solid #ffffff66;
+    }
+    .track i {
+      display: block;
+      height: 100%;
+      background: currentColor;
+    }
+    .mp {
+      height: 5px;
+      color: #ffdf94;
+      border: 0;
+    }
+    #msg {
+      margin: 8px;
+      text-shadow: 0 2px 4px black;
+    }
+    #pause {
+      position: absolute;
+      left: 10px;
+      top: max(10px, env(safe-area-inset-top));
+      padding: 8px;
+    }
+    #stick,
+    .pad {
+      position: absolute;
+      width: clamp(86px, 16vmin, 150px);
+      aspect-ratio: 1;
+      bottom: 7%;
+      left: 5%;
+      border-radius: 100%;
+      background: #10112577;
+      border: 2px solid #fff6;
+      display: grid;
+      place-items: center;
+    }
+    #knob {
+      width: 42%;
+      height: 42%;
+      border-radius: 100%;
+      background: #fff6;
+      border: 1px solid #fffa;
+    }
+    #skills {
+      position: absolute;
+      right: 4%;
+      bottom: max(6%, env(safe-area-inset-bottom));
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+    #skills button {
+      padding: 10px 3px;
+      min-width: clamp(63px, 11vw, 118px);
+      font-size: clamp(9px, 1.3vw, 13px);
+      height: clamp(43px, 9vmin, 80px);
+      border-color: var(--tone);
+      background: linear-gradient(130deg, #0a1122e8, #262136ed);
+    }
+    #skills button:first-child {
+      background: var(--tone);
+      color: #141221;
+    }
+    #reset {
+      position: absolute;
+      bottom: 8px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 5px 10px;
+      font-size: 10px;
+    }
+    #overlay {
+      display: none;
+      background: #060815b8;
+      place-content: center;
+      backdrop-filter: blur(5px);
+    }
+    #overlay h1 {
+      font-size: clamp(30px, 6vw, 70px);
+    }
+    #overlay .row {
+      margin-top: 15px;
+    }
+    #duo {
+      position: absolute;
+      bottom: 7%;
+      width: 100%;
+      text-shadow: 0 1px 5px black;
+    }
+    @media (max-width: 650px) {
+      #meters {
+        width: 76%;
+        font-size: 10px;
+      }
+      #sound {
+        font-size: 9px;
+        padding: 6px;
+      }
+      #help {
+        font-size: 11px;
+      }
+      button,
+      select {
+        padding: 11px 6px;
+        font-size: 10px;
+      }
+      #msg {
+        font-size: 11px;
+      }
+      .top {
+        top: 10%;
+      }
+      #skills {
+        right: 2%;
+      }
+      #stick {
+        left: 3%;
+      }
+      .row {
+        gap: 5px;
+      }
+    }
+    @media (max-height: 520px) {
+      .top {
+        top: 2%;
+      }
+      h1 {
+        margin: 2px;
+      }
+      .bottom {
+        bottom: 2%;
+      }
+      .pick {
+        padding: 5px;
+      }
+      .pick span {
+        font-size: 8px;
+        margin: 1px;
+      }
+      #setup {
+        margin: 6px;
+      }
+      #help {
+        font-size: 10px;
+        margin: 0;
+      }
+      button,
+      select {
+        padding: 8px;
+      }
+      #meters {
+        margin-top: 5px;
+      }
+      #msg {
+        margin: 0;
+      }
+      #reset {
+        left: 32%;
+      }
+    }
+
+    #twins {
+      display: none;
+      position: absolute;
+      bottom: max(5%, env(safe-area-inset-bottom));
+      width: 100%;
+      justify-content: space-between;
+      padding: 0 1%;
+    }
+    .pair {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+    .pair:last-child {
+      flex-direction: row-reverse;
+    }
+    .pair .pad {
+      position: static;
+      width: clamp(70px, 11vw, 116px);
+      border-color: currentColor;
+    }
+    .pad i {
+      display: block;
+      width: 44%;
+      height: 44%;
+      border-radius: 50%;
+      background: currentColor;
+      opacity: 0.65;
+    }
+    .set {
+      display: grid;
+      gap: 3px;
+      grid-template-columns: repeat(3, 1fr);
+    }
+    .set button {
+      font-size: 10px;
+      border-color: currentColor;
+      min-width: clamp(42px, 7vw, 75px);
+      padding: 12px 1px;
+    }
+    @media (pointer: coarse) {
+      #duo {
+        display: none !important;
+      }
+      #twins.enabled {
+        display: flex;
+      }
+    }
+    @media (pointer: coarse) and (orientation: portrait) {
+      .pair {
+        flex-direction: column !important;
+      }
+      .set button {
+        font-size: 9px;
+        padding: 9px 1px;
+      }
+    }
+    @media (max-width: 520px) {
+      #sound {
+        right: 2px;
+        padding: 4px;
+        font-size: 8px;
+      }
+      #meters {
+        width: 74%;
+        font-size: 9px;
+      }
+      #pause {
+        left: 3px;
+      }
+    }
+    @media (max-height: 520px) {
+      #twins.enabled ~ #reset {
+        left: 50%;
+        bottom: 5px;
+      }
+    }
+    @media (pointer: coarse) and (max-width: 540px) and (orientation: portrait) {
+      #twins.enabled ~ #reset {
+        bottom: 3px;
+      }
+    }
+  </style>
+  <button id="sound">SFX ON</button>
+  <div class="layer" id="start">
+    <div class="top">
+      <small>◆ &nbsp; RIFTFALL &nbsp; ◆</small>
+      <h1>ELEMENTAL CLASH</h1>
+      <small id="record">THE SUNKEN CALDERA</small>
+    </div>
+    <div class="bottom">
+      <div class="row">
+        <button class="pick" id="lava">Cindermaw<span>FIRE</span></button
+        ><button class="pick" id="tide">Tidemantle<span>WATER</span></button>
+      </div>
+      <div id="setup" class="row">
+        <select id="mode" aria-label="Battle mode">
+          <option value="solo">Solo · Hunter</option>
+          <option value="hard">Solo · Ferocious</option>
+          <option value="duo">2P · Local duel</option></select
+        ><button class="gold" id="enter" disabled>ENTER ARENA</button>
+      </div>
+      <div id="help">Loading the arena…</div>
+    </div>
+  </div>
+  <div class="layer" id="hud">
+    <button id="pause" aria-label="Pause">Ⅱ</button>
+    <div id="meters">
+      <div class="meter">
+        <b id="pn"></b> &nbsp; <span id="pht"></span>
+        <div class="track"><i id="ph"></i></div>
+        <div class="track mp"><i id="pm"></i></div>
+      </div>
+      <div class="meter">
+        <b id="en"></b> &nbsp; <span id="eht"></span>
+        <div class="track"><i id="eh"></i></div>
+        <div class="track mp"><i id="em"></i></div>
+      </div>
+    </div>
+    <div id="msg"></div>
+    <div id="stick"><div id="knob"></div></div>
+    <div id="skills">
+      <button id="fire"></button><button id="wave"></button><button id="magma"></button
+      ><button id="fly"></button><button id="shield"></button><button id="ult"></button>
+    </div>
+    <div id="twins"></div>
+    <div id="duo">P1 · WASD + F G H R T Y &nbsp; | &nbsp; P2 · Arrows + J K L U I O</div>
+    <button id="reset">RESTART</button>
+  </div>
+  <div id="overlay" class="layer">
+    <small id="subtitle"></small>
+    <h1 id="result"></h1>
+    <div id="hint"></div>
+    <div class="row">
+      <button id="again" class="gold">REMATCH</button><button id="back">MAIN MENU</button>
+    </div>
+  </div>
+  <script>
+    window.addEventListener(
+      "error",
+      function (e) {
+        if (document.getElementById("enter").disabled)
+          document.getElementById("help").textContent =
+            "Could not start 3D. Open in a WebGL-enabled browser and check the network.";
+      },
+      true,
+    );
+  </script>
+  <script type="module">
+    import * as T from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
+    const $ = (id) => document.getElementById(id),
+      V = (...a) => new T.Vector3(...a),
+      pi = Math.PI,
+      tau = 2 * pi;
+    const scene = new T.Scene(),
+      camera = new T.PerspectiveCamera(43, 1, 0.1, 160);
+    const renderer = new T.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+    document.body.prepend(renderer.domElement);
+    function size() {
+      camera.aspect = innerWidth / innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setPixelRatio(
+        Math.min(1.5, devicePixelRatio, Math.sqrt(1650000 / (innerWidth * innerHeight))),
+      );
+      renderer.setSize(innerWidth, innerHeight);
+    }
+    size();
+    addEventListener("resize", size);
+    scene.fog = new T.FogExp2(0x79527b, 0.028);
+    function group(parent, x = 0, y = 0, z = 0) {
+      let g = new T.Group();
+      parent.add(g);
+      g.position.set(x, y, z);
+      return g;
+    }
+    function mat(color, emissive = 0) {
+      return new T.MeshStandardMaterial({
+        color,
+        emissive,
+        roughness: 0.56,
+        metalness: 0.18,
+        flatShading: true,
+        side: T.DoubleSide,
+      });
+    }
+    const light = (c) => new T.MeshBasicMaterial({ color: c, side: T.DoubleSide });
+    function obj(g, geo, m, x = 0, y = 0, z = 0) {
+      let o = new T.Mesh(geo, m);
+      g.add(o);
+      o.position.set(x, y, z);
+      return o;
+    }
+    const orb = new T.IcosahedronGeometry(1, 1),
+      rock = new T.DodecahedronGeometry(1),
+      spike = new T.ConeGeometry(1, 1, 6),
+      box = new T.BoxGeometry();
+    function ell(g, m, x, y, z, a, b, c, geo = orb) {
+      let o = obj(g, geo, m, x, y, z);
+      o.scale.set(a, b, c);
+      return o;
+    }
+    function horn(g, m, a, b, r) {
+      let d = b.clone().sub(a),
+        o = ell(g, m, ...a.clone().lerp(b, 0.5).toArray(), r, d.length(), r, spike);
+      o.quaternion.setFromUnitVectors(V(0, 1, 0), d.normalize());
+      return o;
+    }
+    let seed = 520;
+    function rnd() {
+      return (seed = (seed * 16807) % 2147483647) / 2147483647;
+    }
+    const hemi = new T.HemisphereLight(0xffeee4, 0x9c7ca3, 1.9);
+    scene.add(hemi);
+    function sun(c, x, y, z, k) {
+      let l = new T.DirectionalLight(c, k);
+      l.position.set(x, y, z);
+      scene.add(l);
+    }
+    sun(0xffc29b, -6, 9, 4, 2.1);
+    sun(0x94dfff, 5, 4, -4, 3);
+    const sky = obj(
+      scene,
+      new T.SphereGeometry(110, 48, 24),
+      new T.ShaderMaterial({
+        side: T.BackSide,
+        vertexShader:
+          "varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+        fragmentShader:
+          "varying vec3 v;void main(){vec3 d=normalize(v);float h=smoothstep(-.06,.38,d.y);vec3 col=mix(mix(vec3(.99,.38,.19),vec3(.25,.65,.88),smoothstep(-.6,.6,d.x)),vec3(.055,.047,.17),pow(h,.7));float r=length(d-vec3(0.,.065,-.998));col+=vec3(1.,.66,.37)*(.06/(r+.01));col=mix(vec3(.16,.09,.2),col,smoothstep(.073,.078,r));gl_FragColor=vec4(col,1.);}",
+      }),
+    );
+    const basalt = mat(0x27263b),
+      cliff = mat(0x373046),
+      gold = light(0xffcf84),
+      ice = light(0x66eeff),
+      hot = light(0xff6626),
+      dark = mat(0x101326);
+    for (let i = 0; i < 105; i++) {
+      let a = rnd() * tau,
+        r = 18 + rnd() * 31,
+        h = 3 + rnd() * 13;
+      if (Math.cos(a) > -0.18 || Math.abs(Math.sin(a)) < 0.28) continue;
+      let p = ell(
+        scene,
+        i % 2 ? cliff : basalt,
+        Math.sin(a) * r,
+        -3,
+        Math.cos(a) * r,
+        2 + rnd() * 6,
+        h,
+        5,
+        rock,
+      );
+      p.rotation.z = rnd() - 0.5;
+    }
+    const disk = (r, h, y, m) => obj(scene, new T.CylinderGeometry(r, r + 0.1, h, 80), m, 0, y - h / 2, 0);
+    disk(42, 0.4, -1.3, mat(0x23172f, 0x441323));
+    disk(10, 2, -0.08, basalt);
+    function ring(g, r, w, m, y) {
+      let o = obj(g, new T.RingGeometry(r - w, r, 96), m, 0, y, 0);
+      o.rotation.x = -pi / 2;
+      return o;
+    }
+    const stone = [0x393448, 0x433b52, 0x34364e, 0x43384b].map((c) => mat(c));
+    for (let j = 0; j < 5; j++)
+      for (let i = 0, n = 8 * (j + 1); i < n; i++) {
+        let o = obj(
+          scene,
+          new T.RingGeometry(j * 2 + 0.025, j * 2 + 1.99, 6, 1, (tau * i) / n + 0.003, tau / n - 0.006),
+          stone[Math.floor(rnd() * 4)],
+        );
+        o.rotation.x = -pi / 2;
+      }
+    for (let r of [1.9, 2.04, 8.85, 9.7]) ring(scene, r, 0.036, gold, 0.02);
+    for (let i = 0; i < 48; i++) {
+      let a = (i * tau) / 48,
+        x = Math.sin(a),
+        z = Math.cos(a),
+        m = x < 0 ? hot : ice;
+      ell(scene, m, x * 9.27, 0.025, z * 9.27, 0.055, 0.018, i % 3 ? 0.13 : 0.32, box).rotation.y = a;
+      if (i % 3 === 0 && z < -0.12 && Math.abs(x) > 0.15) {
+        let h = 2 + rnd() * 3;
+        ell(scene, basalt, 12 * x, h * 0.5 - 1, 12 * z, 0.73, h * 0.5, 0.73, box).rotation.y = a;
+        ell(scene, m, 12 * x, h - 1, 12 * z, 0.75, 0.06, 0.75, box).rotation.y = a;
+        ell(scene, m, 12 * x, h, 12 * z, 0.28, 0.76, 0.28, new T.OctahedronGeometry());
+      }
+    }
+    // Merge rigid surfaces in local space. Keep every joint independent.
+    function batch(g, staticOnly = false) {
+      const bins = new Map();
+      for (let child of g.children.slice()) {
+        if (!staticOnly && child.isGroup) batch(child);
+        if (!child.isMesh || child === sky) continue;
+        let bin = bins.get(child.material) || [];
+        bin.push(child);
+        bins.set(child.material, bin);
+      }
+      for (let [material, objects] of bins) {
+        if (objects.length < 2) continue;
+        const pos = [],
+          normal = [];
+        for (let o of objects) {
+          o.updateMatrix();
+          let geo = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+          geo.applyMatrix4(o.matrix);
+          pos.push(...geo.attributes.position.array);
+          normal.push(...geo.attributes.normal.array);
+          g.remove(o);
+          geo.dispose();
+        }
+        const result = new T.BufferGeometry();
+        result.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
+        result.setAttribute("normal", new T.Float32BufferAttribute(normal, 3));
+        obj(g, result, material);
+      }
+    }
+    batch(scene, true);
+    const motes = new T.BufferGeometry(),
+      points = [],
+      cols = [];
+    for (let i = 0; i < 550; i++) {
+      let x = rnd() * 36 - 18;
+      points.push(x, rnd() * 14 - 1, rnd() * 24 - 17);
+      cols.push(...new T.Color(x < 0 ? 0xff9841 : 0x86eeff).toArray());
+    }
+    motes.setAttribute("position", new T.Float32BufferAttribute(points, 3));
+    motes.setAttribute("color", new T.Float32BufferAttribute(cols, 3));
+    const dust = new T.Points(motes, new T.PointsMaterial({ vertexColors: true, size: 0.065 }));
+    scene.add(dust);
+
+    const names = ["Cindermaw", "Tidemantle"],
+      tones = ["#ff9756", "#6ceaff"];
+    function beast(i) {
+      const fire = i === 0,
+        g = group(scene),
+        body = group(g, 0, 1, 0),
+        skin = mat(fire ? 0x90251b : 0x116ba0),
+        armor = mat(fire ? 0x411927 : 0x15295d),
+        edge = mat(fire ? 0xef531a : 0x25bfd9),
+        glow = fire ? hot : ice,
+        bone = mat(fire ? 0xffcc80 : 0xc4fcff),
+        wingMat = mat(fire ? 0xbc2716 : 0x168ec0, fire ? 0x480b02 : 0x003356);
+      const wings = [],
+        legs = [],
+        tail = [];
+      ell(body, skin, 0, 0.1, 0, 0.83, 0.79, 1.22);
+      for (let j = 0; j < 5; j++)
+        ell(body, j % 2 ? edge : bone, 0, 0.53 - j * 0.19, 0.82 - j * 0.055, 0.51 + j * 0.03, 0.19, 0.44);
+      let head = group(body, 0, 0.89, 1.05),
+        jaw = group(head, 0, -0.23, 0.27);
+      ell(head, armor, 0, 0.08, 0, 0.73, 0.65, 0.76, rock);
+      ell(head, skin, 0, -0.03, 0.42, 0.66, 0.41, 0.67);
+      ell(head, edge, 0, -0.07, 0.88, 0.52, 0.22, 0.44, rock);
+      ell(jaw, armor, 0, -0.09, 0.54, 0.47, 0.15, 0.48);
+      ell(jaw, glow, 0, 0.01, 0.56, 0.4, 0.08, 0.45);
+      for (let s of [-1, 1]) {
+        ell(head, dark, s * 0.25, 0.03, 1.2, 0.08, 0.055, 0.09);
+        for (let j = 0; j < 3; j++)
+          horn(
+            head,
+            bone,
+            V(s * 0.39, -0.13, 0.64 + j * 0.19),
+            V(s * 0.4, -0.37 + j * 0.025, 0.67 + j * 0.19),
+            0.065,
+          );
+        ell(head, dark, s * 0.41, 0.2, 0.67, 0.28, 0.19, 0.135).rotation.z = s * 0.39;
+        ell(head, glow, s * 0.42, 0.205, 0.72, 0.235, 0.103, 0.12).rotation.z = s * 0.4;
+        ell(head, light(0xfffbd3), s * 0.42, 0.21, 0.789, 0.103, 0.067, 0.063);
+        ell(head, armor, s * 0.38, 0.36, 0.54, 0.42, 0.14, 0.31, rock).rotation.z = s * 0.38;
+        horn(
+          head,
+          fire ? bone : glow,
+          V(s * 0.38, 0.41, -0.13),
+          V(s * 0.88, fire ? 1.27 : 0.89, -0.88),
+          0.23,
+        );
+        for (let j = 0; j < 3; j++)
+          horn(
+            head,
+            j === 1 ? glow : edge,
+            V(s * 0.51, 0.21 - j * 0.2, 0.1),
+            V(s * (fire ? 0.94 : 1.23), 0.56 - j * 0.33, -0.52),
+            0.21,
+          );
+        for (let j = 0; j < 2; j++) {
+          let leg = group(body, s * 0.61, 0.04, j ? 0.61 : -0.67);
+          legs.push(leg);
+          ell(leg, armor, 0, 0, 0, 0.42, 0.43, 0.42, rock);
+          ell(leg, skin, s * 0.14, -0.36, 0.02, 0.28, 0.41, 0.28);
+          ell(leg, edge, s * 0.16, -0.63, 0.07, 0.29, 0.12, 0.3);
+          ell(leg, armor, s * 0.16, -0.82, 0.17, 0.34, 0.2, 0.42);
+          for (let k = -1; k <= 1; k++)
+            horn(leg, bone, V(s * 0.16 + k * 0.17, -0.82, 0.39), V(s * 0.16 + k * 0.19, -0.95, 0.79), 0.095);
+        }
+        const wing = group(body, s * 0.46, 0.49, -0.4);
+        wings.push(wing);
+        const verts = fire
+          ? [
+              [0, 0, 0],
+              [0.87, 1.64, -0.21],
+              [2.48, 2.24, -0.69],
+              [2.02, 1.14, -0.8],
+              [2.48, 0.69, -1.35],
+              [1.47, 0.66, -1.23],
+              [1.63, 0.04, -1.55],
+              [0.7, 0.22, -1.21],
+              [0.28, -0.23, -1],
+            ]
+          : [
+              [0, 0, 0],
+              [0.58, 1.2, -0.1],
+              [1.92, 2.14, -1],
+              [1.51, 1, -0.82],
+              [2.55, 1.47, -1.68],
+              [1.75, 0.52, -1.37],
+              [2.21, 0.24, -1.99],
+              [1.15, 0.2, -1.55],
+              [0.39, -0.23, -1],
+            ];
+        const w = verts.map(([x, y, z]) => V(x * s, y, z));
+        for (let j = 1; j < 8; j++) {
+          let t = new T.BufferGeometry().setFromPoints([w[0], w[j], w[j + 1]]);
+          t.computeVertexNormals();
+          obj(wing, t, j % 2 ? wingMat : edge);
+          horn(wing, glow, w[j], w[j + 1], 0.044);
+          if (!(j % 2)) horn(wing, armor, w[0], w[j], 0.104);
+        }
+        horn(wing, armor, w[0], w[1], 0.18);
+        horn(wing, bone, w[1], w[2], 0.11);
+      }
+      let base = body;
+      for (let j = 0; j < 8; j++) {
+        base = group(base, 0, j === 0 ? 0.04 : 0, j === 0 ? -0.91 : -0.39);
+        tail.push(base);
+        let r = 0.41 - j * 0.04;
+        ell(base, skin, 0, 0, 0, r, r, 0.42);
+        horn(base, j % 2 ? edge : glow, V(0, r * 0.6, 0), V(0, r + 0.32, -0.25), r * 0.48);
+      }
+      ell(base, glow, 0, 0, -0.3, 0.19, 0.3, 0.53, new T.OctahedronGeometry());
+      batch(body);
+      const shield = obj(
+        g,
+        new T.IcosahedronGeometry(1.78, 1),
+        new T.MeshBasicMaterial({ wireframe: true, color: tones[i], transparent: true, opacity: 0.34 }),
+        0,
+        1.29,
+        0.2,
+      );
+      shield.visible = false;
+      let shade = ell(
+        scene,
+        new T.MeshBasicMaterial({ color: 0x05051a, transparent: true, opacity: 0.55 }),
+        0,
+        0.04,
+        0,
+        1.68,
+        0.012,
+        1.33,
+      );
+      let halo = ring(scene, 1.47, 0.06, glow, 0.055);
+      const lamp = new T.PointLight(tones[i], 8, 5);
+      g.add(lamp);
+      lamp.position.set(0, 1.3, 1.6);
+      return {
+        g,
+        i,
+        body,
+        head,
+        jaw,
+        wings,
+        legs,
+        tail,
+        shield,
+        shade,
+        halo,
+        skin,
+        glow,
+        lamp,
+        v: V(),
+        pos: g.position,
+      };
+    }
+    const beasts = [beast(0), beast(1)];
+    let pick = 0,
+      mode = "solo",
+      active = false,
+      paused = false,
+      ended = false,
+      time = 0,
+      clock = 0,
+      shake = 0,
+      player,
+      enemy,
+      notice = 0,
+      wins = [0, 0],
+      audio,
+      sound = true;
+    try {
+      wins = JSON.parse(localStorage.getItem("riftWins")) || wins;
+    } catch {}
+    function tone(hz, to, dur, type = "sine", vol = 0.065) {
+      if (!audio || !sound) return;
+      let o = audio.createOscillator(),
+        a = audio.createGain(),
+        t = audio.currentTime;
+      o.type = type;
+      o.frequency.setValueAtTime(hz, t);
+      o.frequency.exponentialRampToValueAtTime(to, t + dur);
+      a.gain.setValueAtTime(vol, t);
+      a.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(a).connect(audio.destination);
+      o.start();
+      o.stop(t + dur);
+    }
+    function unlock() {
+      try {
+        audio ??= new (window.AudioContext || window.webkitAudioContext)();
+        audio.resume();
+      } catch {}
+    }
+    $("sound").onclick = () => {
+      unlock();
+      sound = !sound;
+      $("sound").textContent = "SFX " + (sound ? "ON" : "OFF");
+      tone(420, 820, 0.12);
+    };
+    function animate(b, dt) {
+      let { g, pos, body, head, jaw, legs, wings, tail } = b,
+        t = time + b.i * 2,
+        m = Math.min(1, b.v.length() / 4),
+        fl = b.flying ? 1 : 0;
+      pos.y += (fl * 1.65 - pos.y) * Math.min(dt * 6, 1);
+      body.position.y = 1 + 0.06 * Math.sin(3 * t) + 0.09 * m * Math.sin(14 * t);
+      body.rotation.z += ((b.hp <= 0 ? 1.46 : 0) - body.rotation.z) * Math.min(1, dt * 6);
+      body.rotation.x = m * 0.12 - b.hit * 0.68;
+      head.rotation.x = Math.sin(t * 2) * 0.055 + (b.attack > 0 ? -0.15 : 0);
+      jaw.rotation.x = b.attack > 0 ? 0.55 : 0.09;
+      wings.forEach(
+        (w, j) => (w.rotation.z = (j ? 1 : -1) * (0.06 + Math.sin(t * (fl ? 10 : 3)) * (fl ? 0.64 : 0.13))),
+      );
+      legs.forEach(
+        (l, j) => (l.rotation.x = 0.68 * m * Math.sin(t * 11 + (j === 1 || j === 2 ? pi : 0)) - 0.74 * fl),
+      );
+      tail.forEach((s, j) => {
+        s.rotation.y = 0.155 * Math.sin(t * 2 - j * 0.42);
+        s.rotation.x = -0.052 * Math.sin(j * 0.63);
+      });
+      b.shade.position.set(pos.x, 0.04, pos.z);
+      b.halo.position.set(pos.x, 0.055, pos.z);
+      b.halo.visible = active;
+      b.shield.visible = b.guard;
+      b.lamp.intensity = b.attack > 0 ? 30 : 6;
+      b.skin.emissive.setScalar(b.hit * 3);
+      b.hit = Math.max(0, b.hit - dt);
+      b.attack = Math.max(0, b.attack - dt);
+    }
+    const effects = [],
+      shots = [],
+      sphere = new T.SphereGeometry(1, 8, 6),
+      torus = new T.TorusGeometry(1, 0.025, 5, 56);
+    function burst(p, m, n = 12, power = 4) {
+      for (let i = 0; i < n && effects.length < 180; i++) {
+        let o = obj(scene, rock, m);
+        o.position.copy(p);
+        effects.push({
+          o,
+          v: V(Math.random() - 0.5, Math.random(), Math.random() - 0.5).multiplyScalar(power),
+          life: 0.25 + Math.random() * 0.32,
+        });
+      }
+    }
+    function tickFlames(dt) {
+      for (let i = effects.length - 1; i >= 0; i--) {
+        let e = effects[i];
+        e.life -= dt;
+        e.o.position.addScaledVector(e.v, dt);
+        e.v.y -= dt * 7;
+        e.o.scale.setScalar(e.life * 0.29);
+        if (e.life <= 0) {
+          scene.remove(e.o);
+          effects.splice(i, 1);
+        }
+      }
+    }
+    const aim = (b) => b.foe.pos.clone().sub(b.pos).setY(0).normalize();
+    const dist = (b) => b.pos.clone().sub(b.foe.pos).setY(0).length();
+    function say(s, d = 1.2) {
+      $("msg").textContent = s;
+      notice = d;
+    }
+    function hurt(b, d) {
+      if(!active)return;
+      if (b.guard) {
+        d *= 0.2;
+        b.energy = Math.max(0, b.energy - 6);
+        tone(900, 200, 0.12);
+      }
+      b.hp = Math.max(0, b.hp - d);
+      b.hit = 0.16;
+      b.power = Math.min(100, b.power + d * 0.83);
+      b.foe.power = Math.min(100, b.foe.power + d * 1.35);
+      burst(b.pos.clone().add(V(0, 1, 0)), b.foe.glow, 8);
+      shake = Math.max(shake, Math.min(0.21, d * 0.014));
+      tone(105, 29, 0.19, "triangle", 0.14);
+      if (!b.hp) end(b.foe);
+    }
+    function emitFlame(b, spread = 0, strong = false) {
+      const d = aim(b).applyAxisAngle(V(0, 1, 0), spread),
+        o = obj(scene, sphere, b.glow);
+      o.scale.setScalar(strong ? 0.32 : 0.185);
+      o.position.copy(b.pos).addScaledVector(d, 1.42);
+      o.position.y += 1.47;
+      d.y = (b.foe.pos.y - b.pos.y) / Math.max(1, dist(b) - 1.42);
+      shots.push({
+        o,
+        v: d.multiplyScalar(strong ? 13 : 18),
+        b,
+        dmg: strong ? 10 : b.i ? 3.4 : 4,
+        life: strong ? 1.5 : b.i ? 0.65 : 0.5,
+      });
+      tone(b.i ? 450 : 156, b.i ? 92 : 37, 0.15, b.i ? "sine" : "triangle");
+    }
+    function action(b, k) {
+      if (!active || paused || b.cd[k] > 0) return;
+      if (k === 3 || k === 4) {
+        if (b.energy < 13 && !(k === 3 ? b.flying : b.guard)) return;
+        if (k === 3) b.flying = !b.flying;
+        else b.guard = !b.guard;
+        bars();
+        tone(240, 560, 0.16);
+        return;
+      }
+      if (b.guard || (k === 5 && b.power < 100)) return;
+      const cost = [1.5, 16, 22, 0, 0, 0][k];
+      if (b.energy < cost) return;
+      b.energy -= cost;
+      b.cd[k] = [0.17, 2.3, 4, 0, 0, 8][k];
+      b.attack = 0.29;
+      if (k === 0) emitFlame(b);
+      if (k === 1) for (let a of [-0.19, 0, 0.19]) emitFlame(b, a, true);
+      if (k === 2 || k === 5) {
+        const ult = k === 5,
+          r = ult ? 21 : b.i ? 5.3 : 4.6;
+        if (ult) {
+          for (let i = 0; i < 16; i++) {
+            let a = (tau * i) / 16;
+            burst(b.foe.pos.clone().add(V(Math.cos(a) * 1.7, 1, Math.sin(a) * 1.7)), b.glow, 7, 9);
+          }
+          b.power = 0;
+          say(b.i ? "ABYSSAL STORM" : "SOLAR ERUPTION");
+          shake = 0.36;
+        }
+        let o = obj(scene, torus, b.glow);
+        o.rotation.x = pi / 2;
+        o.position.copy(b.pos);
+        o.position.y += 0.35;
+        shots.push({ o, b, r, life: 0.52 });
+        burst(o.position, b.glow, 50, 11);
+        tone(ult ? 330 : 185, 24, 0.85, "sawtooth", 0.1);
+        if (!ult && b.i) b.hp = Math.min(100, b.hp + 6);
+        if (dist(b) < r && (ult || Math.abs(b.pos.y - b.foe.pos.y) < 1.25)) {
+          b.foe.v.addScaledVector(aim(b), 11);
+          hurt(b.foe, ult ? 33 : b.i ? 13 : 20);
+        }
+      }
+    }
+    function tickShots(dt) {
+      for (let j = shots.length - 1; j >= 0; j--) {
+        let s = shots[j],
+          e = s.b.foe;
+        s.life -= dt;
+        if (s.r) s.o.scale.setScalar(s.r * (1 - s.life / 0.52));
+        else {
+          let p = s.o.position;
+          p.addScaledVector(s.v, dt);
+          burst(p, s.b.glow, 2, 1.35);
+          if (p.distanceTo(e.pos.clone().add(V(0, 1.42, 0))) < 1.13) {
+            s.life = 0;
+            hurt(e, s.dmg);
+          }
+        }
+        if (s.life <= 0) {
+          scene.remove(s.o);
+          shots.splice(j, 1);
+        }
+        if(!active)return;
+      }
+    }
+
+    let keys = new Set(),
+      joy = V(),
+      held = false,
+      ptr = null;
+    const ids = ["fire", "wave", "magma", "fly", "shield", "ult"],
+      moves = [
+        ["Fire", "Flame wave", "Magma"],
+        ["Water", "Tidal wave", "Heal surge"],
+      ];
+    const layout = ["fghrty", "jkluio"];
+
+    const twins = [0, 1].map((i) => {
+      const pair = document.createElement("div");
+      pair.className = "pair";
+      pair.innerHTML = '<div class="pad"><i></i></div><div class="set"></div>';
+      $("twins").append(pair);
+      const pad = pair.firstChild,
+        stick = pad.firstChild,
+        state = { pair, d: V(), fire: false };
+      pad.onpointerdown = (e) => {
+        pad.setPointerCapture(e.pointerId);
+        pad.onpointermove(e);
+      };
+      pad.onpointermove = (e) => {
+        if (!pad.hasPointerCapture(e.pointerId)) return;
+        let r = pad.getBoundingClientRect();
+        state.d
+          .set(e.clientX - r.x - r.width / 2, 0, e.clientY - r.y - r.height / 2)
+          .multiplyScalar(2 / r.width)
+          .clampLength(0, 1);
+        stick.style.transform = "translate(" + state.d.x * 65 + "%," + state.d.z * 65 + "%)";
+      };
+      pad.onlostpointercapture = () => {
+        state.d.set(0, 0, 0);
+        stick.style.transform = "none";
+      };
+      ["Breath", "Wave", "Burst", "Fly", "Shield", "Ult"].forEach((label, k) => {
+        const button = document.createElement("button");
+        button.textContent = label;
+        pair.lastChild.append(button);
+        button.onpointerdown = (e) => {
+          button.setPointerCapture(e.pointerId);
+          if (!k) state.fire = true;
+          action(i ? enemy : player, k);
+        };
+        button.onlostpointercapture = () => {
+          if (!k) state.fire = false;
+        };
+      });
+      return state;
+    });
+    function release() {
+      for (let twin of twins) {
+        twin.fire = false;
+        twin.d.set(0, 0, 0);
+      }
+      held = false;
+      joy.set(0, 0, 0);
+      ptr = null;
+      $("knob").style.transform = "none";
+      keys.clear();
+    }
+    function stick(e) {
+      if (e.pointerId !== ptr) return;
+      let r = $("stick").getBoundingClientRect();
+      joy
+        .set(e.clientX - r.left - r.width / 2, 0, e.clientY - r.top - r.height / 2)
+        .multiplyScalar(2 / r.width)
+        .clampLength(0, 1);
+      $("knob").style.transform = "translate(" + joy.x * 70 + "%," + joy.z * 70 + "%)";
+    }
+    $("stick").onpointerdown = (e) => {
+      ptr = e.pointerId;
+      e.currentTarget.setPointerCapture(ptr);
+      stick(e);
+    };
+    $("stick").onpointermove = stick;
+    $("stick").onlostpointercapture = () => {
+      ptr = null;
+      joy.set(0, 0, 0);
+      $("knob").style.transform = "none";
+    };
+    ids.forEach((id, k) => {
+      let el = $(id);
+      if (!k) {
+        el.onpointerdown = (e) => {
+          el.setPointerCapture(e.pointerId);
+          held = true;
+          action(player, 0);
+        };
+        el.onlostpointercapture = () => (held = false);
+      } else el.onclick = () => action(player, k);
+    });
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && !e.repeat) {
+        pause();
+        return;
+      }
+      if (!active || paused || e.metaKey || e.ctrlKey || e.altKey) return;
+      const key = e.key.toLowerCase();
+      if (key.startsWith("arrow") || key === " ") e.preventDefault();
+      if (e.repeat) return;
+      keys.add(key);
+      layout.forEach((s, i) => {
+        let k = s.indexOf(key);
+        if (k >= 0) action(mode === "duo" && i ? enemy : player, k);
+      });
+    });
+    window.addEventListener("keyup", (e) => keys.delete(e.key.toLowerCase()));
+    function control(b, i) {
+      const a = i || mode !== "duo",
+        w = !i,
+        has = (k, l) => +((w && keys.has(k)) || (a && keys.has("arrow" + l)));
+      let d = V(has("d", "right") - has("a", "left"), 0, has("s", "down") - has("w", "up"));
+      if (!i) d.add(joy);
+      if (mode === "duo") {
+        d.add(twins[i].d);
+        if (twins[i].fire) action(b, 0);
+      }
+      if ((a && keys.has("j")) || (w && (held || keys.has("f")))) action(b, 0);
+      return d.clampLength(0, 1);
+    }
+    function enemyAI(b, dt) {
+      let hard = mode === "hard",
+        d = dist(b),
+        v = aim(b),
+        side = V(-v.z, 0, v.x);
+      b.think -= dt;
+      if (b.think <= 0) {
+        b.think = hard ? 0.83 : 1.34;
+        b.guard = hard && b.energy > 24 && Math.random() < 0.21;
+        b.flying = hard && b.energy > 40 && Math.random() < 0.3;
+        b.plan = b.power >= 100 ? 5 : d < 4.1 && b.cd[2] <= 0 ? 2 : b.cd[1] <= 0 ? 1 : 0;
+        b.wind = 0.49;
+        if (!b.guard)
+          say(names[b.i] + " · " + (b.plan === 5 ? "Ultimate" : moves[b.i][b.plan]) + " incoming", 0.62);
+      }
+      if (b.wind > 0) {
+        b.wind -= dt;
+        if (b.wind <= 0) action(b, b.plan);
+      }
+      if (b.think < (hard ? 0.36 : 0.22)) action(b, 0);
+      return v
+        .multiplyScalar(d > 6 ? 0.74 : d < 3 ? -0.46 : 0.02)
+        .addScaledVector(side, Math.sin(clock * 1.65) * (hard ? 0.78 : 0.38));
+    }
+    function update(dt) {
+      if(!active)return;
+      clock += dt;
+      notice -= dt;
+      if (notice <= 0)
+        $("msg").textContent =
+          mode === "duo"
+            ? ""
+            : player.guard
+              ? "Shield active · release to attack"
+              : player.power >= 100
+                ? "Ultimate ready"
+                : "";
+      for (let b of [player, enemy]) {
+        b.cd = b.cd.map((c) => Math.max(0, c - dt));
+        b.energy = T.MathUtils.clamp(
+          b.energy + dt * ((b.guard || b.flying ? 0 : 13) - (b.guard ? 16 : 0) - (b.flying ? 10 : 0)),
+          0,
+          100,
+        );
+        if (b.energy <= 0) {
+          b.guard = false;
+          b.flying = false;
+        }
+        let move = b === player ? control(b, 0) : mode === "duo" ? control(b, 1) : enemyAI(b, dt);
+        if(!active)return;
+        b.v.lerp(move.multiplyScalar(b.guard ? 2.3 : b.flying ? 7 : 5.2), 1 - Math.exp(-dt * 11));
+        b.pos.addScaledVector(b.v, dt);
+      }
+      let gap = dist(player);
+      if (gap < 2.9) {
+        let push = gap ? aim(player) : V(1, 0, 0);
+        player.pos.addScaledVector(push, (gap - 2.9) / 2);
+        enemy.pos.addScaledVector(push, (2.9 - gap) / 2);
+      }
+      for (let b of beasts) {
+        let r = Math.hypot(b.pos.x, b.pos.z);
+        if (r > 8.5) {
+          b.pos.x *= 8.5 / r;
+          b.pos.z *= 8.5 / r;
+        }
+        let dir = aim(b);
+        b.g.rotation.y = Math.atan2(dir.x, dir.z);
+      }
+      tickShots(dt);
+      bars();
+    }
+    function bars() {
+      for (let [j, b] of [player, enemy].entries()) {
+        let p = j ? "e" : "p";
+        $(p + "h").style.width = b.hp + "%";
+        $(p + "ht").textContent = Math.ceil(b.hp) + " / 100";
+        $(p + "m").style.width = b.energy + "%";
+        $(p + "n").textContent =
+          (mode === "duo" ? "P" + (j + 1) + " · " : "") + names[b.i] + " " + Math.floor(b.power) + "%";
+        $(p + "n").parentElement.style.color = tones[b.i];
+      }
+      ids.forEach((id, k) => {
+        let label = [...moves[pick], "Fly", "Shield", "Ultimate"][k].toUpperCase();
+        if ((k === 3 && player.flying) || (k === 4 && player.guard)) label += " ON";
+        if (k === 5 && player.power < 100) label = "ULT " + Math.floor(player.power) + "%";
+        if (k && player.cd[k] > 0) label += " " + Math.ceil(player.cd[k]) + "s";
+        if ($(id).textContent !== label) $(id).textContent = label;
+        $(id).style.opacity =
+          (k === 5 && player.power < 100) || (k && player.cd[k] > 0) || (player.guard && k !== 3 && k !== 4)
+            ? 0.53
+            : 1;
+      });
+    }
+    function clear() {
+      release();
+      for (let s of [...effects, ...shots]) scene.remove(s.o);
+      effects.length = shots.length = 0;
+      player = beasts[pick];
+      enemy = beasts[1 - pick];
+      clock = shake = 0;
+      paused = ended = false;
+      for (let b of beasts) {
+        Object.assign(b, {
+          hp: 100,
+          energy: 100,
+          power: 0,
+          guard: false,
+          flying: false,
+          attack: 0,
+          hit: 0,
+          cd: [0, 0, 0, 0, 0, 0],
+          wind: 0,
+          think: 1.5,
+          foe: beasts[1 - b.i],
+        });
+        b.body.rotation.z = 0;
+        b.v.set(0, 0, 0);
+        b.pos.set((active ? b === player : !b.i) ? -3.45 : 3.45, 0, 0);
+        b.g.rotation.y = -Math.sign(b.pos.x) * (active ? pi / 2 : 0.85);
+      }
+    }
+    function reset() {
+      active = true;
+      clear();
+      $("start").style.display = "none";
+      $("hud").style.display = "block";
+      $("overlay").style.display = "none";
+      const duo = mode === "duo";
+      $("twins").classList.toggle("enabled", duo);
+      twins.forEach((t, i) => (t.pair.style.color = tones[i ? 1 - pick : pick]));
+      $("duo").style.display = duo ? "block" : "none";
+      $("skills").style.display = $("stick").style.display = duo ? "none" : "grid";
+      document.body.style.setProperty("--tone", tones[pick]);
+      bars();
+      say("Fight!", 1.4);
+      tone(125, 55, 0.5, "triangle", 0.25);
+    }
+    function dialog(title, sub, info, cmd) {
+      $("overlay").style.display = "grid";
+      $("result").textContent = title;
+      $("subtitle").textContent = sub;
+      $("hint").textContent = info;
+      $("again").textContent = cmd;
+    }
+    function end(b) {
+      active = false;
+      ended = true;
+      release();
+      if (mode !== "duo" && b === player) {
+        wins[b.i]++;
+        try {
+          localStorage.setItem("riftWins", JSON.stringify(wins));
+        } catch {}
+      }
+      dialog(
+        mode === "duo"
+          ? (b === player ? "PLAYER 1" : "PLAYER 2") + " WINS"
+          : b === player
+            ? "VICTORY"
+            : "DEFEAT",
+        names[b.i].toUpperCase() + " WINS",
+        Math.ceil(clock) + " seconds · " + Math.ceil(b.hp) + " health remaining",
+        "REMATCH",
+      );
+      tone(110, 440, 0.68);
+    }
+    function pause() {
+      if(!active)return;
+      paused = !paused;
+      release();
+      if (paused)
+        dialog(
+          "PAUSED",
+          "RIFTFALL",
+          "Breath · Wave · Burst · Flight · Shield · Ultimate. Gold is stamina. Drop your shield to attack.",
+          "RESUME",
+        );
+      else $("overlay").style.display = "none";
+    }
+    function select(i) {
+      pick = i;
+      mode = $("mode").value;
+      for (let j = 0; j < 2; j++) {
+        let el = $(j ? "tide" : "lava");
+        el.setAttribute("aria-pressed", j === i);
+        el.querySelector("span").textContent =
+          (j === i ? "P1" : mode === "duo" ? "P2" : "CPU") + " · " + (j ? "WATER" : "FIRE");
+      }
+      $("record").textContent =
+        wins[0] + wins[1] ? "SOLO WINS  ·  FIRE " + wins[0] + "  /  WATER " + wins[1] : "THE SUNKEN CALDERA";
+      $("help").textContent =
+        mode === "duo"
+          ? matchMedia("(pointer:coarse)").matches
+            ? "Turn sideways. Each player has a joystick and six powers."
+            : "P1: WASD + F G H R T Y  /  P2: Arrows + J K L U I O  ·  Breath, wave, burst, fly, shield, ultimate"
+          : (i ? "Heal with a close-range surge." : "Land a heavy magma burst up close.") +
+            "  ·  Touch or WASD + J K L U I O";
+    }
+    function menu() {
+      active = false;
+      clear();
+      select(pick);
+      $("start").style.display = "block";
+      $("hud").style.display = $("overlay").style.display = "none";
+    }
+    $("mode").onchange = () => select(pick);
+    $("lava").onclick = () => select(0);
+    $("tide").onclick = () => select(1);
+    $("enter").onclick = () => {
+      unlock();
+      reset();
+    };
+    $("again").onclick = () => (paused ? pause() : reset());
+    $("reset").onclick = reset;
+    $("back").onclick = menu;
+    $("pause").onclick = pause;
+    function hide() {
+      release();
+      if (active && !paused) pause();
+    }
+    addEventListener("blur", hide);
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) hide();
+    });
+    let last = performance.now(),
+      focus = V();
+    function frame(now) {
+      let dt = Math.min(0.14, (now - last) / 1000);
+      last = now;
+      if (!paused) {
+        time += dt;
+        dust.position.y = Math.sin(time * 0.46) * 0.6;
+        for (let remaining = dt; remaining > 0; remaining -= 1 / 60) update(Math.min(remaining, 1 / 60));
+        for (let b of beasts) animate(b, dt);
+        tickFlames(dt);
+        let aspect = camera.aspect;
+        if (!active && !ended) {
+          let z = Math.max(10.6, 15.2 / aspect);
+          camera.position.set(0.28 * Math.sin(time * 0.35), 2.35, z);
+          focus.set(0, 1.55, 0);
+        } else {
+          let center = player.pos.clone().lerp(enemy.pos, 0.5),
+            d = dist(player),
+            radius = Math.max(
+              12,
+              ((Math.abs(player.pos.x - enemy.pos.x) + 7.6) * 1.39) / aspect,
+              8 + d * 0.81,
+            );
+          let dest = center.clone().add(V(0, radius * 0.64, radius * 0.86));
+          let k = 1 - Math.exp(-dt * 8);
+          camera.position.lerp(dest, k);
+          focus.lerp(center.add(V(0, 0.66, 0)), k);
+        }
+        camera.lookAt(
+          focus.x + (Math.random() - 0.5) * shake,
+          focus.y + (Math.random() - 0.5) * shake,
+          focus.z,
+        );
+        shake *= Math.exp(-dt * 9);
+        sky.position.copy(camera.position);
+        scene.fog.density = 0.028 * Math.min(1, 15 / camera.position.distanceTo(focus));
+        renderer.render(scene, camera);
+      }
+      requestAnimationFrame(frame);
+    }
+    menu();
+    $("enter").disabled = false;
+    requestAnimationFrame(frame);
+  </script>
+</html>
