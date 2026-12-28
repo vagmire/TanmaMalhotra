@@ -570,7 +570,7 @@
       dark = mat(0x101326);
     for (let i = 0; i < 105; i++) {
       let a = rnd() * tau,
-        r = 18 + rnd() * 31,
+        r = 27 + rnd() * 25,
         h = 3 + rnd() * 13;
       if (Math.cos(a) > -0.18 || Math.abs(Math.sin(a)) < 0.28) continue;
       let p = ell(
@@ -588,14 +588,14 @@
     }
     const disk = (r, h, y, m) => obj(scene, new T.CylinderGeometry(r, r + 0.1, h, 80), m, 0, y - h / 2, 0);
     disk(42, 0.4, -1.3, mat(0x23172f, 0x441323));
-    disk(10, 2, -0.08, basalt);
+    disk(18, 2, -0.08, basalt);
     function ring(g, r, w, m, y) {
       let o = obj(g, new T.RingGeometry(r - w, r, 96), m, 0, y, 0);
       o.rotation.x = -pi / 2;
       return o;
     }
     const stone = [0x393448, 0x433b52, 0x34364e, 0x43384b].map((c) => mat(c));
-    for (let j = 0; j < 5; j++)
+    for (let j = 0; j < 9; j++)
       for (let i = 0, n = 8 * (j + 1); i < n; i++) {
         let o = obj(
           scene,
@@ -604,18 +604,18 @@
         );
         o.rotation.x = -pi / 2;
       }
-    for (let r of [1.9, 2.04, 8.85, 9.7]) ring(scene, r, 0.036, gold, 0.02);
+    for (let r of [1.9, 2.04, 7.94, 14.93, 15.06, 17.7]) ring(scene, r, 0.036, gold, 0.02);
     for (let i = 0; i < 48; i++) {
       let a = (i * tau) / 48,
         x = Math.sin(a),
         z = Math.cos(a),
         m = x < 0 ? hot : ice;
-      ell(scene, m, x * 9.27, 0.025, z * 9.27, 0.055, 0.018, i % 3 ? 0.13 : 0.32, box).rotation.y = a;
+      ell(scene, m, x * 16.35, 0.025, z * 16.35, 0.055, 0.018, i % 3 ? 0.13 : 0.32, box).rotation.y = a;
       if (i % 3 === 0 && z < -0.12 && Math.abs(x) > 0.15) {
         let h = 2 + rnd() * 3;
-        ell(scene, basalt, 12 * x, h * 0.5 - 1, 12 * z, 0.73, h * 0.5, 0.73, box).rotation.y = a;
-        ell(scene, m, 12 * x, h - 1, 12 * z, 0.75, 0.06, 0.75, box).rotation.y = a;
-        ell(scene, m, 12 * x, h, 12 * z, 0.28, 0.76, 0.28, new T.OctahedronGeometry());
+        ell(scene, basalt, 20 * x, h * 0.5 - 1, 20 * z, 0.73, h * 0.5, 0.73, box).rotation.y = a;
+        ell(scene, m, 20 * x, h - 1, 20 * z, 0.75, 0.06, 0.75, box).rotation.y = a;
+        ell(scene, m, 20 * x, h, 20 * z, 0.28, 0.76, 0.28, new T.OctahedronGeometry());
       }
     }
     // Merge rigid surfaces in local space. Keep every joint independent.
@@ -676,100 +676,125 @@
       const wings = [],
         legs = [],
         tail = [];
-      ell(body, skin, 0, 0.1, 0, 0.83, 0.79, 1.22);
-      for (let j = 0; j < 5; j++)
-        ell(body, j % 2 ? edge : bone, 0, 0.53 - j * 0.19, 0.82 - j * 0.055, 0.51 + j * 0.03, 0.19, 0.44);
-      let head = group(body, 0, 0.89, 1.05),
+      let head = group(body, 0, fire ? 1.22 : 0.53, fire ? 0.74 : 1.07),
         jaw = group(head, 0, -0.23, 0.27);
-      ell(head, armor, 0, 0.08, 0, 0.73, 0.65, 0.76, rock);
-      ell(head, skin, 0, -0.03, 0.42, 0.66, 0.41, 0.67);
-      ell(head, edge, 0, -0.07, 0.88, 0.52, 0.22, 0.44, rock);
-      ell(jaw, armor, 0, -0.09, 0.54, 0.47, 0.15, 0.48);
-      ell(jaw, glow, 0, 0.01, 0.56, 0.4, 0.08, 0.45);
-      for (let s of [-1, 1]) {
-        ell(head, dark, s * 0.25, 0.03, 1.2, 0.08, 0.055, 0.09);
-        for (let j = 0; j < 3; j++)
+      if (fire) {
+        ell(head, armor, 0, 0.08, 0, 0.73, 0.65, 0.76, rock);
+        ell(head, skin, 0, -0.03, 0.42, 0.66, 0.41, 0.67);
+        ell(head, edge, 0, -0.07, 0.88, 0.52, 0.22, 0.44, rock);
+        ell(jaw, armor, 0, -0.09, 0.54, 0.47, 0.15, 0.48);
+        ell(jaw, glow, 0, 0.01, 0.56, 0.4, 0.08, 0.45);
+        for (let s of [-1, 1]) {
+          ell(head, dark, s * 0.25, 0.03, 1.2, 0.08, 0.055, 0.09);
+          for (let j = 0; j < 3; j++)
+            horn(
+              head,
+              bone,
+              V(s * 0.39, -0.13, 0.64 + j * 0.19),
+              V(s * 0.4, -0.37 + j * 0.025, 0.67 + j * 0.19),
+              0.065,
+            );
+          ell(head, dark, s * 0.41, 0.2, 0.67, 0.28, 0.19, 0.135).rotation.z = s * 0.39;
+          ell(head, glow, s * 0.42, 0.205, 0.72, 0.235, 0.103, 0.12).rotation.z = s * 0.4;
+          ell(head, light(0xfffbd3), s * 0.42, 0.21, 0.789, 0.103, 0.067, 0.063);
+          ell(head, armor, s * 0.38, 0.36, 0.54, 0.42, 0.14, 0.31, rock).rotation.z = s * 0.38;
           horn(
             head,
-            bone,
-            V(s * 0.39, -0.13, 0.64 + j * 0.19),
-            V(s * 0.4, -0.37 + j * 0.025, 0.67 + j * 0.19),
-            0.065,
+            fire ? bone : glow,
+            V(s * 0.38, 0.41, -0.13),
+            V(s * 0.88, fire ? 1.27 : 0.89, -0.88),
+            0.23,
           );
-        ell(head, dark, s * 0.41, 0.2, 0.67, 0.28, 0.19, 0.135).rotation.z = s * 0.39;
-        ell(head, glow, s * 0.42, 0.205, 0.72, 0.235, 0.103, 0.12).rotation.z = s * 0.4;
-        ell(head, light(0xfffbd3), s * 0.42, 0.21, 0.789, 0.103, 0.067, 0.063);
-        ell(head, armor, s * 0.38, 0.36, 0.54, 0.42, 0.14, 0.31, rock).rotation.z = s * 0.38;
-        horn(
-          head,
-          fire ? bone : glow,
-          V(s * 0.38, 0.41, -0.13),
-          V(s * 0.88, fire ? 1.27 : 0.89, -0.88),
-          0.23,
-        );
-        for (let j = 0; j < 3; j++)
-          horn(
-            head,
-            j === 1 ? glow : edge,
-            V(s * 0.51, 0.21 - j * 0.2, 0.1),
-            V(s * (fire ? 0.94 : 1.23), 0.56 - j * 0.33, -0.52),
-            0.21,
-          );
-        for (let j = 0; j < 2; j++) {
-          let leg = group(body, s * 0.61, 0.04, j ? 0.61 : -0.67);
-          legs.push(leg);
-          ell(leg, armor, 0, 0, 0, 0.42, 0.43, 0.42, rock);
-          ell(leg, skin, s * 0.14, -0.36, 0.02, 0.28, 0.41, 0.28);
-          ell(leg, edge, s * 0.16, -0.63, 0.07, 0.29, 0.12, 0.3);
-          ell(leg, armor, s * 0.16, -0.82, 0.17, 0.34, 0.2, 0.42);
-          for (let k = -1; k <= 1; k++)
-            horn(leg, bone, V(s * 0.16 + k * 0.17, -0.82, 0.39), V(s * 0.16 + k * 0.19, -0.95, 0.79), 0.095);
+          for (let j = 0; j < 3; j++)
+            horn(
+              head,
+              j === 1 ? glow : edge,
+              V(s * 0.51, 0.21 - j * 0.2, 0.1),
+              V(s * (fire ? 0.94 : 1.23), 0.56 - j * 0.33, -0.52),
+              0.21,
+            );
+
+          horn(head, bone, V(s * 0.62, 0.85, -0.52), V(s * 1.1, 1.04, -1.49), 0.117);
+          const whisker = new T.CatmullRomCurve3([
+            V(s * 0.31, -0.14, 1.12),
+            V(s * 0.88, -0.35, 0.98),
+            V(s * 1.15, -0.15, 0.35),
+            V(s * 1.32, 0.12, -0.37),
+          ]);
+          obj(head, new T.TubeGeometry(whisker, 12, 0.027, 5, false), gold);
         }
-        const wing = group(body, s * 0.46, 0.49, -0.4);
-        wings.push(wing);
-        const verts = fire
-          ? [
-              [0, 0, 0],
-              [0.87, 1.64, -0.21],
-              [2.48, 2.24, -0.69],
-              [2.02, 1.14, -0.8],
-              [2.48, 0.69, -1.35],
-              [1.47, 0.66, -1.23],
-              [1.63, 0.04, -1.55],
-              [0.7, 0.22, -1.21],
-              [0.28, -0.23, -1],
-            ]
-          : [
-              [0, 0, 0],
-              [0.58, 1.2, -0.1],
-              [1.92, 2.14, -1],
-              [1.51, 1, -0.82],
-              [2.55, 1.47, -1.68],
-              [1.75, 0.52, -1.37],
-              [2.21, 0.24, -1.99],
-              [1.15, 0.2, -1.55],
-              [0.39, -0.23, -1],
-            ];
-        const w = verts.map(([x, y, z]) => V(x * s, y, z));
-        for (let j = 1; j < 8; j++) {
-          let t = new T.BufferGeometry().setFromPoints([w[0], w[j], w[j + 1]]);
-          t.computeVertexNormals();
-          obj(wing, t, j % 2 ? wingMat : edge);
-          horn(wing, glow, w[j], w[j + 1], 0.044);
-          if (!(j % 2)) horn(wing, armor, w[0], w[j], 0.104);
+        for (let j = 0; j < 26; j++) {
+          const joint = group(body),
+            r = 0.49 * (1 - Math.pow(j / 27, 2)) + 0.053;
+          tail.push(joint);
+          ell(joint, skin, 0, 0, 0, r, r, 0.43);
+          ell(joint, j % 3 === 0 ? bone : edge, 0, -r * 0.5, 0.025, r * 0.84, r * 0.64, 0.32);
+          if (j % 2 === 0)
+            horn(joint, j % 4 ? glow : edge, V(0, r * 0.72, 0), V(0, r * 1.84, -0.41), r * 0.47);
+          if (j === 25) {
+            ell(joint, hot, 0, 0, -0.3, 0.19, 0.22, 0.55, new T.OctahedronGeometry());
+            horn(joint, gold, V(0, 0, -0.22), V(0, 0.26, -1.08), 0.14);
+          }
         }
-        horn(wing, armor, w[0], w[1], 0.18);
-        horn(wing, bone, w[1], w[2], 0.11);
+      } else {
+        const jade = mat(0x0c817f),
+          turquoise = mat(0x1fdacf),
+          ivory = mat(0xffebba),
+          pupil = mat(0x071126),
+          white = light(0xffffed);
+        const smooth = new T.SphereGeometry(1, 24, 15);
+        ell(body, skin, 0, -0.13, -0.25, 1.26, 0.67, 1.45, smooth);
+        ell(body, ivory, 0, -0.02, -0.28, 1.52, 0.33, 1.68, smooth);
+        ell(body, armor, 0, 0.1, -0.28, 1.47, 1.25, 1.62, smooth);
+        const plate = new T.CylinderGeometry(1, 0.89, 0.19, 6);
+        ell(body, jade, 0, 1.35, -0.28, 0.68, 1, 0.78, plate);
+        for (let j = 0; j < 6; j++) {
+          let a = (j * pi) / 3,
+            tile = group(body, Math.sin(a) * 0.93, 1.035, Math.cos(a) * 1.04 - 0.28);
+          tile.rotation.order = "YXZ";
+          tile.rotation.y = a;
+          tile.rotation.x = 0.76;
+          ell(tile, j % 2 ? jade : skin, 0, 0, 0, 0.57, 1, 0.68, plate);
+          ell(tile, turquoise, 0, 0.099, 0, 0.35, 0.25, 0.42, plate);
+        }
+        for (let j = 0; j < 12; j++) {
+          const a = (j * pi) / 6;
+          ell(
+            body,
+            j % 2 ? jade : skin,
+            Math.sin(a) * 1.29,
+            0.46,
+            Math.cos(a) * 1.44 - 0.28,
+            0.36,
+            0.33,
+            0.24,
+            rock,
+          ).rotation.y = a;
+        }
+        ell(body, ice, 0, 1.49, -0.28, 0.39, 0.17, 0.45, new T.OctahedronGeometry());
+        ell(head, skin, 0, 0, 0.05, 0.84, 0.79, 0.78, smooth);
+        ell(head, turquoise, 0, -0.15, 0.54, 0.67, 0.41, 0.49, smooth);
+        ell(jaw, ivory, 0, -0.15, 0.28, 0.61, 0.28, 0.44, smooth);
+        for (let side of [-1, 1]) {
+          ell(head, pupil, side * 0.535, 0.16, 0.55, 0.228, 0.301, 0.159, smooth).rotation.y = side * 0.53;
+          ell(head, ice, side * 0.565, 0.092, 0.606, 0.16, 0.165, 0.113, smooth);
+          ell(head, dark, side * 0.57, 0.15, 0.632, 0.127, 0.19, 0.097, smooth);
+          ell(head, white, side * 0.596, 0.245, 0.704, 0.066, 0.072, 0.05);
+          ell(head, jade, side * 0.15, -0.018, 0.984, 0.043, 0.045, 0.026);
+          for (let k = 0; k < 3; k++)
+            ell(head, ice, side * (0.76 - k * 0.016), -0.045, 0.31 - k * 0.22, 0.06, 0.06, 0.063);
+          for (let j = 0; j < 2; j++) {
+            let l = group(body, side * 0.89, -0.12, j ? 0.54 : -1.03);
+            legs.push(l);
+            l.rotation.z = -side * 0.62;
+            l.rotation.y = side * (j ? -0.65 : 0.63);
+            ell(l, skin, side * 0.55, -0.15, 0, j ? 0.94 : 0.73, 0.26, 0.44, smooth);
+            for (let k = -1; k <= 1; k++)
+              ell(l, turquoise, side * (0.98 - 0.1 * Math.abs(k)), -0.015, k * 0.17, 0.29, 0.085, 0.07);
+          }
+        }
+        horn(body, jade, V(0, -0.3, -1.46), V(0, -0.35, -2.52), 0.33);
       }
-      let base = body;
-      for (let j = 0; j < 8; j++) {
-        base = group(base, 0, j === 0 ? 0.04 : 0, j === 0 ? -0.91 : -0.39);
-        tail.push(base);
-        let r = 0.41 - j * 0.04;
-        ell(base, skin, 0, 0, 0, r, r, 0.42);
-        horn(base, j % 2 ? edge : glow, V(0, r * 0.6, 0), V(0, r + 0.32, -0.25), r * 0.48);
-      }
-      ell(base, glow, 0, 0, -0.3, 0.19, 0.3, 0.53, new T.OctahedronGeometry());
       batch(body);
       const shield = obj(
         g,
@@ -874,10 +899,45 @@
       legs.forEach(
         (l, j) => (l.rotation.x = 0.68 * m * Math.sin(t * 11 + (j === 1 || j === 2 ? pi : 0)) - 0.74 * fl),
       );
-      tail.forEach((s, j) => {
-        s.rotation.y = 0.155 * Math.sin(t * 2 - j * 0.42);
-        s.rotation.x = -0.052 * Math.sin(j * 0.63);
-      });
+      if (!b.i) {
+        // A raised neck flows into a travelling S-curve along the ground.
+        const curve = new T.CatmullRomCurve3([
+          V(0, 1.24, 0.57),
+          V(0.06, 1.02, -0.13),
+          V(0.18, 0.29, -0.56),
+          V(0.25, -0.36, -0.11),
+          V(1, -0.43, 0.18),
+          V(1.35, -0.46, -0.7),
+          V(0.37, -0.47, -1.42),
+          V(-0.84, -0.46, -1.96),
+          V(-0.7, -0.38, -2.92),
+          V(0.54, -0.25, -3.68),
+          V(0.9, 0.22, -4.7),
+        ]);
+        const path = curve.getPoints(52);
+        path.forEach((p, j) => {
+          p.x += Math.sin(t * (2.6 + 2 * m) - j * 0.2) * j * 0.013;
+          p.y += fl * 0.38 * Math.sin(j * 0.28 - t * 4) + 0.05 * Math.cos(j * 0.23 - t * 3);
+        });
+        tail.forEach((joint, j) => {
+          joint.position.copy(path[j * 2]);
+          joint.quaternion.setFromUnitVectors(
+            V(0, 0, 1),
+            path[j * 2]
+              .clone()
+              .sub(path[j * 2 + 2])
+              .normalize(),
+          );
+        });
+        head.rotation.y = 0.09 * Math.sin(t * 2);
+        body.rotation.x = -b.hit * 0.46;
+      } else {
+        head.position.z = b.guard ? 0.61 : 1.07;
+        legs.forEach((l, j) => {
+          l.rotation.z =
+            (j < 2 ? 1 : -1) * (0.59 + Math.sin(t * (fl ? 8 : 4) + j * pi) * (0.09 + 0.22 * m + 0.37 * fl));
+        });
+      }
       b.shade.position.set(pos.x, 0.04, pos.z);
       b.halo.position.set(pos.x, 0.055, pos.z);
       b.halo.visible = active;
@@ -942,14 +1002,14 @@
         o = obj(scene, sphere, b.glow);
       o.scale.setScalar(strong ? 0.32 : 0.185);
       o.position.copy(b.pos).addScaledVector(d, 1.42);
-      o.position.y += 1.47;
-      d.y = (b.foe.pos.y - b.pos.y) / Math.max(1, dist(b) - 1.42);
+      o.position.y += b.i ? 1.42 : 2.02;
+      d.y = (b.foe.pos.y - b.pos.y - (b.i ? 0 : 0.6)) / Math.max(1, dist(b) - 1.42);
       shots.push({
         o,
         v: d.multiplyScalar(strong ? 13 : 18),
         b,
         dmg: strong ? 10 : b.i ? 3.4 : 4,
-        life: strong ? 1.5 : b.i ? 0.65 : 0.5,
+        life: strong ? 2.4 : b.i ? 0.95 : 0.78,
       });
       tone(b.i ? 450 : 156, b.i ? 92 : 37, 0.15, b.i ? "sine" : "triangle");
     }
@@ -973,7 +1033,7 @@
       if (k === 1) for (let a of [-0.19, 0, 0.19]) emitFlame(b, a, true);
       if (k === 2 || k === 5) {
         const ult = k === 5,
-          r = ult ? 21 : b.i ? 5.3 : 4.6;
+          r = ult ? 32 : b.i ? 5.8 : 5.1;
         if (ult) {
           for (let i = 0; i < 16; i++) {
             let a = (tau * i) / 16;
@@ -1192,20 +1252,20 @@
         }
         let move = b === player ? control(b, 0) : mode === "duo" ? control(b, 1) : enemyAI(b, dt);
         if(!active)return;
-        b.v.lerp(move.multiplyScalar(b.guard ? 2.3 : b.flying ? 7 : 5.2), 1 - Math.exp(-dt * 11));
+        b.v.lerp(move.multiplyScalar(b.guard ? 2.3 : b.flying ? 7 : 6.25), 1 - Math.exp(-dt * 11));
         b.pos.addScaledVector(b.v, dt);
       }
       let gap = dist(player);
-      if (gap < 2.9) {
+      if (gap < 3.55) {
         let push = gap ? aim(player) : V(1, 0, 0);
-        player.pos.addScaledVector(push, (gap - 2.9) / 2);
-        enemy.pos.addScaledVector(push, (2.9 - gap) / 2);
+        player.pos.addScaledVector(push, (gap - 3.55) / 2);
+        enemy.pos.addScaledVector(push, (3.55 - gap) / 2);
       }
       for (let b of beasts) {
         let r = Math.hypot(b.pos.x, b.pos.z);
-        if (r > 8.5) {
-          b.pos.x *= 8.5 / r;
-          b.pos.z *= 8.5 / r;
+        if (r > 15) {
+          b.pos.x *= 15 / r;
+          b.pos.z *= 15 / r;
         }
         let dir = aim(b);
         b.g.rotation.y = Math.atan2(dir.x, dir.z);
@@ -1259,8 +1319,8 @@
         });
         b.body.rotation.z = 0;
         b.v.set(0, 0, 0);
-        b.pos.set((active ? b === player : !b.i) ? -3.45 : 3.45, 0, 0);
-        b.g.rotation.y = -Math.sign(b.pos.x) * (active ? pi / 2 : 0.85);
+        b.pos.set((active ? b === player : !b.i) ? -(active ? 4.55 : 3.05) : active ? 4.55 : 3.05, 0, 0);
+        b.g.rotation.y = -Math.sign(b.pos.x) * (active ? pi / 2 : 1.02);
       }
     }
     function reset() {
@@ -1379,7 +1439,7 @@
         tickFlames(dt);
         let aspect = camera.aspect;
         if (!active && !ended) {
-          let z = Math.max(10.6, 15.2 / aspect);
+          let z = Math.max(10.2, 14.7 / aspect);
           camera.position.set(0.28 * Math.sin(time * 0.35), 2.35, z);
           focus.set(0, 1.55, 0);
         } else {
@@ -1388,9 +1448,9 @@
             radius = Math.max(
               12,
               ((Math.abs(player.pos.x - enemy.pos.x) + 7.6) * 1.39) / aspect,
-              8 + d * 0.81,
+              8.25 + d * 0.84,
             );
-          let dest = center.clone().add(V(0, radius * 0.64, radius * 0.86));
+          let dest = center.clone().add(V(0, radius * 0.68, radius * 0.84));
           let k = 1 - Math.exp(-dt * 8);
           camera.position.lerp(dest, k);
           focus.lerp(center.add(V(0, 0.66, 0)), k);
@@ -1402,7 +1462,7 @@
         );
         shake *= Math.exp(-dt * 9);
         sky.position.copy(camera.position);
-        scene.fog.density = 0.028 * Math.min(1, 15 / camera.position.distanceTo(focus));
+        scene.fog.density = 0.021 * Math.min(1, 15 / camera.position.distanceTo(focus));
         renderer.render(scene, camera);
       }
       requestAnimationFrame(frame);
