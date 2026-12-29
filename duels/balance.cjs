@@ -77,21 +77,43 @@ for(let a=0;a<2;a++)for(let b=0;b<2;b++)for(let seed=0;seed<12;seed++){
  assert(g.history.length===2||g.history.length===3);
  ticks+=g.t;rounds+=g.history.length;matches++
 }
+// Reproduce the 2.3 exploit with 24 identical seeds per creature. The
+// scripted opponent circles at full speed while firing only the quick shot.
+for(const human of [0,1]){
+ let wins=0;
+ for(let seed=0;seed<24;seed++){
+  const g=duel([human,1-human],false,seed),brain={next:55},random=seedRandom(234+seed);
+  const p=g.players[0];
+  while(g.winner===null&&g.t<1200){
+   const ai=botInput(g,2,brain,random);
+   step(g,[{...idle,x:Math.cos(p.angle),z:-Math.sin(p.angle),key:p.cd[1]?-1:1},ai]);
+   invariants(g)
+  }
+  assert.notEqual(g.winner,null);assert(!g.timedOut);
+  if(g.winner===1)wins++;
+  ticks+=g.t;rounds+=g.history.length;matches++
+ }
+ assert(wins>=12);console.log('Hard vs circling',human?'Aquoro':'Vulkar','bot wins',wins,'of 24')
+}
 console.log('PASS',matches,'seeded matches',rounds,'rounds',ticks,'simulation ticks');
-// Five consecutive simulated minutes of opposing movement and abilities,
-// followed by a real KO. No time skip, health refresh or forced result.
-const long=duel([0,1],false);
+// Five minutes of simulated movement followed by a real KO. The fixed
+// clock now resolves a draw at 75s, so use four successive quick plays.
+let long=duel([0,1],false),periods=0;
 for(let t=0;t<9000;t++){
  const u=[0,1].map(i=>({
   x:Math.cos(t/45+i*3),z:Math.sin(t/30+i*3),lift:Math.cos(t/120),
   key:t%89===0?3:t%52===0?7:-1
  }));
- step(long,u);invariants(long)
+ step(long,u);invariants(long);
+ if(long.winner!==null){
+  assert.equal(long.t,2250);assert.equal(long.winner,2);assert(long.timedOut);
+  periods++;long=duel([0,1],false,periods)
+ }
 }
-assert.equal(long.winner,null);
+assert.equal(periods,4);
 for(let t=0;long.winner===null&&t<1800;t++){
  const p=long.players[0],key=!p.flight?3:!p.cd[5]?5:!p.cd[1]?1:-1;
  step(long,[{...idle,key,lift:1,held:true,x:Math.sin(p.angle),z:Math.cos(p.angle)},idle]);invariants(long)
 }
-assert.equal(long.winner,0);
-console.log('PASS prolonged movement and KO',long.t,'simulation ticks')
+assert.equal(long.winner,0);assert(!long.timedOut);
+console.log('PASS 4 time decisions and a KO after',9000+long.t,'simulation ticks')

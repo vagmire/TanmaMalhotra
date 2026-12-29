@@ -75,4 +75,69 @@ for(const land of [true,false]){
  assert.equal(g.zones.some(z=>z.type==='steam'),!land,'3D projectile contact');
  assert.deepEqual([p.hp,q.hp],land?[90,88]:[100,100])
 }
-console.log('PASS')
+// Version 2.4 regressions. Exercise the same simulation used by both seats.
+const cmd=(key=-1,extra={})=>({key,x:0,z:0,...extra});
+function tick(a,b){step(g,[a||cmd(),b||cmd()])}
+for(const kind of [0,1]){
+ // Beam hit width is in world units, including beside a pillar. A glancing
+ // ray that skirts the rock cannot tap a player behind it.
+ start(kind);p.x=-6.9;q.x=6.9;tick(cmd(0,{aim:.082}));assert.equal(q.hp,100);
+ start(kind);p.x=-6.9;q.x=6.9;tick(cmd(0,{aim:.02}));assert.equal(q.hp,96);
+ for(const aim of [0,.082]){
+  start(kind);p.x=-12;q.x=-2;p.z=q.z=4;tick(cmd(0,{aim}));assert.equal(q.hp,100)
+ }
+ start(kind);run(12,0,0,0,true);assert.equal(g.stats[0].uses,1);assert.equal(g.stats[0].hits,1);
+ assert.equal(g.stats[0].damage,12);run(6);run(1,0);assert.equal(g.stats[0].uses,2);
+ // Followups on the exact windup release tick and during recovery.
+ start(kind);const charge=kind?14:16;
+ run(charge,5);run(1,1);run(1,2);assert.deepEqual(p.chain,[1,2]);
+ run(10);assert.equal(g.stats[0].uses,3);assert.deepEqual(p.chain,[]);
+ assert.deepEqual(g.events.filter(e=>e.i===0&&[11,5,1,12].includes(e.k)).map(e=>e.k),[11,5,1,12]);
+ start(kind);run(1,5);run(1,1);run(1,2);run(1,7);run(30);assert.equal(g.stats[0].uses,1);
+ assert.equal(q.hp,100);assert.deepEqual(p.chain,[]);
+ // A released stream must not fire following a long recovery.
+ start(kind);run(1,5);run(1,0);run(26);assert.equal(g.stats[0].uses,1);assert(!p.jet);
+ // Dodge direction survives a cooldown buffer, even if the controls turn.
+ start(kind);tick(cmd(7,{dx:1,dz:0,z:1}));assert.equal(p.dx,1);assert.equal(p.dz,0);
+ run(5);tick(cmd(7,{dx:0,dz:-1,x:1}));run(4,-1,-1,0);
+ assert.equal(p.dx,0);assert.equal(p.dz,-1);assert(p.dash&&p.vz<0)
+}
+// All four aquatic attacks work at depth, break immunity at release and
+// enforce the same resurfacing lockout as manual or automatic surfacing.
+for(const k of [0,1,2,5]){
+ start(1);p.z=q.z=-7.55;q.x=.3;run(12,3);assert(p.dive&&!p.exposed&&p.y<-1);
+ run(1,k);assert(p.dive&&p.exposed&&p.y<-1&&!p.flight);assert.equal(g.stats[0].uses,1);
+ run(17);assert(p.dive&&p.exposed);run(1);assert(!p.dive&&!p.exposed&&!p.flight);
+ assert.equal(p.cd[3],46);run(8);assert(q.hp<100,'underwater hit '+k)
+}
+// Firing on a cut's contact tick exposes either seat identically.
+for(const seat of [0,1])for(const expose of [false,true]){
+ g=duel(seat?[0,1]:[1,0]);p=g.players[seat];q=g.players[1-seat];
+ p.x=-5;q.x=.3;p.z=q.z=-7.55;
+ const pair=(a,b)=>tick(...(seat?[cmd(b),cmd(a)]:[cmd(a),cmd(b)]));
+ tick();pair(3,-1);run(12);pair(-1,2);run(2);pair(expose?1:-1,-1);
+ assert.equal(p.hp,expose?80:100)
+}
+// An elevated wave can punish hovering. Ground waves remain avoidable by
+// climbing after the warning. Either wave can be avoided by sidestepping.
+for(const evade of [false,true]){
+ start(1);q.y=q.height=7;q.flight=true;run(1,5);assert(p.crest);run(14);
+ assert(g.shots[0].crest);for(let i=0;i<20;i++)tick(cmd(),cmd(-1,{z:+evade}));
+ assert.equal(q.hp,evade?100:76)
+}
+start(1);run(1,5);assert(!p.crest);tick(cmd(),cmd(3));run(40);assert.equal(q.hp,100);
+start();q.z=7.55;run(17,5);assert(g.events.some(e=>e.k===13&&e.i===0));
+assert(g.zones.some(z=>z.type==='stone'));assert.equal(q.hp,100);
+// A mutual stream lock cannot deadlock a match. The clock freezes during
+// the rest, resets per round, and never converts a draw into a seat win.
+for(const types of [[0,1],[1,1]]){
+ g=duel(types,false);for(let i=0;i<2249;i++)tick(cmd(-1,{held:true}),cmd(-1,{held:true}));
+ assert.equal(g.left,1);assert.equal(g.winner,null);tick(cmd(-1,{held:true}),cmd(-1,{held:true}));
+ assert.equal(g.left,0);assert.equal(g.winner,2);assert(g.timedOut);
+ assert(g.stats.every(s=>s.uses===1));assert.equal(g.players[0].hp,g.players[1].hp)
+}
+start();run(1,1);run(2249);assert(g.timedOut&&g.rest&&g.score[0]===1);
+run(53);assert.equal(g.left,0);run(1);assert.equal(g.left,2250);assert(!g.timedOut);
+run(1,1);run(2249);assert.equal(g.winner,0);assert.deepEqual(g.history,[0,0]);
+start(0,false);run(2249);q.hp=4;run(1,0);assert(!g.timedOut);assert.equal(g.winner,0);
+console.log('PASS combat, input queue, dodge vector, beam width, diving attacks, tall wave, clock and scoring')
