@@ -73,7 +73,7 @@ catch{const c=document.createElement("canvas");ctx=c.getContext("2d");renderer={
     sun(0x94dfff, 5, 4, -4, 3);
     const sky = obj(
       scene,
-      new T.SphereGeometry(110, 48, 24),
+      new T.SphereGeometry(110, 24, 12),
       new T.ShaderMaterial({
         side: T.BackSide,
         vertexShader:
@@ -119,7 +119,7 @@ catch{const c=document.createElement("canvas");ctx=c.getContext("2d");renderer={
       for (let i = 0, n = 8 * (j + 1); i < n; i++) {
         let o = obj(
           scene,
-          new T.RingGeometry(j * 2 + 0.025, j * 2 + 1.99, 6, 1, (tau * i) / n + 0.003, tau / n - 0.006),
+          new T.RingGeometry(j * 2 + 0.025, j * 2 + 1.99, 2, 1, (tau * i) / n + 0.003, tau / n - 0.006),
           stone[Math.floor(rnd() * 4)],
         );
         o.rotation.x = -pi / 2;
@@ -230,10 +230,10 @@ catch{const c=document.createElement("canvas");ctx=c.getContext("2d");renderer={
     }
     function sweep(parent,material,s,points,flatten=1){
       const curve=new T.CatmullRomCurve3(points.map(([x,y,z])=>V(s*x,y,z)));
-      const n=3*(points.length-1),frames=curve.computeFrenetFrames(n,false);
-      return patch(parent,material,8,n,(a,u)=>{
-        const j=Math.round(u*n),k=Math.min(points.length-2,Math.floor(j/3));
-        const r=T.MathUtils.lerp(points[k][3],points[k+1][3],j/3-k);
+      const n=2*(points.length-1),frames=curve.computeFrenetFrames(n,false);
+      return patch(parent,material,6,n,(a,u)=>{
+        const j=Math.round(u*n),k=Math.min(points.length-2,Math.floor(j/2));
+        const r=T.MathUtils.lerp(points[k][3],points[k+1][3],j/2-k);
         let offset=frames.normals[j].clone().multiplyScalar(r*Math.cos(tau*a)).addScaledVector(frames.binormals[j],r*Math.sin(tau*a));
         offset.y*=flatten;
         return curve.getPoint(u).add(offset);
@@ -242,7 +242,7 @@ catch{const c=document.createElement("canvas");ctx=c.getContext("2d");renderer={
     function profile(parent,material,rows){
       const path=new T.CatmullRomCurve3(rows.map(([z,y,w])=>V(z,y,w)));
       const height=new T.CatmullRomCurve3(rows.map(([z,y,w,h])=>V(z,h,0)));
-      patch(parent,material,32,rows.length*4,(a,u)=>{
+      patch(parent,material,24,rows.length*2,(a,u)=>{
         const p=path.getPoint(u);
         return V(p.z*Math.cos(a*tau),p.y+height.getPoint(u).y*Math.sin(a*tau),p.x)
       })
@@ -275,7 +275,55 @@ catch{const c=document.createElement("canvas");ctx=c.getContext("2d");renderer={
           #include <colorspace_fragment>
         }`
     }));
-    const cornea=new T.SphereGeometry(1,24,14);
+    const cornea=new T.SphereGeometry(1,16,10);
+// Combine rigid surfaces once per articulated joint. Keep corneas, dynamic
+// scales and transparent surfaces separate. Lighting runs at vertices.
+const inkLight=new T.ShaderMaterial({
+ side:T.DoubleSide,vertexColors:true,
+ vertexShader:`varying vec3 col;
+ void main(){
+ vec3 n=normalize(normalMatrix*normal);
+ vec4 eye=modelViewMatrix*vec4(position,1.);
+ float rim=abs(dot(n,normalize(-eye.xyz)));
+ float l=dot(n,normalize(vec3(-.47,.8,.44)));
+ float tone=.52+.31*smoothstep(-.32,-.14,l)+.36*smoothstep(.24,.52,l);
+ col=color*mix(.31,tone,smoothstep(.02,.22,rim))+
+ vec3(.085,.14,.22)*(1.-smoothstep(.1,.46,rim))*max(0.,n.y);
+ gl_Position=projectionMatrix*eye;
+ }`,
+ fragmentShader:`varying vec3 col;
+ void main(){gl_FragColor=vec4(col,1.);
+ #include <colorspace_fragment>
+ }`
+});
+function consolidate(root){
+ const parts=[];
+ for(const o of root.children.slice()){
+  if(o.isGroup)consolidate(o);
+  if(o.isMesh&&o.material.isMeshStandardMaterial&&!o.material.vertexColors&&!o.material.transparent)parts.push(o)
+ }
+ if(!parts.length)return;
+ const positions=[],normals=[],colors=[],indices=[],seen=new Map();
+ for(const o of parts){
+  o.updateMatrix();
+  const geo=o.geometry.clone().applyMatrix4(o.matrix),pos=geo.attributes.position.array,norm=geo.attributes.normal.array;
+  const c=o.material.color.clone().add(o.material.emissive);
+  for(let j=0;j<(geo.index?.count??pos.length/3);j++){
+   const k=(geo.index?geo.index.array[j]:j)*3;
+   const key=[pos[k],pos[k+1],pos[k+2],norm[k],norm[k+1],norm[k+2],o.material.id].join(',');
+   let ix=seen.get(key);
+   if(ix===undefined){
+    ix=positions.length/3;seen.set(key,ix);
+    positions.push(pos[k],pos[k+1],pos[k+2]);normals.push(norm[k],norm[k+1],norm[k+2]);colors.push(c.r,c.g,c.b)
+   }
+   indices.push(ix)
+  }
+  root.remove(o);geo.dispose()
+ }
+ const g=new T.BufferGeometry();
+ for(const [attr,data] of [['position',positions],['normal',normals],['color',colors]])g.setAttribute(attr,new T.Float32BufferAttribute(data,3));
+ g.setIndex(indices);obj(root,g,inkLight)
+}
     function beast(i) {
       const fire = i === 0,
         g = group(scene),
@@ -485,7 +533,20 @@ catch{const c=document.createElement("canvas");ctx=c.getContext("2d");renderer={
         }
       }
       // Give both silhouettes an ink edge, two light bands and a coloured rim.
-      batch(body);
+      for(const side of [-1,1]){
+        if(fire){
+          sweep(head,armor,side,[[.28,.53,.31,.17],[.43,.8,-.16,.15],[.65,1,-.63,.085],[.76,1.12,-1.04,0]]);
+          sweep(head,glow,side,[[.32,.61,.3,.02],[.49,.85,-.14,.048],[.71,1,-.62,0]]);
+          for(let n=0;n<3;n++)sweep(paws[side>0?1:0],bone,side,[[n*.14-.14,-.22,.2,.068],[n*.16-.16,-.28,.35,.045],[n*.16-.16,-.39,.43,0]]);
+        }else{
+          for(let j=-1;j<=1;j++){
+            sweep(carapace,glow,side,[[0,1.265,j*.49+.26,.026],[.37,1.19,j*.49+.11,.047],[.74,.98,j*.49-.08,.025],[.93,.76,j*.49-.22,0]]);
+            ell(carapace,armor,.37*side,1.115,j*.49+.11,.21,.12,.2)
+          }
+          sweep(ears[side>0?1:0],edge,side,[[.07,.1,.13,.11],[.32,.35,.1,.12],[.72,.49,-.32,0]])
+        }
+      }
+      consolidate(body);
       const flex=fire?serpent(body):null;
       body.traverse(o=>{
         if(!o.material?.isMeshStandardMaterial)return;
@@ -585,7 +646,7 @@ catch{const c=document.createElement("canvas");ctx=c.getContext("2d");renderer={
       body.position.z=.35*thrust-b.hit*.9;
       body.rotation.y=.36*twist;
       body.position.y = 1.475-.125*pull+.095*strike + 0.06 * Math.sin(3 * t) + 0.09 * m * Math.sin(14 * t);
-      body.rotation.z += ((b.hp <= 0 ? 1.46 : 0) - body.rotation.z) * Math.min(1, dt * 6);
+      b.roll=T.MathUtils.lerp(b.roll||0,b.hp<=0?(b.i?-1.21:1.46):0,1-Math.exp(-dt*6));body.rotation.z=b.roll;
       body.rotation.x = m * 0.12 - b.hit * 0.68;
       head.rotation.x = Math.sin(t * 2) * 0.055 + (b.attack > 0 ? -0.15 : 0);
 
@@ -676,11 +737,21 @@ catch{const c=document.createElement("canvas");ctx=c.getContext("2d");renderer={
         end.scale.set(pulse,pulse,1+.14*Math.cos(t*13))
       }
 
-      if(b.jet){jaw.rotation.x=.47;body.position.z-=.09*Math.sin(t*24)}
+      if(b.jet){jaw.rotation.x=b.i?.34:.56;body.position.z-=b.i?.18+.12*Math.sin(t*29):.06*Math.sin(t*17);head.rotation.x+=.05*Math.sin(t*17)}
+      if(b.move===2&&b.age<b.duration){
+        const slice=Math.sin(pi*b.age/b.duration);
+        body.rotation.y+=(b.i?-1:1)*slice*.87;head.rotation.y-=(b.i?-1:1)*slice*.51;
+        body.position.z+=.43*slice;body.rotation.z+=.23*slice
+      }
       if(b.wind){body.position.y-=.29;head.rotation.x-=.26;body.rotation.x+=.21}
       if(b.i){b.ears.forEach((ear,j)=>ear.rotation.x=.22*Math.sin(t*4+j));if(b.swim)b.fan.rotation.y=.55*Math.sin(t*7)}
       else if(fl)body.rotation.z+=.08*Math.sin(t*7);
-      if(b.evade)body.rotation.z+=.61*Math.sin(pi*b.evade/6);
+      if(b.evade){
+        const lean=Math.sin(pi*b.evade/6);
+        body.rotation.z+=(b.bank||1)*lean*(fl?1.18:swim?.91:.63);
+        body.position.y-=.25*lean;head.rotation.z-=.19*lean
+      }
+      if(b.hit>0)head.rotation.x-=b.hit*.85;
       if(b.hp<28)body.position.y+=.105*Math.sin(t*6);
       if(round&&state.phase==='fight'&&actors[seatNo]===b){
         wings.forEach((wing,j)=>{wing.rotation.y=(j?1:-1)*(fl?.24:.66);wing.scale.x=fl?.93:.78})
@@ -728,8 +799,8 @@ catch{const c=document.createElement("canvas");ctx=c.getContext("2d");renderer={
       [fxWhite,light(0xffcf37),light(0xff5c14),light(0xe12b35)],
       [fxIce,light(0x68ffff),light(0x13bcea),light(0x305bd9)]
     ];
-    const fxBall=new T.SphereGeometry(1,10,7),drop=new T.OctahedronGeometry(1);
-    const fxRing=new T.TorusGeometry(1,.034,4,30);
+    const fxBall=new T.SphereGeometry(1,8,5),drop=new T.OctahedronGeometry(1);
+    const fxRing=new T.TorusGeometry(1,.034,3,24);
     const glows=[0xff590e,0x26ccff].map(color=>new T.MeshBasicMaterial({
       color,map:contact,transparent:true,opacity:.48,depthWrite:false,blending:T.AdditiveBlending
     }));
@@ -780,30 +851,33 @@ catch{const c=document.createElement("canvas");ctx=c.getContext("2d");renderer={
       if(distance<4.5)p.lerp(mouth,Math.max(0,Math.min(1,(4.5-distance)/2.3)));
       flare(p,actor.i,1.95);
       if(s.k){
-        for(let j=-3;j<=3;j++){
-          let at=p.clone().add(V(j*.91*Math.cos(s.a),-.86,-j*.91*Math.sin(s.a)));
-          stamp(plume,foam[2],at,1.4,3.1+.53*Math.cos(time*8+j),1.37,q);
-          stamp(plume,foam[0],at,1.32,3.24+.53*Math.cos(time*8+j),1.24,q)
+        p.y=.05;
+        stamp(breaker,foam[2],p,1,1,1,q);
+        for(let j=-5;j<=5;j++){
+          let crest=V(j*.6,3.19-.028*j*j+.16*Math.sin(j+time*13),.61).applyQuaternion(q).add(p);
+          stamp(fxBall,foam[Math.abs(j)%2],crest,.51,.29,.47,q);
+          stamp(drop,c[0],crest.addScaledVector(dir,(time*3+j+6)%1),.08,.12,.18,q)
         }
-        for(let i=0;i<3;i++){
-          const o=stamp(blade,c[2-i],p.clone().addScaledVector(dir,-.18*i),1.19-.16*i,1,1,q);
-          o.rotateZ((actor.i?.32:1.04)*Math.sin(s.id*3+time*6));
+      }else if(actor.i){
+        stamp(fxBall,c[1],p,.26,.26,.83,q);
+        stamp(drop,c[0],p,.19,.19,1.04,q);
+        for(let i=1;i<5;i++){
+          const r=.12+i*.07,at=p.clone().addScaledVector(dir,-i*.53);
+          stamp(fxRing,c[i%2],at,r,r,r,q);
+          stamp(fxBall,c[1],at,.21/i,.21/i,.37,q)
         }
       }else{
-        const len=actor.i?1.85:1.23;
-        stamp(fxBall,c[1],p,.245,.245,actor.i?.49:.3,q);
-        stamp(fxBall,c[0],p,.18,.18,.41,q);
-        for(let i=0;i<3;i++){
-          const o=stamp(coil,c[2-i],p,.37-i*.078,.37-i*.078,-len+i*.19,q);
-          o.rotateZ(time*17+i*2.1)
-        }
-        for(let i=0;i<5;i++){
-          const u=(time*2.6+i*.2)%1,r=.14*(1-u),a=i*5.3;
-          const point=p.clone().addScaledVector(dir,-len*u).add(V(.31*Math.cos(a),.32*Math.sin(a)+u*u*(actor.i?-.35:.56),0));
-          stamp(actor.i?fxBall:drop,c[i%3],point,r,r,r*1.65,q)
+        stamp(drop,boulder,p,.39,.39,.43,q).rotateX(time*13);
+        for(let i=0;i<6;i++){
+          const a=i*tau/6+time*15,at=V(.31*Math.cos(a),.31*Math.sin(a),-.51).applyQuaternion(q).add(p);
+          stamp(drop,c[i%3],at,.14,.14,.87+.25*Math.cos(a),q)
         }
       }
     }
+    const breaker=patch(new T.Group(),fxWhite,20,12,(u,v)=>{
+      const x=(u-.5)*6.6;
+      return V(x,(3.3-.08*x*x)*Math.sin(v*1.85),1.6*Math.pow(v,4)-1+Math.cos(x*4)*.09)
+    }).geometry;
     // A hollow, curling flame with a hot base, narrow orange tip and yellow heart.
     const flameGeometry=patch(new T.Group(),fxWhite,12,18,(a,t)=>{
       const r=(.36+.71*Math.sin(pi*t**.61))*(1-t**1.37);
@@ -845,12 +919,23 @@ catch{const c=document.createElement("canvas");ctx=c.getContext("2d");renderer={
       if(!(u>=0&&u<1))return;
       const c=palette[b.i],mouth=b.jaw.localToWorld(V(0,.08,b.i?.78:1.15));
       const end=b.target,axis=end.clone().sub(mouth),q=aim(axis),r=Math.sin(pi*u);
-      if(k===5&&!b.i)erupt(end,c,0,u,true);
+      if(k===5&&!b.i){
+        erupt(end,c,0,u,true);
+        for(let j=0;j<8;j++){
+          const a=j*tau/8,at=V(end.x,.16,end.z),v=V(Math.cos(a),0,Math.sin(a));
+          stamp(drop,c[1],at.clone().addScaledVector(v,1.85),.16*r,.05,2*r,aim(v));
+          stamp(drop,boulder,at.addScaledVector(v,u*4).add(V(0,r*(3+j%3),0)),.24*r,.47*r,.34*r).rotation.x=u*9
+        }
+      }
       if(k===2){
         const yaw=b.g.rotation.y,at=b.pos.clone().add(V(2.16*Math.sin(yaw),1.56,2.16*Math.cos(yaw)));
         for(let j=0;j<3;j++){
           let arc=stamp(blade,c[j],at,3.11*r,1,2.89*r);
-          arc.rotation.order='YXZ';arc.rotation.y=yaw+(u-.5)*1.61;arc.rotation.z=(b.i?-.49:.42)+.098*j
+          arc.rotation.order='YXZ';arc.rotation.y=yaw+(u-.5)*1.61;arc.rotation.z=b.i?(u-.5)*2.7+.09*j:.25+.09*j;
+          arc.position.y+=b.i?.07*j:(j-1)*.47;
+          arc.rotation.y+=b.i?-.37*j:.17*j;
+          const a=arc.rotation.y;
+          stamp(b.i?fxBall:drop,c[1],at.clone().add(V(2.5*r*Math.sin(a),.37*j,2.5*r*Math.cos(a))),.16*r,.18*r,.34*r)
         }
       }
       if(k<=1||k===6||k===5){
@@ -894,7 +979,7 @@ catch{const c=document.createElement("canvas");ctx=c.getContext("2d");renderer={
           }
         }
       }
-      if(round)terrain();if(round)for(const s of round.shots)missile(s,actors[s.i],playing?Math.min(.08,(performance.now()-latest)/1000)*(s.k?18:22):0);
+      if(round)terrain();if(round)for(const s of round.shots)missile(s,actors[s.i],playing?Math.min(.08,(performance.now()-latest)/1000)*(s.k?18.3:actors[s.i].i?35.4:30.6):0);
       for(let i=drawn;i<fxCache.length;i++)fxCache[i].visible=false;
     }
 const falls=mat(0x4ebfe8,0x06385c),melt=mat(0xf04112,0xca2900);
@@ -930,7 +1015,7 @@ function terrain(){
 
  for(const side of [-1,1]){
    if(Math.abs(camera.position.x-side*17)<9)continue;
-   for(let j=0;j<8;j++){
+   for(let j=0;j<8;j+=2){
      let phase=(time*(side>0?1.3:.4)+j*.27)%1;
      stamp(fxBall,side>0?ice:hot,V(side*18.52,4.42*(1-phase),Math.sin(j*8)*3),.086,.36,.09)
    }
@@ -956,7 +1041,7 @@ function terrain(){
   const p=round.players[i],b=actors[i],q=actors[1-i];
   if(p.wind){if(!p.kind)haloAt(V(p.tx,.22,p.tz),3.7,hot);flare(b.pos.clone().add(V(0,2,0)),b.i,2+4*(1-p.wind/18))}
   if(p.burn)flare(b.pos.clone().add(V(0,1.8,0)),0,2.4+.7*Math.sin(time*22));
-  if(p.dash)for(let n=1;n<=4;n++)stamp(drop,palette[p.kind][1],b.pos.clone().add(V(-p.dashX*.57*n,1+p.y*.02,-p.dashZ*.57*n)),.11,.14,.64,aim(V(p.dashX,0,p.dashZ)));
+  if(p.dash)for(let n=1;n<=4;n++)stamp(drop,palette[p.kind][1],b.pos.clone().add(V(-p.dx*.57*n,1+p.y*.02,-p.dz*.57*n)),.11,.14,.64,aim(V(p.dx,0,p.dz)));
   if(p.dive){
    for(let j=0;j<8;j++)stamp(fxBall,fxIce,V(p.x+.68*Math.sin(j*5),.15+.55*((time+j*.31)%1),p.z+.66*Math.cos(j*5)),.075,.085,.075);
 
@@ -967,15 +1052,22 @@ function terrain(){
   const end=V(p.x+Math.sin(p.aim)*d,q.pos.y+1.64,p.z+Math.cos(p.aim)*d);
   if(q.dive)end.y=.19;
   const v=end.clone().sub(start),axis=aim(v),len=v.length();
+  const c=palette[b.i];
   if(b.i){
-   stamp(fxBall,fxIce,start.clone().lerp(end,.5),.188,.188,len*.55,axis);
-   for(let j=0;j<3;j++)stamp(coil,palette[1][j],start,.36,.36,len,axis).rotateZ(time*19+j*2.09)
+   stamp(fxBall,c[1],start.clone().lerp(end,.5),.255,.255,len*.56,axis);
+   stamp(coil,c[0],start,.31,.31,len,axis).rotateZ(time*19);
+   for(let j=0;j<5;j++){
+     const u=(time*2.7+j*.2)%1,r=.29+.17*u;
+     stamp(fxRing,c[0],start.clone().lerp(end,u),r,r,r,axis)
+   }
   }else{
    const rot=new T.Quaternion().setFromUnitVectors(V(0,1,0),v.clone().normalize());
-   for(let j=0;j<14;j++){
-    let u=(time*1.65+j/14)%1,r=.205+.55*u;
+   stamp(fxBall,c[1],start.clone().lerp(end,.5),.22,.22,len*.53,axis);
+   for(let j=0;j<8;j++){
+    let u=(time*1.9+j/8)%1,r=.18+.76*u;
     let here=start.clone().lerp(end,u);
-    stamp(flameGeometry,flamePaint,here,r,len*.31,r,rot).rotateY(j*2.4+time*11)
+    stamp(flameGeometry,flamePaint,here,r,Math.min(len*(1-u),len*.38),r,rot).rotateY(j*2.4+time*11);
+    stamp(drop,c[j%3],here.add(V(0,r*1.2,0)),.07,.09,r*.49,axis)
    }
   }
   flare(end,b.i,3.8)
