@@ -156,7 +156,86 @@ async function battle(){
   assert.equal(100-d.game.players[1].hp,d.game.stats[0].damage);
   assert(d.game.players[1].hp>0)
  }
+ {
+  // The server still receives input, but this browser no longer receives
+  // snapshots. A repeated receipt, or an impossible one, cannot keep it alive.
+  const host=await send({op:'create',kind:0,best:false,receipts:true});
+  const guest=await send({op:'join',code:host.code,kind:1,receipts:true});
+  const [a,b]=[host,guest].map(({code,token})=>{
+   let seq=0,receipt=0;
+   return async(op='input',fields={},drop=false)=>{
+    const d=await send({op,code,token,seq:++seq,receipt,...fields});
+    if(!drop)receipt=d.ack;return d
+   }
+  });
+  await a('ready');await b('ready');
+  await a('input',{skip:true});await b('input',{skip:true});
+  now+=400;await a();await b();
+  let frozen;
+  for(let i=1;i<=52;i++){
+   now+=100;
+   await b('input',i%2?{}:{receipt:900+i},true);
+   const d=await a('input',{held:true});
+   if(i>19){
+    assert(d.paused);assert(d.game.players[1].hp>0);
+    if(frozen)assert.deepEqual(d.game,frozen);
+    frozen=d.game
+   }
+  }
+  assert((await b()).paused);
+  now+=80;const resumed=await b();
+  assert(!resumed.paused);assert(resumed.game.t-frozen.t<=1);
+  now+=100;const after=await a();
+  assert.equal(after.game.players[0].jet,0);
+  assert.deepEqual(after.game,(await b()).game)
+ }
+ {
+  const [a,b]=await pair('create',false);
+  await a('ready');const intro=await b('ready');
+  await b('leave');const end=await a();
+  assert(end.cancelled&&end.game.winner===2&&end.matchId===intro.matchId)
+ }
+ {
+  // Ignore an abandoned public listing. If a paired opponent goes silent
+  // before readying, only the active survivor should automatically requeue.
+  const find=()=>send({op:'find',best:false,receipts:true});
+  const lost=await find();now+=2000;
+  const host=await find();assert.notEqual(host.code,lost.code);
+  const guest=await find();assert.equal(guest.code,host.code);
+  let d;
+  for(let seq=1;seq<=16;seq++){
+   now+=400;d=await send({code:guest.code,token:guest.token,op:'input',seq,receipt:seq-1});
+   if(seq===5)assert(d.people[0].waiting)
+  }
+  assert(d.error&&d.requeue);
+  const stale=await send({op:'input',token:host.token,code:host.code,seq:1});
+  assert(stale.error&&!stale.requeue)
+ }
+ {
+  // An unacknowledged packet can be retried or replaced by a newer one.
+  // Three presses must reach authoritative simulation once and in order.
+  const [a,b]=await pair('create',false);
+  await a('ready');await b('ready');
+  await a('input',{skip:true});await b('input',{skip:true});
+  now+=400;const initial=await a();await b();
+  const actions=[{key:3,action:1},{key:1,action:2},{key:7,action:3,dx:0,dz:1}];
+  const fields={x:1,z:0,actions,matchId:initial.matchId,roundNo:1};
+  assert.equal((await a('input',{...fields,matchId:'other'})).action,0);
+  assert.equal((await a('input',{...fields,roundNo:2})).action,0);
+  assert.equal((await a('input',{actions:[{key:7,action:999999},{key:4,action:1},{key:1,action:.5}]})).action,0);
+  for(let i=0;i<3;i++)assert.equal((await a('input',fields)).action,3);
+  const row=db.prepare('SELECT body FROM duels_v5 WHERE code=?').get(initial.code);
+  const queue=JSON.parse(row.body).people[0].pending.filter(c=>c.key>=0);
+  assert.deepEqual(queue.map(c=>c.key),[3,1,7]);
+  assert.equal(queue[2].dz,1);
+  now+=170;const d=await b(),p=d.game.players[0];
+  assert(p.flight&&p.dash);assert.equal(p.dz,1);assert.equal(p.dx,0);
+  assert.equal(d.game.stats[0].uses,1);
+  assert.deepEqual(d.game,(await a()).game)
+ }
+ console.log('PASS one-way outage, receipt recovery, abandoned matchmaking, intro cancellation, ordered retries and dodge direction');
  let ticks=0,rounds=0;
+ const matches=new Set();
  {
   // Two command streams, concurrent writes and alternating winners in
   // one room. No match or round gets a fresh client-side session.
@@ -165,7 +244,7 @@ async function battle(){
    const attack=seats[n%2],defend=seats[1-n%2];
    await Promise.all([attack('ready'),defend('ready')]);
    const intro=await attack();
-   assert.equal(intro.phase,'intro');
+   assert.equal(intro.phase,'intro');assert(intro.matchId&&!matches.has(intro.matchId));matches.add(intro.matchId);
    assert.deepEqual(intro.game.score,[0,0]);
    assert.deepEqual(intro.game.players.map(p=>p.kind),[0,1]);
    assert(intro.game.players.every(p=>p.hp===100&&p.cd.every(x=>!x)));
@@ -196,12 +275,28 @@ async function battle(){
   await Promise.all(seat.map(s=>s('ready')));await Promise.all(seat.map(s=>s('input',{skip:true})));
   await seat[0]("input",{skip:true});now+=400;let maxB=0,maxReply=0,maxPending=0,cmds=0,retries=0,steps=0;
 
+  let elapsed=0,restarts=0,number=1;
   for(let n=0;n<6000;n++){
    now+=100;
    const reps=await Promise.all(seat.map((s,i)=>s('input',{x:99*Math.cos(n/32+i*Math.PI),z:99*Math.sin(n/32+i*Math.PI),key:n%80===0?3:n%32===0?7:-1,action:n+1})));
    cmds+=reps.length;
-   for(const rep of reps){if(rep.retry){retries++;continue}assert.equal(rep.phase,'fight');assert(!rep.paused);maxReply=Math.max(maxReply,JSON.stringify(rep).length);
+   for(const rep of reps){if(rep.retry){retries++;continue}assert(['fight','over'].includes(rep.phase));assert(!rep.paused);maxReply=Math.max(maxReply,JSON.stringify(rep).length);
    for(const p of rep.game.players){assert(Math.hypot(p.x,p.z)<=15.001);if(p.kind)assert(!p.flight)}
+   }
+   if(reps.some(rep=>rep.phase==='over')){
+    const ended=await seat[0]();assert.deepEqual(ended.game,(await seat[1]()).game);
+    assert.equal(ended.game.winner,2);assert(ended.game.timedOut);
+    elapsed+=ended.game.t;restarts++;number=1;
+    await Promise.all(seat.map(s=>s('ready')));
+    await Promise.all(seat.map(s=>s('input',{skip:true})));
+    const intro=await seat[0]('input',{skip:true});assert.equal(intro.remaining,350);
+    assert.notEqual(intro.matchId,ended.matchId);
+    now+=400
+   }else if(reps.some(rep=>rep.game?.number>number)){
+    const reset=await seat[0]();assert.deepEqual(reset.game,(await seat[1]()).game);
+    assert.equal(reset.game.number,++number);
+    assert(reset.game.players.every(p=>p.hp===100&&!p.flight&&!p.dive));
+    assert.equal(reset.game.shots.length,0)
    }
    if(n%100===0){
    const d=await seat[0](),g=await seat[1]();assert.deepEqual(d.game,g.game);
@@ -209,7 +304,7 @@ async function battle(){
    }
   }
   const a=await seat[0](),b=await seat[1]();assert.deepEqual(a.game,b.game);assert.equal(cmds,12000);assert.equal(retries,0);assert.equal(steps,60);
-  assert(a.game.t>=17999&&a.game.t<=18002);
-  console.log('PASS 10 minute virtual clock',{maxB,maxReply,cmds,retries,maxPending,steps,t:a.game.t})
+  elapsed+=a.game.t;assert(elapsed>=17999-restarts*2&&elapsed<=18002+restarts*2);
+  console.log('PASS 10 minute virtual clock',{maxB,maxReply,cmds,retries,maxPending,steps,elapsed,restarts})
  }
 })().catch(e=>{console.error(e);process.exitCode=1})

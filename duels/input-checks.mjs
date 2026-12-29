@@ -12,7 +12,7 @@ window.setupTest=(kind=0,water=false)=>{
  apply({game,me:0,phase:'fight',people:[{name:'Home'},{name:'Away'}]});
  latest=last=performance.now();frame(last+34)
 }
-window.check=()=>({key:input().key,held:input().held,stick:stick.slice(),down:$('fire').classList.contains('down'),q:pending.map(p=>p.key),mouse:gestures.size,orbit,
+window.check=()=>({dx:round.players[0].dx,dz:round.players[0].dz,events:round.events.map(e=>e.k),uses:round.stats[0].uses,key:input().key,held:input().held,stick:stick.slice(),down:$('fire').classList.contains('down'),q:pending.map(p=>p.key),mouse:gestures.size,orbit,
  jet:round.players[0].jet,kind:round.players[0].kind,dive:round.players[0].dive,flight:round.players[0].flight,dash:round.players[0].dash,
  hp:round.players[1].hp,shots:round.shots.length,inv:round.players[0].inv,cd:round.players[0].cd,me:actors[0].g.visible,foe:actors[1].g.visible})
 window.runSteps=n=>{
@@ -78,6 +78,21 @@ test('pointer cancel releases all',!cancel.jet&&!cancel.held&&!cancel.mouse&&!ca
 await p.touchscreen.tap(360,135);await p.touchscreen.tap(360,135)
 test('double tap takeoff',(await run(1)).flight)
 await run(6);await p.keyboard.press('Space');test('space lands',!(await run(1)).flight)
+await setup()
+await p.tap('#lock');await p.touchscreen.tap(364,151);await p.touchscreen.tap(365,153)
+test('repeated free aim taps preserve flight state',!(await run(1)).flight)
+await p.tap('#lock')
+await setup()
+for(const k of ['3','4','1'])await p.keyboard.press(k)
+const combo3=await run(30)
+test('quick cut heavy all cast',combo3.uses===3&&[1,12,11,5].every(e=>combo3.events.includes(e)),combo3.events)
+await setup()
+await p.keyboard.down('d');await p.keyboard.press('Shift');await p.keyboard.up('d')
+const d=await run(1)
+test('dodge records direction before release',d.dx>.9&&Math.abs(d.dz)<.01)
+await setup(1,true);await p.tap('#fly');await run(5);await p.tap('#wave');const sea=await run(1)
+test('Water Gun from underwater',sea.shots===1&&sea.dive>0&&sea.dive<20)
+await setup()
 for(const [width,height] of [[568,320],[640,360],[844,390],[932,430],[390,844],[320,568],[1024,768],[1366,768]]){
  await p.setViewportSize({width,height})
  const bad=await p.evaluate(()=>{

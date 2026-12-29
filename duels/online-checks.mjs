@@ -9,7 +9,7 @@ let context=await b.newContext({isMobile:!!i,hasTouch:!!i,viewport:{width:i?640:
 await p.addInitScript(()=>{
  const Socket=window.WebSocket;
  window.WebSocket=class extends Socket {
-   constructor(...a){super(...a);window.testSocket=this}
+   constructor(...a){super(...a);window.testSocket=this;this.addEventListener('message',e=>{if(window.dropInbound)e.stopImmediatePropagation()})}
    send(v){if(!window.dropOutbound)super.send(v)}
  }
 });
@@ -69,6 +69,13 @@ assert.equal(frozen.t,frames[0].at(-1).t)
 await c.evaluate(()=>{window.dropOutbound=false;window.testSocket.close()})
 await until(()=>now(g=>g.t>frozen.t+4),'socket close and automatic reconnection')
 assert(now(g=>g.players[0].hp===90&&g.stats[1].uses===1))
+await c.evaluate(()=>{window.dropInbound=true})
+await wait(a,'banner','Waiting for opponent')
+const outage=frames[0].at(-1).t
+await a.waitForTimeout(350)
+assert.equal(frames[0].at(-1).t,outage)
+await c.evaluate(()=>{window.dropInbound=false})
+await until(()=>now(g=>g.t>outage+4),'one-way loss paused and recovered')
 await a.keyboard.press('3')
 await until(()=>now(g=>g.players[1].hp===90),'damage after reconnect')
 await a.click('#leave');await c.waitForSelector('#out')

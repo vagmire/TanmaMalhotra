@@ -1,4 +1,4 @@
-<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Aetherborn 2.3</title>
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Aetherborn 2.4</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#101425;color:#f6f3ed;font:600 14px system-ui;text-align:center;overflow:hidden;user-select:none;touch-action:none}canvas,section{position:fixed;inset:0;width:100%;height:100%}canvas{z-index:-2}section{background:linear-gradient(#080a1ab0,transparent 30%,transparent 48%,#060916db 78%,#050814)}[hidden]{display:none!important}
 button,input{font:700 13px system-ui;color:inherit;border-radius:9px;padding:12px 16px;background:#0d1428ec;border:1px solid #fff4;min-height:42px;cursor:pointer;touch-action:none}
@@ -125,9 +125,25 @@ small{font:700 10px system-ui;display:block;letter-spacing:2px;margin:4px 0;colo
  #hud #view{left:19%;padding-inline:5px}
  #hud #lock{padding-inline:6px}
 }
+#meters b{display:flex;align-items:baseline}
+#meters article+article b{justify-content:flex-end}
+#meters b span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+#meters b em{flex:none;font-style:normal;white-space:pre}
+#link.urgent{color:#ffde84;background:#662819eb}
+#skills.idle{opacity:.46;pointer-events:none}
+#out.portrait{animation:resultIn 1.18s both}
+@keyframes resultIn{0%,70%{opacity:0}100%{opacity:1}}
+#stats,#detail,#record{max-width:95vw;overflow-wrap:anywhere}
+@media(orientation:portrait){
+ #options{top:14%;left:3%;max-width:92%;display:flex;flex-direction:row;flex-wrap:wrap;justify-content:center}
+ #options{display:grid;grid-template-columns:auto auto auto}#options label{display:flex;align-items:center;gap:4px;color:#fff;text-shadow:0 1px 3px #123}#options label:last-child{grid-column:2/4;justify-self:center}#options select{padding:4px 6px}#options input{width:50px!important}
+ #home h1{margin-top:6.5vh}
+}
+@media(orientation:portrait) and (max-height:710px){#home h1{margin-top:3.5vh}#options{top:13%}}
+@media(max-width:690px) and (orientation:landscape){#link{font-size:8px;padding-inline:3px}}
 </style>
 <button id=sound>SFX ON</button>
-<section id=home><h1>AETHERBORN</h1><small>2.3 &nbsp; / &nbsp; 1 VS 1</small>
+<section id=home><h1>AETHERBORN</h1><small>2.4 &nbsp; / &nbsp; 1 VS 1</small>
 <div id=options><select aria-label="Match" id=format><option value=best>Best of 3</option><option value=quick>Quick play</option></select><select id=level aria-label="Difficulty"><option>Easy</option><option selected>Normal</option><option>Hard</option></select><select id=quality aria-label="Graphics"><option>Low · 20</option><option selected>Mid · 30</option><option>High · 60</option><option>Fast 3D · 30</option></select><label style="font-size:10px">Music<br><input type=range style="padding:0;width:70px;min-height:12px" id=music min=0 max=100 value=24></label><label style="font-size:10px">Effects<br><input type=range id=effectsVol min=0 max=100 value=75></label></div><div id=panel><div id=traits></div><div class=row><button class="pick a" id=lava>Vulkar<small>FIRE · FLIGHT</small></button><button class="pick b" id=tide>Aquoro<small>WATER · DIVE</small></button></div>
 <div id=choose><div class=row><input maxlength=16 id=name placeholder="Player name" aria-label="Player name"><button class=gold id=solo>Single Player</button></div>
 <div class=row><button id=find>Online Multiplayer</button><button id=private>Private Battle</button></div></div>
@@ -135,6 +151,6 @@ small{font:700 10px system-ui;display:block;letter-spacing:2px;margin:4px 0;colo
 <div hidden id=lobby><div class=row><strong id=room></strong><button id=copy>Copy invite</button><button class=gold id=ready>Ready</button><button id=back>Leave</button></div><div id=status></div></div>
 <div id=note></div></div></section>
 <section id=hud hidden><button id=leave>Exit</button><button id=view title="Switch between the duel and full arena (V)" aria-pressed=false>Full map</button><div id=call0 class=moveCall hidden></div><div id=call1 class=moveCall hidden></div><div id=meters></div><div id=link></div><div id=feedback></div><div id=banner></div><div id=stick><div id=knob></div></div><button id=skip>Skip intro</button><div id=arrow hidden></div><div id=you hidden>YOU</div><div id=aimPoint hidden></div><div id=fps></div>
-<div id=viewHint hidden><span>Drag to rotate · Pinch to zoom · Full map for a wider view</span><b>Drag to rotate &nbsp; · &nbsp; V full map &nbsp; · &nbsp; C free aim &nbsp; · &nbsp; R reset</b></div><div id=aux><button id=lock aria-pressed=true title="Toggle free aim (C). Drag to orbit, pinch or scroll to zoom. R resets the camera.">Tracking</button></div><div id=skills></div></section>
+<div id=viewHint hidden><span>Drag to rotate · Pinch to zoom · Full map for a wider view</span><b>WASD move · 1–4 attack · Hold 2 to channel · Shift dodge<br>Space fly or dive · Q/E altitude · C aim · V map · R reset</b></div><div id=aux><button id=lock aria-pressed=true title="Toggle free aim (C). Drag to orbit, pinch or scroll to zoom. R resets the camera.">Tracking</button></div><div id=skills></div></section>
 <section hidden id=out><small id=label></small><h1 id=result></h1><div id=stats></div><div id=record></div><div id=detail></div><div class=row><button id=again class=gold>Rematch</button><button id=return>Return to lobby</button></div></section>
 <script>/*GAME*/</script></html>

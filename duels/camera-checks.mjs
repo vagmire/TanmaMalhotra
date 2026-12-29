@@ -56,7 +56,7 @@ try{
  for(const size of [{width:844,height:390},{width:390,height:844},{width:1024,height:768},{width:568,height:320},{width:1366,height:768}]){
    await page.setViewportSize(size);await page.evaluate(()=>window.dispatchEvent(new Event('resize')))
    const a=await scene(),b=await scene(1)
-   assert(a.eye.every((v,i)=>Math.abs(v-b.eye[i])<1e-8));assert(a.size>1.5&&b.size>1.5)
+   assert(a.eye.every((v,i)=>Math.abs(v-b.eye[i])<1e-8));assert(a.size===1.21&&b.size===a.size)
    assert(Math.abs(a.me[0]-a.rival[0])>.3)
    for(const full of [false,true]){
      if(full)await page.keyboard.press('v')
@@ -66,7 +66,7 @@ try{
        await scene(1,{x:0,z:15},{x:0,z:-15}),
        await scene(1,{kind:1,z:-7.55,dive:45,swim:true,y:-1.6},{kind:1,z:7.55,dive:42,swim:true,y:-1.6}),
        await scene(0,{kind:0,x:-8,y:7,flight:true},{kind:0,x:9,y:3.6,flight:true})]){
-       assert(test.shown&&visible(test.me)&&visible(test.rival)&&test.extremes.every(visible),JSON.stringify([size,full,test]))
+       assert(test.size===a.size&&test.shown&&visible(test.me)&&visible(test.rival)&&test.extremes.every(visible),JSON.stringify([size,full,test]))
        if(full)assert(test.rim&&test.range>45)
        else assert(test.range<45)
      }
