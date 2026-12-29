@@ -4,9 +4,9 @@
   "type": "module",
   "scripts": {
     "build": "node compile.mjs",
-    "test": "node checks.cjs && node service-checks.cjs && node balance.cjs",
+    "test": "node checks.cjs && node service-checks.cjs && node balance.cjs && node latency-checks.cjs && node result-checks.cjs",
     "test:camera": "node camera-checks.mjs",
-    "test:browser": "node camera-checks.mjs && node input-checks.mjs && node motion-checks.mjs",
+    "test:browser": "node camera-checks.mjs && node input-checks.mjs && node motion-checks.mjs && node rig-checks.mjs && node regression-checks.mjs",
     "qa:host": "node qa-server.mjs",
     "test:online": "node online-checks.mjs"
   },

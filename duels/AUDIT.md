@@ -1,3 +1,59 @@
+# Aetherborn 2.4 release checks
+
+29 December 2026 · Rechecked the 2.3 duels build and changed the same game and room service. The original audit is preserved below.
+
+## What changed and how it was checked
+
+| Problem and cause | Fix | Test result |
+| --- | --- | --- |
+| A sustained attack could be delayed by a previous round trip. Quick taps could replace one another in transit. | Send ordered input independently of replies. Retain the last three unconfirmed actions and suppress repeats on the server. Store the movement vector with dodge. | With delayed responses of 720 ms in a virtual transport the three keys left at 50, 70 and 90 ms. The server accepted three commands, including one projectile. Browser tests covered a quick sequence and releasing direction before the dodge resolves. |
+| Outgoing messages could keep an unresponsive player marked online. A former public opponent could occupy a slot. | Check receipts from both clients, pause after the grace period and requeue abandoned public seats. | Two browser contexts recovered from a socket close, a reload and a simulated loss of inbound snapshots. Both reported 90 HP on both fighters after recovery. SQLite checks covered a stale queue and simultaneous departure. |
+| Reloading the results could award a win again. Cancelling an intro could count as a fight. | Identify each match, persist the last recorded result locally and distinguish cancellations. | Applying the completed game across three client reloads awarded one win. A cancelled intro awarded zero. |
+| Timing and positioning were easy to exploit. A hidden diver had unusable attacks, high flight avoided Tsunami and circling could defeat Hard. | Attacks reveal and resurface a diver. Tsunami can form a narrower, less damaging high crest. Hard leads moving targets. The round clock resolves stalled fights after 75 seconds. | 726 seeded matches over 774 rounds and 172,039 simulation ticks. Hard beat the circling script in 24/24 trials per creature. A second run covered four clock draws followed by a knockout in 9,058 ticks. Easy remains vulnerable to repeated attacks. These are scripted opponents, not estimates of human win rates. |
+| Fast movement could make the predicted bodies overlap, whip the camera around and misdirect free aim at flying targets. | Separate predicted fighters, smooth the duel axis and aim at projected bodies. Suppress double-tap flight during manual aim. | A 680 ms simulated delay left 4.7 units between the predicted bodies. The crossing test peaked at 7 degrees per sampled frame. Five Water Gun aim probes at three altitudes each removed 10 HP. 55 duel and 55 map layouts plus 750 moving samples passed. Camera sweeps check projected landmarks, with selected rendered frames. |
+| The wings, forelimbs and fins looked rigid. Aquoro's jaw barely opened and Vulkar's swipe moved the wrong way. | Use original procedural meshes, weighted deformation in both detail levels, linked joints, foot placement and attack recovery. Consolidate geometry and keep compact meshes for software rendering. | 384 sampled poses per character. All 14 monitored vertex buffers deformed, with no invalid transforms. The new meshes are built in code. |
+| Attack animation and combat could disagree on cancellation, steam or an extinguished eruption. | Tie attacks to simulation events. Redraw the wave, flame and water streams, projectile trails, charge, cut arcs and impacts. Apply steam and ground shadows in software. | 24 motion scenarios, 316 animation samples. Both elements passed release, cut, interruption, projectile path, heavy and beam collision checks. Rendered steam changed the pixel buffer and the quenched heavy produced zero eruption effects and zero damage. |
+| Held input or a short tap could behave incorrectly with concurrent actions. | Capture input per pointer, clear stale actions at round changes and separate camera gestures from attack input. | Three touches, release, blur, double-tap flight, landing, submerged dodge and Water Gun passed. Checked combat control bounds from 320×568 and 568×320 to 1366×768 at eight viewport sizes. |
+
+## Network scope
+
+The isolated browser suite used the compiled server RPC, an in-memory SQLite database and a WebSocket adapter using the ws server bundled with Playwright. Two independent sessions tested a private match, independent cameras, a two-round win, a rematch, public pairing in an empty test queue, two Aquoros, diving and interruptions. No human was pulled into the public queue. Six matches in one room completed twelve simulated rounds. A separate ten-minute virtual-clock run processed 12,000 commands across 18,001 ticks with two restarts. This measures correctness under controlled timing. It cannot establish Internet latency, service capacity or long-term storage reliability. Damage remains possible before the disconnect grace window expires.
+
+## Frame pacing
+
+The simulation runs at 30 Hz independently of drawing. These are completed render-call intervals in virtual Chromium during solo combat, after a 1.6 second warmup. Mid records WebGL submissions on an emulated GPU. Resolution scales dynamically below the CSS viewport. CPU-only uses the NO_GPU switch. The default emulated driver also selects Fast 3D but leaves the graphics compositor enabled.
+
+| Viewport and renderer | Fighter | Seconds | Mean FPS | 95th percentile interval | Longest interval |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 844×390 Fast 3D CPU only | Vulkar | 12.0 | 29.96 | 47.0 ms | 82.7 ms |
+| 844×390 Fast 3D CPU only | Aquoro | 12.0 | 29.12 | 53.8 ms | 163.1 ms |
+| 1366×768 Fast 3D CPU only | Aquoro | 10.0 | 30.00 | 42.3 ms | 69.5 ms |
+| 844×390 Fast 3D with emulation | Vulkar | 11.9 | 21.07 | 87.1 ms | 155.9 ms |
+| 844×390 Fast 3D with emulation | Aquoro | 10.0 | 19.15 | 101.7 ms | 169.1 ms |
+| 844×390 Mid with SwiftShader | Vulkar | 6.9 | 8.16 | 454.9 ms | 516.0 ms |
+
+**A consistent 33.3 ms frame budget is still unverified.** CPU-only averages approached 30, with slower individual frames. The shared host and graphics emulation produce large variations. The 10-second emulated Aquoro sample also overlapped other browser checks. These timings cannot be extrapolated to physical phones, tablets, hardware WebGL or a crowded server. No physical second device was available. Results and controls are documented in README.md.
+
+## Live release and follow-up
+
+The first public 2.4 build matched the compiled HTML in the live response. A solo Aquoro game at 844×390 reached results after Water Gun dealt 10 damage. The rematch rendered 141 sampled frames in 5.994 seconds between the first and last samples, averaging 23.36 FPS with a 64.5 ms 95th percentile and 91 ms maximum interval in Fast 3D with graphics emulation.
+
+One live test missed a keyboard view switch at fight entry. I could reproduce a specific cause in a controlled pause. The desktop listener required combat to be enabled while the HUD buttons were local. The original live trace lacked the pause flag, so the cause of that first missed key is uncertain. A follow-up patch routes V, C and R locally whenever the HUD is visible. The added test failed before the patch and passed afterward, including the check that firing remained locked. Input, camera and rendering regressions passed again.
+
+Two fresh live browser contexts in a private room on the first release verified separate views, independent aim, flight, Ember and Water Gun. Both saw Aquoro at 88 HP and Vulkar at 90 HP, agreed on the second round and recorded a 2–0 win with 200 damage for the winner. Both reached the rematch at 100 HP. The two displayed WebSocket round trips at the first hit were 534 and 557 ms. This path has significant latency. The server accepts input independently of snapshots, but distant players can still experience delayed hit confirmation.
+
+### Final published build
+
+Both fresh browser sessions verified the exact compiled game in the production response. The camera shortcut switched the host to full map during the introduction and the guest remained in the default duel view. The host switched to free aim while the guest kept tracking. Vulkar took off. Both clients recorded the same health after Ember (88) and Water Gun (90). The two displayed network round trips on the Ember hit were 525 and 584 ms. The guest reset to 100 HP in round two. Both reported the same finish on tick 646 with a 2–0 outcome and the correct victory and defeat screens. The two browsers then agreed to a rematch and entered a fresh round with both fighters at 100 HP. These are independent browser contexts on one computer, controlled through the normal game inputs. They used the live private service, with no AI in the room.
+
+The final solo run on the public game matched the compiled client. Aquoro hit with Water Gun, trying to dive on land showed the lagoon hint, the results screen appeared and rematch returned to play. In an 844×390 touch viewport, Fast 3D with SwiftShader enabled in the browser rendered 124 frames over 5.957 seconds between first and last samples, averaging 20.65 FPS. The 95th percentile interval was 96.2 ms with a 231.7 ms worst interval. This is below the 30 FPS goal. Render timestamps came from the visible canvas, not the fixed simulation clock.
+
+A ten-second CPU-only run averaged 28.43 FPS, including the knockout and results. The harness then timed out during cleanup because it tried to use the hidden battle exit on the results screen. This timing includes transition frames and is separate from the shorter in-fight measurements.
+
+An additional CPU-only run on the same public version sampled 171 frames over 6.106 seconds of active combat. It averaged 27.84 FPS with a 62.8 ms 95th percentile and 140.8 ms longest interval. An optional screenshot after exit failed because the shorter test omitted its screenshot helper. The timing completed before that error.
+
+The corrected final CPU-only test again matched the compiled HTML, stayed in combat for all 177 sampled frames over 5.988 seconds, then exited to the visible home screen. It averaged 29.39 FPS with a 40.6 ms 95th percentile interval and a 131.9 ms longest frame. All these live figures are virtual Chromium runs. The renderer, CPU contention, random starting positions and opponent decisions vary. They do not establish steady 30 FPS on a real handset.
+
 # Aetherborn 2.3 technical and gameplay audit
 
 29 December 2026 · Baseline [47126f9](https://github.com/vagmire/TanmaMalhotra/tree/47126f9cddff31d007cc8d08b0df0d83e825e24c/duels) · tests run from the duels directory
