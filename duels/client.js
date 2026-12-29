@@ -332,14 +332,19 @@ function controls(){
  pad.onpointermove=e=>{if(e.pointerId!==thumb||!pad.hasPointerCapture(thumb))return;let r=pad.getBoundingClientRect();stick=[clip((e.clientX-r.x)*2/r.width-1),clip((e.clientY-r.y)*2/r.height-1)];$('knob').style.transform='translate('+stick[0]*65+'%,'+stick[1]*65+'%)'};
  pad.onlostpointercapture=pad.onpointerup=pad.onpointercancel=e=>{if(e.pointerId===thumb)center()};
  addEventListener('keydown',e=>{
-   if(!playing||e.ctrlKey||e.metaKey||e.altKey)return;
+   if(e.ctrlKey||e.metaKey||e.altKey||$('hud').hidden)return;
    const key=combatKey(e),k=hotkeys[key];
-   if(k>=0||key.startsWith('arrow')||['c','r','v'].includes(key))e.preventDefault();
+   // Mirror the HUD buttons. Local framing never depends on a combat
+   // receipt or pause. Only gameplay inputs can enter the action queue.
+   if(key==='v'||key==='c'||key==='r'){
+     e.preventDefault();if(e.repeat)return;
+     if(key==='v')changeShot();else toggleView(key==='r');
+     return
+   }
+   if(k>=0||key.startsWith('arrow'))e.preventDefault();
    if(e.repeat||!canAct())return;
    keys.add(key);
    if(k>=0)press(k);
-   if(key==='v')changeShot();
-   if(key==='c'||key==='r')toggleView(key==='r')
  });
  addEventListener('keyup',e=>{if(keys.delete(combatKey(e)))expedite?.()});
  const loseFocus=()=>{release();expedite?.()};

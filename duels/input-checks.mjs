@@ -23,6 +23,7 @@ window.otherDives=()=>{
  const p=round.players[1];Object.assign(p,{dive:47,swim:true,z:7.55,y:-1.6});
  frame(last+44);return window.check().foe
 }
+window.localCamera=paused=>apply({...state,paused})
 window.between=()=>{
  round.rest=10;round.lastWin=0;apply({...state});frame(last+44);return window.check()
 }
@@ -45,6 +46,14 @@ const touch=(type,touchPoints)=>dev.send('Input.dispatchTouchEvent',{type,touchP
 async function center(id,i){const r=await p.locator('#'+id).boundingBox();return {id:i,x:r.x+r.width*.5,y:r.y+r.height*.5}}
 const setup=(...a)=>p.evaluate(a=>window.setupTest(...a),a),check=()=>p.evaluate(()=>window.check()),run=n=>p.evaluate(n=>window.runSteps(n),n)
 function test(name,val,extra=''){console.log(val?'PASS':'FAIL',name,extra);if(!val)failed.push(name)}
+await setup()
+await p.evaluate(()=>window.localCamera(true))
+await p.keyboard.press('v');await p.keyboard.press('c');await p.keyboard.press('3')
+test('paused camera keys stay local and attacks stay locked',
+  (await p.textContent('#view'))==='Duel view'&&(await p.textContent('#lock'))==='Free aim'&&!(await check()).q.length)
+await p.keyboard.press('v');await p.keyboard.press('r')
+await p.evaluate(()=>window.localCamera(false))
+test('camera reset after pause',(await p.textContent('#view'))==='Full map'&&(await p.textContent('#lock'))==='Tracking')
 await setup()
 await p.keyboard.down('Shift');await run(1);await p.keyboard.down('Digit2');const combo=await check()
 test('Shift plus 2',combo.held,combo.key);await p.keyboard.up('Digit2');await p.keyboard.up('Shift')
