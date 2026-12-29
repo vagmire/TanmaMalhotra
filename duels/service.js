@@ -151,7 +151,10 @@ async function handle(db,m,ping,stream){
   // connection owns a room, and no uncommitted state is ever sent.
   const cached=stream?.row;
   if(stream)stream.row=null;
+  // A new press or release must enter the inbox immediately. Waiting a
+  // heartbeat to see it can put simultaneous heavy casts three ticks apart.
   const fast=m.op==='input'&&cached&&stream.token===tok&&stream.code===code&&
+    stream.held===(m.held===true)&&!actions.some(a=>a.action>stream.action)&&
     now-cached.updated<900&&m.matchId===stream.match&&m.roundNo===stream.number;
   let row=fast?cached:await db.prepare(`UPDATE duels_v5 SET
     box0=CASE WHEN json_extract(body,'$.people[0].token')=? THEN ? ELSE box0 END,
@@ -213,7 +216,7 @@ async function handle(db,m,ping,stream){
      if(!result)return {error:'Room expired'};
      const current=JSON.parse(result.body);
      if(stream&&current.phase==='fight'&&!current.pause&&!current.g.rest)
-       Object.assign(stream,{row:result,code,token:tok,match:current.matchId,number:current.g.number});
+       Object.assign(stream,{row:result,code,token:tok,match:current.matchId,number:current.g.number,held:m.held===true,action:current.people[i].action});
      return view(current,i,Date.now())
    }
    const done=await db.prepare('UPDATE duels_v5 SET rev=rev+1,body=?,updated=? WHERE code=? AND rev=?').bind(JSON.stringify(r),now,code,row.rev).run();

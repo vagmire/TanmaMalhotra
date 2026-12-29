@@ -62,7 +62,10 @@ async function battle(){
    const prior=calls;
    const before=JSON.parse(db.prepare('SELECT body FROM duels_v5 WHERE code=?').get(host.code).body);
    const [x,y]=await Promise.all(play.map(c=>c(k<6?tap:{})));
-   assert.equal(calls-prior,2);
+   // Newly pressed input goes to the inbox immediately. Stable packets
+   // and acknowledged retries use the one-statement path.
+   if(k===0)assert.equal(calls-prior,4);
+   if(k>1)assert.equal(calls-prior,2);
    assert(!x.paused&&!y.paused);
    const stored=JSON.parse(db.prepare('SELECT body FROM duels_v5 WHERE code=?').get(host.code).body);
    // The first returning query can observe the previous revision if its
@@ -79,10 +82,28 @@ async function battle(){
     assert.equal(x.game.events.filter(e=>e.k===1).length,0)
    }
   }
+  // With concurrent sockets a delayed read of one tap used to interrupt
+  // the other player's attack one tick before release.
+  now+=80;
+  const cast={actions:[{key:5,action:2}]};
+  await a(cast);await b(cast);
+  const seen=[new Map(),new Map()];
+  for(let k=0;k<12;k++){
+    now+=80;
+    for(const i of [0,1]){
+      const d=await play[i](k<2?cast:{});
+      for(const e of d.game.events)if(e.k===5||e.k===11)seen[i].set(e.k+'-'+e.i,e.t)
+    }
+  }
+  for(const log of seen){
+   assert.equal(log.size,4);assert.equal(log.get('11-0'),log.get('11-1'))
+  }
+  assert.deepEqual(seen[0],seen[1]);
+  console.log('PASS simultaneous heavy taps produce two windups on the same tick and both releases');
   assert.equal((await rpc(measured,{code:host.code,token:'invalid',op:'input',seq:900},0,streams[0])).error,'Session expired');
   const end=await a({op:'leave'});assert.equal(end.reason,'Opponent left');
   const other=await b();assert.equal(other.phase,'over');assert.equal(other.game.winner,1);
-  console.log('PASS 46 streamed requests in 46 queries, CAS, delayed cues, expiry, replay, token isolation and leave')
+  console.log('PASS immediate tap inbox, one-query steady updates, CAS, delayed cues, expiry, replay, token isolation and leave')
  }
  {
   for(const keep of [true,false]){
