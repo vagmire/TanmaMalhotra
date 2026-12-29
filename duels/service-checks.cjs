@@ -191,4 +191,25 @@ async function battle(){
  }
  console.log('PASS lobby, public queue, selection, intro skip, pause, reconnect, held release, Water Gun replay, forfeit and simultaneous disconnect');
  console.log('PASS 6 consecutive matches in one room, '+rounds+' rounds and '+ticks+' simulated ticks')
+ if(process.env.SOAK){
+  const seat=await pair();
+  await Promise.all(seat.map(s=>s('ready')));await Promise.all(seat.map(s=>s('input',{skip:true})));
+  await seat[0]("input",{skip:true});now+=400;let maxB=0,maxReply=0,maxPending=0,cmds=0,retries=0,steps=0;
+
+  for(let n=0;n<6000;n++){
+   now+=100;
+   const reps=await Promise.all(seat.map((s,i)=>s('input',{x:99*Math.cos(n/32+i*Math.PI),z:99*Math.sin(n/32+i*Math.PI),key:n%80===0?3:n%32===0?7:-1,action:n+1})));
+   cmds+=reps.length;
+   for(const rep of reps){if(rep.retry){retries++;continue}assert.equal(rep.phase,'fight');assert(!rep.paused);maxReply=Math.max(maxReply,JSON.stringify(rep).length);
+   for(const p of rep.game.players){assert(Math.hypot(p.x,p.z)<=15.001);if(p.kind)assert(!p.flight)}
+   }
+   if(n%100===0){
+   const d=await seat[0](),g=await seat[1]();assert.deepEqual(d.game,g.game);
+   const raw=db.prepare('SELECT body FROM duels_v5 WHERE code=?').get(d.code).body;maxB=Math.max(maxB,raw.length);maxPending=Math.max(maxPending,...JSON.parse(raw).people.map(p=>p.pending.length));steps++;
+   }
+  }
+  const a=await seat[0](),b=await seat[1]();assert.deepEqual(a.game,b.game);assert.equal(cmds,12000);assert.equal(retries,0);assert.equal(steps,60);
+  assert(a.game.t>=17999&&a.game.t<=18002);
+  console.log('PASS 10 minute virtual clock',{maxB,maxReply,cmds,retries,maxPending,steps,t:a.game.t})
+ }
 })().catch(e=>{console.error(e);process.exitCode=1})

@@ -103,11 +103,22 @@ function step(g,inputs){
   a.x+=x*(r-d)*m;a.z+=z*(r-d)*m;
   if(m===.5){b.x-=x*(r-d)*m;b.z-=z*(r-d)*m}
  }
+ const contact=!P.some(p=>p.dive)&&Math.abs(P[0].y-P[1].y)<2.6;
  for(let j=0;j<6;j++){
-  if(!P.some(p=>p.dive)&&Math.abs(P[0].y-P[1].y)<2.6)separate(P[0],P[1],bodyGap,.5);
+  if(contact)separate(P[0],P[1],bodyGap,.5);
   for(const p of P){
    if(p.y<1.6&&!p.dive)for(const [x,z] of g.pillars)separate(p,{x,z},1.82,1);
    let r=Math.hypot(p.x,p.z);if(r>15){slide(p,-p.x/r,-p.z/r);p.x*=15/r;p.z*=15/r}
+  }
+ }
+ // A wall and pillar can oppose the normal on landing or surfacing.
+ // Try the smallest lateral turn around either body to clear both constraints.
+ if(contact&&dist(...P)<bodyGap-.005){
+  escape:for(let j=1;j<=60;j++)for(const side of [-1,1])for(let i=0;i<2;i++){
+   const p=P[i],q=P[1-i],a=Math.atan2(p.z-q.z,p.x-q.x)+side*j*Math.PI/60;
+   const nx=Math.cos(a),nz=Math.sin(a),x=q.x+bodyGap*nx,z=q.z+bodyGap*nz;
+   if(Math.hypot(x,z)>15||p.y<1.6&&g.pillars.some(([u,v])=>Math.hypot(u-x,v-z)<1.82))continue;
+   p.x=x;p.z=z;slide(p,nx,nz);slide(q,-nx,-nz);break escape
   }
  }
  for(let i=0;i<2;i++){
@@ -160,15 +171,29 @@ function step(g,inputs){
     else if(!--p.burn)hit(1-i,2,0,false)
   }
  }
+ const previous=[];
  for(let s of g.shots){
   const q=P[1-s.i],v=s.k?.61:P[s.i].kind?1.18:1.02;
   const prev={x:s.x,z:s.z,y:s.y-1.8};
+  previous.push(prev);
   s.y+=(q.y+1.8-s.y)*Math.min(1,v/Math.max(.01,dist(q,s)));s.x+=Math.sin(s.a)*v;s.z+=Math.cos(s.a)*v;s.life--;
   if(!s.k&&Number.isFinite(coverDistance(g,prev,{x:s.x,z:s.z,y:s.y-1.8}))){s.life=0;continue}
   if(s.k)g.pillars=g.pillars.filter(([x,z])=>Math.hypot(x-s.x,z-s.z)>2.8);
   if(s.k&&s.life%6===0)zone('water',s.x,s.z,2,68,s.i)
  }
- for(let s of g.shots)for(let o of g.shots)if(o.life&&s.life&&o.i!==s.i&&!s.k&&!o.k&&P[0].kind!==P[1].kind&&dist(s,o)<1.16){s.life=o.life=0;steam(s.x,s.z)}
+ // Sweep relative positions in 3D. A horizontal crossing alone must not
+ // cancel a shot flying well above the other, even while a dragon lands.
+ if(P[0].kind!==P[1].kind)for(let i=0;i<g.shots.length;i++)for(let j=i+1;j<g.shots.length;j++){
+  const s=g.shots[i],o=g.shots[j];
+  if(!s.life||!o.life||s.k||o.k||s.i===o.i)continue;
+  const a=previous[i],b=previous[j],x=a.x-b.x,y=a.y-b.y,z=a.z-b.z;
+  const dx=s.x-o.x-x,dy=s.y-o.y-y,dz=s.z-o.z-z;
+  const t=Math.max(0,Math.min(1,-(x*dx+y*dy+z*dz)/(dx*dx+dy*dy+dz*dz||1)));
+  if(Math.hypot(x+t*dx,y+t*dy,z+t*dz)<1.16){
+   s.life=o.life=0;
+   steam((a.x+b.x+(s.x+o.x-a.x-b.x)*t)/2,(a.z+b.z+(s.z+o.z-a.z-b.z)*t)/2)
+  }
+ }
  g.shots=g.shots.filter(s=>{
   if(!s.life||Math.hypot(s.x,s.z)>18)return false;
   let q=P[1-s.i];
@@ -191,4 +216,86 @@ function step(g,inputs){
   if(g.best&&g.number<3&&Math.max(...g.score)<2)g.rest=54;
   else g.winner=g.score[0]===g.score[1]?2:g.score[0]>g.score[1]?0:1
  }
+}
+
+// Single-player decisions only. The bot produces the same inputs as a human
+// and cannot bypass attack timing, resources, cover or collision checks.
+function botInput(g,level,brain,random=Math.random){
+ const [p,b]=g.players,t=g.t,d=dist(p,b),a=b.angle;
+ const ai={x:0,z:0,key:-1,held:false};
+ if(g.rest){brain.next=t+28;brain.held=brain.react=brain.dive=brain.flank=0;return ai}
+ const forward=Math.sin(a),along=Math.cos(a);
+ function move(toward,side=0){ai.x=forward*toward+along*side;ai.z=along*toward-forward*side}
+ function sidestep(){return b.x*along-b.z*forward>0?-1:1}
+ const wet=lake(g,b),blocked=Number.isFinite(coverDistance(g,b,p));
+ const hazard=g.zones.find(z=>z.type==='lava'&&dist(b,z)<z.r&&b.y<4.4);
+ const shot=g.shots.find(s=>{
+  if(s.i!==0||s.k&&b.y>=3.25)return false;
+  const x=b.x-s.x,z=b.z-s.z,dx=Math.sin(s.a),dz=Math.cos(s.a),v=x*dx+z*dz;
+  return v>0&&v<(s.k?7.4:10)&&Math.abs(x*dz-z*dx)<(s.k?3.65:2)
+ });
+ const heavy=p.wind>0&&p.wind<=10&&!p.kind&&Math.hypot(b.x-p.tx,b.z-p.tz)<4.5&&!wet;
+ const danger=hazard||heavy||shot||p.jet&&d<13&&!blocked||p.cut&&d<cutReach+.5;
+ // One reaction check per danger window, rather than rerolling every frame.
+ if(!danger)brain.react=0;
+ else if(!brain.react)brain.react=t+[7,4,2][level];
+ if(b.dive){
+  move(d>6?1:-.4,.35);
+  if(b.dive<49&&!b.cd[3]&&!hazard){ai.key=3;brain.next=t+3}
+  return ai
+ }
+ const ready=k=>!b.cd[k]&&b.energy>=costs[k];
+ const close=Math.abs(p.y-b.y)<3.4&&ready(2);
+ const rush=(g.seed+g.number+(brain.turn||0))%3!==0&&close&&b.energy>14&&!b.wind&&!p.dive&&!blocked&&brain.next-t<15;
+ const retreat=b.energy<15||b.hp<28&&d<6&&!close;
+ const range=rush?5.05:p.flight?9:7.4;
+ move(retreat?-1:d>range?.92:d<range-.65?-.6:0,Math.sin(t*.054+g.number)*.48);
+ // Hold lateral momentum against a high flier. At this distance a grounded
+ // melee rush cannot connect and a stationary target invites repeated Ember.
+ if(level&&p.y-b.y>3.55&&!retreat){
+  if(!brain.strafe||t>=brain.strafe){brain.strafe=t+33;brain.way=sidestep()}
+  move(d>11?.56:d<7?-.5:0,brain.way*.87)
+ }
+ if(p.dive){move(0,.68);return ai}
+ const seek=b.kind&&!wet&&b.hp<50&&!b.cd[3]&&t>=(brain.dive||0)&&!rush;
+ if(seek){
+  const target=g.zones.filter(z=>z.type==='lake').sort((u,v)=>dist(u,b)-dist(v,b))[0];
+  if(target){ai.x=clip(target.x-b.x);ai.z=clip(target.z-b.z)}
+ }
+ if(blocked){
+  if(!brain.flank||t>=brain.flank){brain.side=sidestep();brain.flank=t+15}
+  move(.15,brain.side)
+ }
+ if(hazard){ai.x=clip(b.x-hazard.x);ai.z=clip(b.z-hazard.z)}
+ if(b.dash)return ai;
+ if(danger&&brain.react<=t){
+  brain.react=t+18;
+  if(!b.wind&&b.stamina>=24&&!b.cd[7]&&random()<[.32,.64,.86][level]){
+   ai.key=7;
+   if(!hazard)move(p.jet&&d>7?.5:0,sidestep());
+   brain.next=Math.min(brain.next,t+9);brain.held=0;return ai
+  }
+ }
+ ai.held=t<brain.held&&!blocked&&d<=14&&!b.wind;
+ if(b.wind||b.lock||t<brain.next)return ai;
+ // Do not spend a heavy on an airborne, submerged or lake-protected target.
+ const heavyClear=ready(5)&&d<=(b.kind?18:16)&&b.energy>=32&&
+  (b.kind?p.y<3.25:p.y<4.4&&!g.zones.some(z=>['water','lake'].includes(z.type)&&dist(z,p)<z.r));
+ if(b.kind&&wet&&b.hp<55&&b.energy>=24&&!b.cd[3]&&t>=(brain.dive||0)&&danger){
+  ai.key=3;brain.dive=t+165
+ }else if(!b.kind&&!b.cd[3]&&(!b.flight&&(hazard||blocked||random()<.12)||b.flight&&d<6&&!hazard))ai.key=3;
+ else if(!blocked&&close&&d<cutReach-.3)ai.key=2;
+ else if(heavyClear&&!p.inv)ai.key=5;
+ else if(!blocked){
+  if(ready(1)&&(d>12||p.wind||random()<.5))ai.key=1;
+  else if(ready(0)&&d<=14)ai.key=0;
+  else if(ready(1))ai.key=1
+ }
+ if(ai.key<0){brain.next=t+3;return ai}
+ if(ai.key!==3)brain.turn=(brain.turn||0)+1;
+ if(ai.key===0){brain.held=t+13+level*3;ai.held=true}
+ else{brain.held=0;ai.held=false}
+ const delay=ai.key===3?10:[46,30,19][level];
+ brain.next=t+delay+Math.floor(random()*9);
+ return ai
 }

@@ -55,4 +55,24 @@ for(const kind of [0,1]){
  run(5,2);assert(q.hp<100)
  start(kind);p.x=-3;run(5,2);assert.equal(q.hp,100)
 }
+// A landing can pin players between the round boundary and a pillar. A
+// purely radial separation never resolves an exactly collinear contact.
+for(const seat of [0,1])for(const side of [-1,1]){
+ g=duel([0,0]);[p,q]=[g.players[seat],g.players[1-seat]];
+ p.x=q.x=0;p.z=11.82*side;q.z=15*side;p.y=p.height=7;p.flight=true;
+ run(90,seat?-1:3,0,0,false,seat?3:-1);
+ assert(Math.hypot(p.x-q.x,p.z-q.z)>4.69,'landed against a pillar');
+ for(const b of [p,q]){
+  assert(Math.hypot(b.x,b.z)<=15.0001);
+  assert(g.pillars.every(([x,z])=>Math.hypot(b.x-x,b.z-z)>1.8199));
+ }
+}
+// Water Gun passes beneath a descending Ember after the shooter lands.
+// With no change of altitude, the same two attacks collide and make steam.
+for(const land of [true,false]){
+ start();p.flight=true;p.height=p.y=7;p.x=-11;q.x=11;
+ run(1,1);run(1,-1,0,0,false,1);run(25,land?3:-1);
+ assert.equal(g.zones.some(z=>z.type==='steam'),!land,'3D projectile contact');
+ assert.deepEqual([p.hp,q.hp],land?[90,88]:[100,100])
+}
 console.log('PASS')
