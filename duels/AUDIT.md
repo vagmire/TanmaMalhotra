@@ -1,3 +1,42 @@
+# Aetherborn 2.6 • Forest arena
+
+30 December 2026 · [Play build 18](https://aetherborn-duels.cutebead8192.chatgpt.site/?v=2.6&build=18) · [Game sources tested](https://github.com/vagmire/TanmaMalhotra/tree/af6b7d7a2cf4a0fa37a02573376d345328460de8/duels)
+
+## Changes
+
+- Reworked Vulkar's face, crest, wing membranes, claws and tail. Aquoro has a new silhouette, plated shell, fin details and water locomotion. Both fighters have updated movement, attack and round-end poses.
+- The tall conifers and waterfall establish scale. The fighter scale changed from 1.21 to 1.03. Terrain near the camera can hide to keep a clear sightline to either player.
+- Grounded Vulkar now paddles at 5.8 units per second in a lagoon, versus 7.5 walking, 9 flying and 9.7 for Aquoro swimming. The authoritative simulation resolves water entry, exit, takeoff and landing. Corrected dry-land projectile height during the landing work. The free aim direction survives changes of view.
+- The browser game retains both online and solo play. The separate Godot 4.8 desktop project uses the same arena.js via a local Node.js process. It is keyboard-only, silent and single-player.
+
+## Executed checks
+
+- Combat, balance, service, result and latency suites passed. These included firing while afloat, landing from altitude in either seat, 726 seeded matches, six consecutive room matches and 720 ms synthetic snapshot delay. Simulated matches do not establish human competitive balance.
+- Rig, motion, regression, input, camera and pacing suites passed. Fast 3D uses 4,754 triangles for Vulkar and 4,820 for Aquoro. The rig probes tested 768 poses. Motion probes sampled 24 scenarios 316 times. Eight viewport sizes, 110 camera layouts and 750 moving camera samples passed.
+- Two isolated browser contexts on the local Worker adapter passed selection, private and public pairing, independent views and aim, flight, held stream and release, rounds, rematch, double Aquoro, Water Gun, dive dodge, resurfacing, reconnection, one-way loss recovery and damage afterward.
+- A clean extraction of the Godot project loaded 12 clips per creature. A headless run completed three seeded matches covering all eight moves, 68 hits and 932 camera projections with both fighter centers in view. The fixed test clock does not establish rendering speed. The 2 skeletal meshes and 24 animation FBX files were reimported into Blender. Unreal Editor was unavailable. Unreal import, native video output, device input and GPU performance remain unverified.
+
+## Frame time and multiplayer
+
+The Chromium Fast 3D test measures completed canvas submissions on a virtual CPU machine, with adaptive drawing resolution. The 30 Hz simulation clock is separate. The following are measured averages in FPS. Both streams means the windows when both beams were actively clashing.
+
+| Run | Overall or 12 s hold | Both streams | Heavy window |
+| --- | ---: | ---: | ---: |
+| Local 844×390, 22.5 s | 27.99 | 25.88 | 29.73 |
+| Local 844×390, 32.5 s | 29.70 | 29.83 | 29.94 |
+| Published private room A, desktop | 29.29 | 29.79 | 29.29 |
+| Published private room A, emulated touch | 29.38 | 29.77 | 27.91 |
+| Published private room B, desktop | 29.92 | 29.83 | 30.00 |
+| Published private room B, emulated touch | 29.86 | 30.10 | 29.66 |
+
+The first local run included a 644 ms interval while other work was in progress. The second peaked at 122 ms with 20 intervals over 50 ms. The cause of the outlier is unconfirmed. There is no locked 30 FPS guarantee. Both online runs used independent Chromium sessions at 810×395 with WebGL disabled. Physical phones and sustained thermal behavior were not tested.
+
+Both pairs loaded the exact published client and connected by WebSocket. In room A the test that expects two heavy releases timed out. Both clients recorded the same events. Volcanic Hit began at tick 564 and released at 580. Tsunami began at 571 and would have released at 585, but the earlier impact interrupted its windup. A separate local replay with a seven-tick offset reproduced that cancellation. Both clients saw 52 and 12 HP at the end of the sample.
+
+An unchanged repeat in room B passed. Both clients saw projectiles at ticks 502 and 510 and both heavy releases at 573 and 583. The two clients agreed on 66 and 100 HP when the test ended. The network delay was substantial. The displayed values ranged from 268 to 379 ms across the two tests. Input timing can change which attack wins an exchange. Neither run establishes latency parity.
+
+---
+
 # Aetherborn 2.5 performance report
 
 29 December 2026. Baseline [published 2.4 source](https://github.com/vagmire/TanmaMalhotra/tree/a8293fca11735fe08db31dc2d4def9cffad5ccc2/duels). The 30 Hz combat tick is independent of the frame rate. A 30 FPS target allows 33.3 ms per frame.

@@ -1,8 +1,14 @@
-# Aetherborn 2.5
+# Aetherborn 2.6
 
-[Play Aetherborn Duels](https://aetherborn-duels.cutebead8192.chatgpt.site/?v=2.5&build=17)
+[Play Aetherborn Duels](https://aetherborn-duels.cutebead8192.chatgpt.site/?v=2.6&build=18)
 
 The duels directory contains the 3D game, its shared 30 Hz simulation and its authoritative two-player Worker. The standalone prototype at the repository root is a separate build.
+
+## The forest arena
+
+The arena now has tall firs, layered mountain ridges, a waterfall and two lagoons. Vulkar and Aquoro are about 15% smaller in the scene. Both use articulated bodies with separate animations for each attack, evasion, water entry and round outcomes. The camera keeps both fighters in the duel view and hides scenery that would block them.
+
+Vulkar can fly over a pool or land on it. Use Space or the flight control to descend, paddle toward the bank or take off again. Entering the lagoon does no immediate damage. Vulkar paddles more slowly than on land. Only Aquoro can dive.
 
 ## Controls
 
