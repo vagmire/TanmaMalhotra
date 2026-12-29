@@ -2,6 +2,8 @@
 const clip=(v,n=1)=>Math.min(n,Math.max(-n,Number.isFinite(v)?v:0));
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const timers=[5,14,29,8,0,115,0,10],costs=[4,7,11,0,0,27,0,0];
+// Keep the enlarged fighters clear of one another while leaving room for a melee approach.
+const bodyGap=4.7,cutReach=6.15;
 function fighter(i,kind,offset=0){
  return {kind,x:i?5:-5,z:i?offset:-offset,y:0,vx:0,vz:0,angle:i?-Math.PI/2:Math.PI/2,hp:100,energy:100,stamina:100,flight:false,height:3.7,dive:0,inv:0,hit:0,attack:0,cast:0,jet:0,dash:0,lock:0,wind:0,cd:Array(8).fill(0)}
 }
@@ -102,7 +104,7 @@ function step(g,inputs){
   if(m===.5){b.x-=x*(r-d)*m;b.z-=z*(r-d)*m}
  }
  for(let j=0;j<6;j++){
-  if(!P.some(p=>p.dive)&&Math.abs(P[0].y-P[1].y)<2.6)separate(P[0],P[1],3.55,.5);
+  if(!P.some(p=>p.dive)&&Math.abs(P[0].y-P[1].y)<2.6)separate(P[0],P[1],bodyGap,.5);
   for(const p of P){
    if(p.y<1.6&&!p.dive)for(const [x,z] of g.pillars)separate(p,{x,z},1.82,1);
    let r=Math.hypot(p.x,p.z);if(r>15){slide(p,-p.x/r,-p.z/r);p.x*=15/r;p.z*=15/r}
@@ -113,7 +115,7 @@ function step(g,inputs){
   p.swim=!!(p.kind&&lake(g,p));
   if(!q.dive&&!g.zones.some(a=>a.type==='steam'&&dist(a,q)<a.r))p.angle=Math.atan2(q.x-p.x,q.z-p.z);
   p.aim=p.angle+clip(u.aim)*Math.PI;
-  if(p.cut&&!--p.cut){event(i,2);if(d<5.7&&Math.abs(p.y-q.y)<3.6&&coverDistance(g,p,q)>d&&Math.cos(p.dir-Math.atan2(q.x-p.x,q.z-p.z))>.39)hit(i,p.kind?18:20,19)}
+  if(p.cut&&!--p.cut){event(i,2);if(d<cutReach&&Math.abs(p.y-q.y)<3.6&&coverDistance(g,p,q)>d&&Math.cos(p.dir-Math.atan2(q.x-p.x,q.z-p.z))>.39)hit(i,p.kind?18:20,19)}
   if(p.wind&&!--p.wind){
    event(i,5,p.tx,p.tz);p.cast=18;p.lock=6;
    if(p.kind)g.shots.push({id:++g.serial,k:1,i,x:p.x,z:p.z,y:1,a:p.dir,life:49});

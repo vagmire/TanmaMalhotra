@@ -12,7 +12,7 @@ start();run(10,1,0,0,false,1);assert(g.zones.some(a=>a.type==='steam'));assert.e
 start();run(60,3,0,0,false,-1,1);assert(p.y>5);run(40,3);assert(p.y<.01)
 start(1);run(1,3);assert(!p.dive);p.z=-7;run(1,3);assert(p.dive);for(let j=0;j<48;j++){run(1,j%11===0?7:-1,1,1);assert(lake(g,p));assert(p.y<=0)}run(40);assert(!p.dive)
 start();run(1,7,0,1);run(6);assert(p.z>3);run(5,7,0,-1);assert(p.stamina<60)
-start();run(50,-1,1,0);assert(Math.hypot(p.x-q.x,p.z-q.z)>=3.54)
+start();run(50,-1,1,0);assert(Math.hypot(p.x-q.x,p.z-q.z)>=4.69)
 for(let b of [true,false]){
  start(0,b);for(let n=1;n<=(b?3:1);n++){g.players[n%2].hp=0;run(1);if(b&&n<3){run(54);assert(g.players.every(p=>p.hp===100&&p.cd.every(t=>!t)));assert.equal(g.number,n+1)}}assert.equal(g.winner,0)}
 for(let kind of [0,1]){
@@ -50,4 +50,9 @@ for(let seat=0;seat<2;seat++){
 }
 assert.equal(burns[0].at(-1),94);assert.deepEqual(burns[0],burns[1])
 start();run(17,5);const initial=q.hp;run(14);assert.equal(q.hp,initial);run(1);assert.equal(q.hp,initial-2)
+for(const kind of [0,1]){
+ start(kind);p.x=1;run(1);assert(Math.abs(Math.hypot(p.x-q.x,p.z-q.z)-4.7)<.01)
+ run(5,2);assert(q.hp<100)
+ start(kind);p.x=-3;run(5,2);assert.equal(q.hp,100)
+}
 console.log('PASS')

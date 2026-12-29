@@ -123,7 +123,38 @@ catch{const c=document.createElement("canvas");renderer=softwareRenderer(c,c.get
       };
       return m
     }
-    disk(65,.4,-4.5,mat(0x23172f,0x441323));
+    // Below the ring, the caldera and lagoon meet along the north/south seam.
+    const chasm=new T.ShaderMaterial({
+      uniforms:{clock:{value:0}},
+      vertexShader:'varying vec2 xz;void main(){xz=position.xz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+      fragmentShader:`varying vec2 xz;uniform float clock;
+      void main(){
+        float d=length(xz),s=smoothstep(-11.,11.,xz.x);
+        float wave=sin(2.*d-.7*clock+sin(.62*xz.y+clock*.33))*.5+.5;
+        float band=exp(-abs(d-20.5)*.25);
+        float pulse=pow(wave,10.)*band;
+        vec3 colour=mix(vec3(.18,.069,.132),vec3(.04,.125,.23),s);
+        vec3 element=mix(vec3(.78,.23,.046),vec3(.03,.56,.8),s);
+        colour+=element*(band*.48+pulse*.41)*(.64+.36*sin(xz.x*.7+xz.y));
+        colour=mix(colour,vec3(.088,.069,.159),smoothstep(32.,61.,d));
+        gl_FragColor=vec4(colour,1.);
+      }`
+    });
+    chasm.userData.ground=true;
+    disk(110,.4,-4.5,chasm);
+    // The surrounding stepped rocks are below the playable surface.
+    const rimStone=light(0x27253a),rimLight=light(0x44314c),outcrop=new T.OctahedronGeometry();
+    for(let j=0;j<110;j++){
+      const a=tau*j/110,far=j%4===0,r=far?30+rnd()*13:20+rnd()*6;
+      const h=far?2+rnd()*4:.8+2.8*rnd();
+      const o=ell(scene,j%5?rimStone:rimLight,Math.sin(a)*r,-4.35,Math.cos(a)*r,far?5:1.4,h,far?5:1.6,outcrop);
+      o.rotation.y=-a;o.rotation.z=.13*Math.sin(j*17)
+    }
+    for(let j=0;j<64;j++){
+      const a=tau*j/64,r=17.84,x=Math.sin(a),z=Math.cos(a);
+      ell(scene,x<0?hot:ice,r*x,-.55,r*z,.77,.072,.24,box).rotation.y=a
+    }
+
     disk(18,4.5,-.08,floorPaint(0x27263b));
     function ring(g, r, w, m, y) {
       let o = obj(g, new T.RingGeometry(r - w, r, 96), m, 0, y, 0);
@@ -835,6 +866,11 @@ function consolidate(root){
     ];
     const fxBall=new T.SphereGeometry(1,8,5),drop=new T.OctahedronGeometry(1);
     const fxRing=new T.TorusGeometry(1,.034,3,24);
+    // Thicker than the arena markings so attack cues survive a distant camera.
+    const attackRing=new T.TorusGeometry(1,.084,4,24);
+    const jetPulse=new T.TorusGeometry(1,.16,4,14);
+    const jetCore=new T.CylinderGeometry(1,1,1,8,1,true);
+    const upAxis=V(0,1,0);
     const glows=[0xff590e,0x26ccff].map(color=>new T.MeshBasicMaterial({
       color,map:contact,transparent:true,opacity:.48,depthWrite:false,blending:T.AdditiveBlending
     }));
@@ -865,7 +901,7 @@ function consolidate(root){
       return V(r*Math.cos(a),r*Math.sin(a),u+.032*k*Math.sin(pi*u))
     });
     const blade=ribbon((u,k)=>{
-      const a=(u-.5)*2.85, r=1-.19*(1-k)*Math.sin(pi*u);
+      const a=(u-.5)*2.99, r=1-.22*(1-k)*Math.sin(pi*u);
       return V(Math.sin(a)*r,.13*Math.sin(2*a),Math.cos(a)*r-.72)
     });
     const plume=ribbon((u,k)=>{
@@ -881,37 +917,57 @@ function consolidate(root){
       const c=palette[actor.i],dir=V(Math.sin(s.a),0,Math.cos(s.a)),q=aim(dir);
       let p=V(s.x,s.y,s.z).addScaledVector(dir,extra);
       const mouth=actor.jaw.localToWorld(V(0,.08,actor.i?.76:1.13));
+      // A travelling front at ground level should not snap back to the jaw.
+      if(s.k){
+        p.y=.1;
+        const swell=1.13+.07*Math.sin(8*time);
+        stamp(breaker,flamePaint,p,1,swell,1.28,q);
+        for(let j=-5;j<=5;j++){
+          const y=(3.19-.028*j*j)*swell+.16*Math.sin(j+time*13);
+          const crest=V(j*.6,y,.74-.029*j*j).applyQuaternion(q).add(p);
+          stamp(fxBall,foam[Math.abs(j)%2],crest,.52,.42,.55,q);
+          const u=(time*2.75+j+6)%1;
+          crest.addScaledVector(dir,.53+u*1.12);crest.y+=.39*Math.sin(u*pi)-u*u*1.24;
+          stamp(drop,c[0],crest,.17,.24,.36,q)
+        }
+        return
+      }
       const distance=p.distanceTo(actor.pos);
       if(distance<4.5)p.lerp(mouth,Math.max(0,Math.min(1,(4.5-distance)/2.3)));
-      flare(p,actor.i,1.95);
-      if(s.k){
-        p.y=.05;
-        stamp(breaker,foam[2],p,1,1,1,q);
-        for(let j=-5;j<=5;j++){
-          let crest=V(j*.6,3.19-.028*j*j+.16*Math.sin(j+time*13),.61).applyQuaternion(q).add(p);
-          stamp(fxBall,foam[Math.abs(j)%2],crest,.51,.29,.47,q);
-          stamp(drop,c[0],crest.addScaledVector(dir,(time*3+j+6)%1),.08,.12,.18,q)
-        }
-      }else if(actor.i){
-        stamp(fxBall,c[1],p,.26,.26,.83,q);
-        stamp(drop,c[0],p,.19,.19,1.04,q);
-        for(let i=1;i<5;i++){
-          const r=.12+i*.07,at=p.clone().addScaledVector(dir,-i*.53);
-          stamp(fxRing,c[i%2],at,r,r,r,q);
-          stamp(fxBall,c[1],at,.21/i,.21/i,.37,q)
+      const trail=Math.min(3.8,Math.max(.1,p.distanceTo(mouth))),back=p.clone().addScaledVector(dir,-trail);
+      flare(p,actor.i,3.85);
+      if(actor.i){
+        // Pressure slug with a white nose and a series of breaking rings.
+        stamp(fxBall,c[2],p,.62,.62,1.08,q);
+        stamp(fxBall,c[0],p.clone().addScaledVector(dir,.47),.44,.44,.82,q);
+        stamp(drop,c[1],p.clone().lerp(back,.5),.48,.48,.59*trail,q);
+        for(let i=0;i<3;i++){
+          const u=(time*2.3+i/3)%1,r=.84-.49*u;
+          stamp(jetPulse,c[i%2],p.clone().lerp(back,u),r,r,r,q)
         }
       }else{
-        stamp(drop,boulder,p,.39,.39,.43,q).rotateX(time*13);
-        for(let i=0;i<6;i++){
-          const a=i*tau/6+time*15,at=V(.31*Math.cos(a),.31*Math.sin(a),-.51).applyQuaternion(q).add(p);
-          stamp(drop,c[i%3],at,.14,.14,.87+.25*Math.cos(a),q)
+        const rot=new T.Quaternion().setFromUnitVectors(upAxis,dir.clone().negate());
+        stamp(flameGeometry,flamePaint,p,.87,trail,.87,rot).rotateY(time*14);
+        stamp(fxBall,c[1],p,.71,.71,.8,q);
+        stamp(fxBall,c[0],p.clone().addScaledVector(dir,.38),.51,.51,.64,q);
+        for(let i=0;i<5;i++){
+          const a=i*tau/5+time*11;
+          const at=V(.74*Math.cos(a),.74*Math.sin(a),-trail*.43).applyQuaternion(q).add(p);
+          stamp(drop,c[1+i%3],at,.17,.17,trail*(.32+.16*Math.cos(a)),q)
         }
       }
     }
     const breaker=patch(new T.Group(),fxWhite,20,12,(u,v)=>{
       const x=(u-.5)*6.6;
-      return V(x,(3.3-.08*x*x)*Math.sin(v*1.85),1.6*Math.pow(v,4)-1+Math.cos(x*4)*.09)
+      return V(x,(3.3-.08*x*x)*Math.sin(v*1.85),1.66*Math.pow(v,4)-1-.08*x*x+Math.cos(x*4)*.12)
     }).geometry;
+    const currents=[];
+    for(let j=0;j<=12;j++)for(let i=0;i<=20;i++){
+      const phase=j/12,band=Math.max(0,phase+.09*Math.sin(i*2+j*.6));
+      const color=new T.Color(0x113aaf).lerp(new T.Color(0x04cdff),Math.min(1,band*1.21)).lerp(new T.Color(0xc6ffff),Math.max(0,(band-.68)*3));
+      currents.push(...color.toArray())
+    }
+    breaker.setAttribute('color',new T.Float32BufferAttribute(currents,3));
     // A hollow, curling flame with a hot base, narrow orange tip and yellow heart.
     const flameGeometry=patch(new T.Group(),fxWhite,12,18,(a,t)=>{
       const r=(.36+.71*Math.sin(pi*t**.61))*(1-t**1.37);
@@ -926,11 +982,16 @@ function consolidate(root){
     flameGeometry.setAttribute('color',new T.Float32BufferAttribute(heat,3));
     const flamePaint=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide});
     const foam=palette[1].map(m=>new T.MeshBasicMaterial({color:m.color,side:T.DoubleSide,transparent:true,opacity:.69,depthWrite:false}));
+    // Treat elemental light consistently in the distant and software views.
+    for(const mat of [...palette.flat(),...foam,...glows,flamePaint]){
+      mat.fog=false;
+      mat.userData.elementLight=true
+    }
     function erupt(p,c,water,u,ultimate){
       const rise=Math.sin(pi*u)**.65,rad=(ultimate?3.13:2.53)*(.62+.38*u);
       const base=V(p.x,.12,p.z),height=(ultimate?4.27:3.14)+Math.max(0,p.y-1.34);
       flare(base.clone().add(V(0,1,0)),water,rad*2.35);
-      haloAt(base,rad,c[1]);haloAt(base,rad*.86,c[2]);
+      stamp(attackRing,c[1],base,rad,rad,rad).rotation.x=-pi/2;haloAt(base,rad*.86,c[2]);
       for(let j=0;j<(ultimate?9:6);j++){
         let a=j*tau/(ultimate?9:6)+time*(water?4:.64);
         let v=V(Math.sin(a),0,Math.cos(a)),h=rise*height*(.72+.27*Math.cos(j*4.45));
@@ -939,7 +1000,7 @@ function consolidate(root){
           if(j%2===0)stamp(plume,foam[0],base,rad*.93,h*1.04,rad*.93).rotation.y=a+.08;
         }else{
           const foot=base.clone().addScaledVector(v,rad*.68);
-          const o=stamp(flameGeometry,flamePaint,foot,rad*.21,h*1.13,rad*.18);
+          const o=stamp(flameGeometry,flamePaint,foot,rad*.29,h*1.27,rad*.28);
           o.rotation.order='YXZ';o.rotation.y=a;o.rotation.x=.14+.14*Math.sin(time*15+j);
           const fork=stamp(flameGeometry,flamePaint,foot,rad*.136,h*.74,rad*.14);
           fork.rotation.order='YXZ';fork.rotation.y=a+.46;fork.rotation.x=.51;
@@ -957,26 +1018,30 @@ function consolidate(root){
         erupt(end,c,0,u,true);
         for(let j=0;j<8;j++){
           const a=j*tau/8,at=V(end.x,.16,end.z),v=V(Math.cos(a),0,Math.sin(a));
-          stamp(drop,c[1],at.clone().addScaledVector(v,1.85),.16*r,.05,2*r,aim(v));
+          stamp(drop,c[1],at.clone().addScaledVector(v,1.85),.24*r,.1,2*r,aim(v));
           stamp(drop,boulder,at.addScaledVector(v,u*4).add(V(0,r*(3+j%3),0)),.24*r,.47*r,.34*r).rotation.x=u*9
         }
       }
       if(k===2){
-        const yaw=b.g.rotation.y,at=b.pos.clone().add(V(2.16*Math.sin(yaw),1.56,2.16*Math.cos(yaw)));
+        const yaw=b.g.rotation.y,scale=b.g.scale.x;
+        const at=b.pos.clone().add(V(2.62*Math.sin(yaw),2.42*scale,2.62*Math.cos(yaw)));
+        // Lead edge reaches the opponent first, followed by tapered claw marks.
+        const span=Math.sin(pi*Math.min(1,u**.71))**.62;
+        flare(at,b.i,4.9*span);
         for(let j=0;j<3;j++){
-          let arc=stamp(blade,c[j],at,3.11*r,1,2.89*r);
-          arc.rotation.order='YXZ';arc.rotation.y=yaw+(u-.5)*1.61;arc.rotation.z=b.i?(u-.5)*2.7+.09*j:.25+.09*j;
-          arc.position.y+=b.i?.07*j:(j-1)*.47;
+          let arc=stamp(blade,c[2-j],at,(4.52-.31*j)*span,1.82,(4.2-.37*j)*span);
+          arc.rotation.order='YXZ';arc.rotation.y=yaw+(u-.44)*(b.i?-2.45:2.19);arc.rotation.z=b.i?(u-.5)*1.81+.18*j:.23+.09*j;
+          arc.position.y+=b.i?.17*j:(j-1)*.68;
           arc.rotation.y+=b.i?-.37*j:.17*j;
           const a=arc.rotation.y;
-          stamp(b.i?fxBall:drop,c[1],at.clone().add(V(2.5*r*Math.sin(a),.37*j,2.5*r*Math.cos(a))),.16*r,.18*r,.34*r)
+          stamp(b.i?fxBall:drop,c[1],at.clone().add(V(3.7*span*Math.cos(a),.37*j,-3.7*span*Math.sin(a))),.25*span,.25*span,.52*span)
         }
       }
       if(k<=1||k===6||k===5){
-        const size=(k>=5?.53:k?.34:.23)*r;
+        const size=(k>=5?.71:k?.54:.39)*r;
         flare(mouth,b.i,size*6);
         stamp(fxBall,c[0],mouth,size,size,size);
-        stamp(fxRing,c[1],mouth,size*1.65,size*1.65,size,q);
+        stamp(jetPulse,c[1],mouth,size*1.65,size*1.65,size,q);
       }
       if(k===5&&!b.i){
         const center=end.clone().add(V(0,1.1,0));
@@ -1003,11 +1068,13 @@ function consolidate(root){
         if(b.age<b.duration)castArt(b);
         if(b.impact<.31){
           const u=b.impact/.31,c=palette[b.blocked?b.i:b.foe.i],p=b.pos.clone().add(V(0,1.44,0));
-          const q=aim(camera.position.clone().sub(p)),rad=.48+1.61*u;
+          const view=camera.position.clone().sub(p).normalize(),q=aim(view),rad=.63+2.16*u;
+          // These sparks sit just above the visible hide and armor.
+          p.addScaledVector(view,1.56*b.g.scale.x);
           flare(p,b.blocked?b.i:b.foe.i,4*(1-u));
-          stamp(fxRing,c[b.blocked?1:0],p,rad,rad,1-u,q);
+          stamp(attackRing,c[b.blocked?1:0],p,rad,rad,1-u,q);
           for(let j=0;j<9;j++){
-            let a=j*tau/9,r=(1-u)*.1;
+            let a=j*tau/9,r=(1-u)*.185;
             const v=V(Math.cos(a),Math.sin(a),0).applyQuaternion(q);
             stamp(drop,c[j%3],p.clone().addScaledVector(v,rad*(1+.42*Math.sin(j*7))),r,r,r*6,aim(v))
           }
@@ -1046,7 +1113,7 @@ const lakeSurface=new T.ShaderMaterial({
 });
 const seabed=light(0x063257);
 function terrain(){
- lakeSurface.uniforms.clock.value=time;
+ lakeSurface.uniforms.clock.value=chasm.uniforms.clock.value=time;
 
  for(const side of [-1,1]){
    if(Math.abs(camera.position.x-side*17)<9)continue;
@@ -1079,7 +1146,26 @@ function terrain(){
  }
  for(let i=0;i<2;i++){
   const p=round.players[i],b=actors[i],q=actors[1-i];
-  if(p.wind){if(!p.kind)haloAt(V(p.tx,.22,p.tz),3.7,hot);flare(b.pos.clone().add(V(0,2,0)),b.i,2+4*(1-p.wind/18))}
+  if(p.wind){
+   const charge=1-p.wind/(p.kind?14:16),c=palette[p.kind];
+   if(!p.kind){
+    const focus=V(p.tx,.25,p.tz);
+    stamp(attackRing,c[2],focus,3.7,3.7,1).rotation.x=-pi/2;
+    const radius=3.3-2.42*charge;
+    stamp(attackRing,c[1],focus,radius,radius,1).rotation.x=-pi/2
+   }else{
+    // Converging foam marks the locked travel direction during the windup.
+    const axis=V(Math.sin(p.dir),0,Math.cos(p.dir)),rot=aim(axis);
+    for(let j=0;j<3;j++){
+      const d=3.1+2.7*j+charge;
+      const at=V(p.x,.3,p.z).addScaledVector(axis,d);
+      stamp(blade,c[j%2],at,2.85-j*.42,1,1.77,rot)
+    }
+   }
+   const chargeAt=b.jaw.localToWorld(V(0,.08,b.i?.78:1.15)),r=.31+.55*charge;
+   stamp(fxBall,c[1],chargeAt,r,r,r);
+   flare(chargeAt,b.i,2+4.5*charge)
+  }
   if(p.burn)flare(b.pos.clone().add(V(0,1.8,0)),0,2.4+.7*Math.sin(time*22));
   if(p.dash)for(let n=1;n<=4;n++)stamp(drop,palette[p.kind][1],b.pos.clone().add(V(-p.dx*.57*n,1+p.y*.02,-p.dz*.57*n)),.11,.14,.64,aim(V(p.dx,0,p.dz)));
   if(p.dive){
@@ -1099,23 +1185,28 @@ function terrain(){
   const v=end.clone().sub(start),axis=aim(v),len=v.length();
   const c=palette[b.i];
   if(b.i){
-   stamp(fxBall,c[1],start.clone().lerp(end,.5),.255,.255,len*.56,axis);
-   stamp(coil,c[0],start,.31,.31,len,axis).rotateZ(time*19);
+   const rot=new T.Quaternion().setFromUnitVectors(upAxis,v.clone().normalize());
+   stamp(jetCore,c[1],start.clone().lerp(end,.5),.45,len,.45,rot);
+   stamp(coil,c[0],start,.6,.6,len,axis).rotateZ(time*19);
+   stamp(coil,c[2],start,.55,.55,len,axis).rotateZ(time*19+pi);
    for(let j=0;j<5;j++){
-     const u=(time*2.7+j*.2)%1,r=.29+.17*u;
-     stamp(fxRing,c[0],start.clone().lerp(end,u),r,r,r,axis)
+     const u=(time*2.7+j*.2)%1,r=.59+.25*u;
+     stamp(jetPulse,c[0],start.clone().lerp(end,u),r,r,r,axis)
    }
   }else{
-   const rot=new T.Quaternion().setFromUnitVectors(V(0,1,0),v.clone().normalize());
-   stamp(fxBall,c[1],start.clone().lerp(end,.5),.22,.22,len*.53,axis);
+   const rot=new T.Quaternion().setFromUnitVectors(upAxis,v.clone().normalize());
+   stamp(jetCore,c[1],start.clone().lerp(end,.5),.32,len,.32,rot);
+   stamp(coil,c[1],start,.83,.77,len,axis).rotateZ(time*15);
    for(let j=0;j<8;j++){
-    let u=(time*1.9+j/8)%1,r=.18+.76*u;
+    let u=(time*1.9+j/8)%1,r=.45+.95*u;
     let here=start.clone().lerp(end,u);
     stamp(flameGeometry,flamePaint,here,r,Math.min(len*(1-u),len*.38),r,rot).rotateY(j*2.4+time*11);
-    stamp(drop,c[j%3],here.add(V(0,r*1.2,0)),.07,.09,r*.49,axis)
+    stamp(drop,c[j%3],here.add(V(0,r*1.11,0)),.135,.15,r*.61,axis)
    }
   }
-  flare(end,b.i,3.8)
+  const pulse=.73+.18*Math.sin(35*time);
+  stamp(fxBall,c[0],end,pulse,pulse,pulse);
+  flare(end,b.i,5.7)
  }
 }
 
@@ -1164,8 +1255,7 @@ function softwareRenderer(canvas,context){
   normal.getNormalMatrix(mv);
   const m=mvp.elements,n=normal.elements,c=mat.color;
   const lens=mat===lenses[0]||mat===lenses[1],water=mat===lakeSurface;
-  const localWater=water&&basin.value.z>0&&Math.abs(o.position.x-basin.value.x)<.2;
-  if(localWater)return;
+  if(water)return;
   let red=c?.r??.04,green=c?.g??.28,blue=c?.b??.64;
   if(lens){red=mat===lenses[0]?1:.02;green=.46;blue=mat===lenses[0]?.03:1}
   for(let i=0;i<arr.length;i+=3){
@@ -1174,16 +1264,13 @@ function softwareRenderer(canvas,context){
    xy[i]=(1+(m[0]*x+m[4]*y+m[8]*z+m[12])/w)*width*.5;
    xy[i+1]=(1-(m[1]*x+m[5]*y+m[9]*z+m[13])/w)*height*.5;xy[i+2]=1/w;
    let light=1;
-   if(norm){
+   if(norm&&!mat.userData.elementLight){
     const a=norm[i],b=norm[i+1],d=norm[i+2];
     const nx=n[0]*a+n[3]*b+n[6]*d,ny=n[1]*a+n[4]*b+n[7]*d,nz=n[2]*a+n[5]*b+n[8]*d;
     light=.73+.36*(-.45*nx+.7*ny+.55*nz)/Math.sqrt(nx*nx+ny*ny+nz*nz+.000001)
    }
    if(col){red=col[i];green=col[i+1];blue=col[i+2]}
-   if(water){
-    const edge=x*x+z*z;
-    rgb[i]=edge>.89?0xffeace56:0xff96551b
-   }else if(lens){
+   if(lens){
     const pupil=x*x*3+y*y*1.45<.48;
     rgb[i]=x<-.13&&y>.24&&y<.52?0xffffffff:pupil?0xff200c08:pack(255*red,134,255*blue)
    }else rgb[i]=pack(255*light*Math.sqrt(red),255*light*Math.sqrt(green),255*light*Math.sqrt(blue))
@@ -1202,7 +1289,7 @@ function softwareRenderer(canvas,context){
   depth.fill(0);
   // Floor layers draw first. Cut out the local lake by ray intersection
   // to show the swimmer below its surface, matching the WebGL depth rule.
-  const lake=basin.value;
+  const lake=basin.value,pools=round?.zones?.filter(zone=>zone.type==="lake")||[];
   {
    const world=camera.matrixWorld.elements,proj=camera.projectionMatrix.elements;
    for(let y=0;y<height;y++){
@@ -1212,10 +1299,25 @@ function softwareRenderer(canvas,context){
     for(let x=0;x<width;x++){
      const u=k*(2*x/width-1)/proj[0],px=dx+u*world[0],pz=dz+u*world[2];
      const d=px*px+pz*pz;
-     if(d>65*65)continue;
+     if(d>110*110)continue;
+     if(d>324){
+       const tint=clampView(px*.045+.5,0,1),rim=Math.max(0,1-Math.abs(d-420)*.0035);
+       pixels[y*width+x]=pack(44-31*tint+rim*76*(1-tint),21+13*tint+rim*(17+34*tint),34+22*tint+rim*68*tint);
+       depth[y*width+x]=1/(k+4.5/-dy);continue
+     }
      const inPool=(px-lake.x)**2+(pz-lake.y)**2<lake.z;
-     pixels[y*width+x]=inPool?0xff884411:d>324?0xff2c1723:(Math.floor(Math.sqrt(d)*.5)%2===0?0xff493439:0xff534046);
-     depth[y*width+x]=1/(k+(inPool?5:d>324?6:0))
+     if(!inPool&&pools.length){
+       const water=px<0?pools[0]:pools[1];
+       if(water){
+        const edge=((px-water.x)**2+(pz-water.z)**2)/(water.r*water.r);
+        if(edge<1){
+          pixels[y*width+x]=edge>.91?0xffeace56:edge>.66?0xffb59515:0xff8e4411;
+          depth[y*width+x]=1/(k-.11/-dy);continue
+        }
+       }
+     }
+     pixels[y*width+x]=inPool?0xff884411:(Math.floor(Math.sqrt(d)*.5)%2===0?0xff493439:0xff534046);
+     depth[y*width+x]=1/(k+(inPool?5:0))
     }
    }
   }
