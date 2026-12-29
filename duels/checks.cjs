@@ -15,4 +15,8 @@ start();run(1,7,0,1);run(6);assert(p.z>3);run(5,7,0,-1);assert(p.stamina<60)
 start();run(50,-1,1,0);assert(Math.hypot(p.x-q.x,p.z-q.z)>=3.54)
 for(let b of [true,false]){
  start(0,b);for(let n=1;n<=(b?3:1);n++){g.players[n%2].hp=0;run(1);if(b&&n<3){run(54);assert(g.players.every(p=>p.hp===100&&p.cd.every(t=>!t)));assert.equal(g.number,n+1)}}assert.equal(g.winner,0)}
+for(let kind of [0,1]){
+ start(kind);p.x=1;run(1,2);assert.equal(q.hp,100);run(1,-1,0,0,false,7);run(3);assert.equal(q.hp,100);
+ start(kind);run(1,5);run(1,7);run(34);assert.equal(q.hp,100);assert.equal(p.wind,0);
+}
 console.log('PASS')

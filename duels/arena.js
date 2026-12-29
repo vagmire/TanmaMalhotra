@@ -43,14 +43,14 @@ function step(g,inputs){
   if(k===3&&!p.cd[3]){
    if(!p.kind){p.flight=!p.flight;p.cd[3]=4;event(i,3)}
    else if(p.dive){p.dive=0;p.cd[3]=46;event(i,10)}
-   else if(water&&p.energy>=15){p.energy-=15;p.dive=75;p.cd[3]=8;p.jet=p.wind=0;event(i,3)}
+   else if(water&&p.energy>=15){p.energy-=15;p.dive=75;p.cd[3]=8;p.cut=p.jet=p.wind=0;event(i,3)}
   }
   if(p.dive===1){p.cd[3]=46;event(i,10)}
   if(k===7&&p.cd[7]<=4)p.buffer=g.t+4;
   if(p.buffer>=g.t&&!p.cd[7]&&p.stamina>=24){
    let s=p.x*Math.cos(p.angle)-p.z*Math.sin(p.angle)>0?-1:1;
    p.dx=n>.1?u.x/n:s*Math.cos(p.angle);p.dz=n>.1?u.z/n:-s*Math.sin(p.angle);
-   p.stamina-=24;p.inv=7;p.dash=6;p.saved=false;p.cd[7]=10;p.wind=p.jet=p.lock=p.buffer=0;event(i,7)
+   p.stamina-=24;p.inv=7;p.dash=6;p.saved=false;p.cd[7]=10;p.cut=p.wind=p.jet=p.lock=p.buffer=0;event(i,7)
   }
   if(p.flight)p.height=Math.max(1.6,Math.min(7,p.height+clip(u.lift)*.15));
   p.swim=!!(water&&p.kind);p.y+=((p.flight?p.height:p.dive?-1.6:p.swim?-.55:0)-p.y)*.22;
@@ -78,6 +78,7 @@ function step(g,inputs){
   const p=P[i],q=P[1-i],u=inputs[i],d=dist(p,q);
   if(!q.dive&&!g.zones.some(a=>a.type==='steam'&&dist(a,q)<a.r))p.angle=Math.atan2(q.x-p.x,q.z-p.z);
   p.aim=p.angle+clip(u.aim)*Math.PI;
+  if(p.cut&&!--p.cut){event(i,2);if(d<5.7&&Math.abs(p.y-q.y)<3.6&&Math.cos(p.dir-Math.atan2(q.x-p.x,q.z-p.z))>.39)hit(i,p.kind?18:20,19)}
   if(p.wind&&!--p.wind){
    event(i,5,p.tx,p.tz);p.cast=18;p.lock=6;
    if(p.kind)g.shots.push({id:++g.serial,k:1,i,x:p.x,z:p.z,y:1,a:p.dir,life:49});
@@ -89,10 +90,10 @@ function step(g,inputs){
   if(k<0||p.dive||p.dash||p.wind||p.lock||p.cd[k]||p.energy<costs[k])continue;
   p.exp=0;p.energy-=costs[k];p.cd[k]=timers[k];p.lock=[1,4,7,0,0,0][k];p.attack=9;p.jet=0;g.stats[i].uses++;
   if(k===5){
-   p.wind=18;p.dir=p.aim;p.tx=p.x+Math.sin(p.aim)*Math.min(15,d);p.tz=p.z+Math.cos(p.aim)*Math.min(15,d);g.stats[i].heavy++;event(i,11,p.tx,p.tz)
+   p.wind=p.kind?14:16;p.dir=p.aim;p.tx=p.x+Math.sin(p.aim)*Math.min(17,d);p.tz=p.z+Math.cos(p.aim)*Math.min(17,d);g.stats[i].heavy++;event(i,11,p.tx,p.tz)
   }else if(k===1){
    event(i,1);g.shots.push({id:++g.serial,k:0,i,x:p.x,z:p.z,y:p.y+2.4,a:p.aim,life:32})
-  }else if(k===2){event(i,2);if(d<5.45&&Math.abs(p.y-q.y)<3.4&&Math.cos(p.aim-Math.atan2(q.x-p.x,q.z-p.z))>.51)hit(i,p.kind?17:19,16)}
+  }else if(k===2){event(i,12);p.cut=3;p.dir=p.aim;p.vx+=Math.sin(p.aim)*10;p.vz+=Math.cos(p.aim)*10}
   else{p.jet=5;p.pulse=true;event(i,0)}
  }
  const on=P.map((p,i)=>{let q=P[1-i];return p.jet&&dist(p,q)<14&&Math.cos(p.aim-Math.atan2(q.x-p.x,q.z-p.z))>.965});
@@ -101,29 +102,39 @@ function step(g,inputs){
  if(g.clash)steam((P[0].x+P[1].x)/2,(P[0].z+P[1].z)/2);
  for(let i=0;i<2;i++){
   let p=P[i],q=P[1-i];
-  if(p.jet&&p.pulse&&on[i]&&!g.clash){hit(i,p.kind?4:lake(g,q)?3:4,p.kind?3:0);p.pulse=false}
+  if(p.jet&&p.pulse&&on[i]&&!g.clash){
+    const wet=lake(g,q)&&q.y<1;
+    hit(i,p.kind?4:wet?3:4,p.kind?6:0);
+    if(!p.kind&&!wet&&!q.dive&&!q.inv)q.burn=22;
+    p.pulse=false;
+  }
+  if(p.burn){
+    if(p.dive||lake(g,p)&&p.y<1)p.burn=0;
+    else if(!--p.burn)hit(1-i,2,0,false)
+  }
  }
  for(let s of g.shots){
-  const q=P[1-s.i],v=s.k?.52:P[s.i].kind?1.06:.92;
+  const q=P[1-s.i],v=s.k?.61:P[s.i].kind?1.18:1.02;
   s.y+=(q.y+1.8-s.y)*Math.min(1,v/Math.max(.01,dist(q,s)));s.x+=Math.sin(s.a)*v;s.z+=Math.cos(s.a)*v;s.life--;
-  if(s.k&&s.life%7===0)zone('water',s.x,s.z,2,68,s.i)
+  if(s.k)g.pillars=g.pillars.filter(([x,z])=>Math.hypot(x-s.x,z-s.z)>2.8);
+  if(s.k&&s.life%6===0)zone('water',s.x,s.z,2,68,s.i)
  }
  for(let s of g.shots)for(let o of g.shots)if(o.life&&s.life&&o.i!==s.i&&!s.k&&!o.k&&P[0].kind!==P[1].kind&&dist(s,o)<1.16){s.life=o.life=0;steam(s.x,s.z)}
  g.shots=g.shots.filter(s=>{
   if(!s.life||Math.hypot(s.x,s.z)>18)return false;
   let q=P[1-s.i];
-  if(dist(q,s)<(s.k?3.3:1.39)&&(!s.k||q.y<3.25)){hit(s.i,s.k?29:P[s.i].kind?10:11,s.k?26:4);return false}
+  if((s.k?dist(q,s)<3.3&&q.y<3.25:Math.hypot(s.x-q.x,s.z-q.z,s.y-q.y-1.8)<1.52)){hit(s.i,s.k?30:P[s.i].kind?10:12,s.k?27:P[s.i].kind?8:3);return false}
   return true
  });
  for(const a of g.zones.slice())if(a.type==='lava'){
   if(g.zones.some(b=>['water','lake'].includes(b.type)&&dist(a,b)<b.r)){a.type='stone';steam(a.x,a.z);continue}
-  let q=P[1-a.owner];if(dist(q,a)<a.r&&q.y<4.4){if(a.life===61)hit(a.owner,26,21);else if(a.life%15===0)hit(a.owner,2,0,false)}
+  let q=P[1-a.owner];if(dist(q,a)<a.r&&q.y<4.4){if(a.life===61)hit(a.owner,28,23);else if(a.life%15===0)hit(a.owner,2,0,false)}
   g.pillars=g.pillars.filter(([x,z])=>dist(a,{x,z})>a.r)
  }
  g.zones=g.zones.filter(a=>a.type==='lake'||--a.life>0);
  for(let i=0;i<2;i++)if(D[i]){
   const p=P[i];g.stats[1-i].damage+=Math.min(p.hp,D[i]);p.hp=Math.max(0,p.hp-D[i]);p.hit=6;
-  if(D[i]>=15)p.wind=p.jet=0;
+  if(D[i]>=15)p.cut=p.wind=p.jet=0;
   p.vx-=Math.sin(p.angle)*K[i];p.vz-=Math.cos(p.angle)*K[i];event(i,8)
  }
  if(P.some(p=>!p.hp)){

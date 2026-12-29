@@ -32,7 +32,9 @@ function advance(r,now){
    }
    return u
   });
+  const between=r.g.rest;
   step(r.g,inputs);
+  if(between&&!r.g.rest)for(const seat of r.people){seat.pending=[];seat.cmd=idle()}
   if(r.g.winner!==null){r.phase='over';break}
  }
 }
@@ -91,6 +93,11 @@ async function handle(db,m,ping){
        if(Number.isInteger(msg.key)&&[0,1,2,3,5,7].includes(msg.key)&&Number.isSafeInteger(msg.action)&&msg.action>p.action){key=msg.key;p.action=msg.action}
        if(msg.ping)p.ping=msg.ping;
        const delay=Math.max(0,Math.min(90,((r.people[1-j].ping||0)-(p.ping||0))/2));
+       if(p.pending.length>=8){
+        const disposable=p.pending.findIndex(a=>a.key<0);
+        if(disposable>=0)p.pending.splice(disposable,1);
+        else if(key>=0){p.action=msg.action-1;continue}
+       }
        if(p.pending.length<8)p.pending.push({x:msg.x,z:msg.z,lift:msg.lift,run:msg.run,aim:msg.aim,held:msg.held,key,at:now+40+delay})
      }
    }
@@ -125,13 +132,18 @@ export default {async fetch(req,env){
    if(req.headers.get('Origin')&&req.headers.get('Origin')!==u.origin)return new Response('Origin',{status:403});
    if(req.headers.get('Upgrade')?.toLowerCase()==='websocket'){
     const [client,server]=Object.values(new WebSocketPair());server.accept();
-    let busy=false,probe="",sent=0,ping=0;
+    let queued=null,busy=false,probe="",sent=0,ping=0;
     server.addEventListener('message',async e=>{
       if(typeof e.data!=='string'||e.data.length>1024)return;
       let msg;try{msg=JSON.parse(e.data)}catch{return}
       if(msg?.pong){if(probe&&msg.pong===probe){let elapsed=Math.max(1,Date.now()-sent);ping=ping?Math.min(elapsed,ping+2):Math.min(elapsed,600);probe=""}return}
-      if(busy)return;
-      busy=true;try{let reply=await rpc(env,msg,ping);reply.echo=msg.seq;if(Date.now()-sent>2500){probe=session();sent=Date.now();reply.probe=probe}server.send(JSON.stringify(reply))}catch{server.close()}finally{busy=false}
+      if(busy){
+        // Coalesce movement while a database write is in progress. Preserve
+        // control operations over periodic input; unacknowledged actions retry.
+        if(!queued||queued.op==='input'||msg.op!=='input')queued=msg;
+        return
+      }
+      busy=true;try{do{let reply=await rpc(env,msg,ping);reply.echo=msg.seq;if(Date.now()-sent>2500){probe=session();sent=Date.now();reply.probe=probe}server.send(JSON.stringify(reply));msg=queued;queued=null}while(msg&&server.readyState===1)}catch{server.close()}finally{busy=false}
     });
     return new Response(null,{status:101,webSocket:client})
    }
