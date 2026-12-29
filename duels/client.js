@@ -1,7 +1,7 @@
 const duo=[[beast(0),beast(1)],[beast(0),beast(1)]],buttons=['fire','wave','burst','fly',null,'ult',null,'dodge'],hotkeys={'1':5,'2':0,'3':1,'4':2,' ':3,shift:7};
 let state=null,auth=null,round,seatNo=0,seq=0,serial=0,latest=0,seen=0,playing=false,solo=false,keys=new Set(),stick=[0,0],held=false,pending=[],lastInput=0,brain={next:55},desired=null,rtt=0,ws,via='HTTP',retry=0,epoch=0,locked=false,disconnected=false;
 function idle(){return{x:0,z:0,key:-1,held:false}}
-const show=(id,v)=>$(id).hidden=!v,note=s=>$('note').textContent=s;
+const show=(id,v)=>{const el=$(id);if(el.hidden!==!v)el.hidden=!v},note=s=>$('note').textContent=s;
 const code=new URLSearchParams(location.search).get('room');
 try{$('name').value=localStorage.pilot||''}catch{}
 let free=false,zoom=1,selectPending=false;
@@ -224,23 +224,76 @@ function battleCamera(now,dt,set){
  if(mapView)arenaShot(now,dt,set);else fightShot(dt,set);
  camera.lookAt(focus);camera.updateMatrixWorld();
  lineOfSight();
- const me=actors[seatNo],p=set[seatNo],reticle=$('aimPoint'),you=$('you');
- $('arrow').hidden=reticle.hidden=you.hidden=true;
- if(round.rest||!playing)return;
+ const me=actors[seatNo],p=set[seatNo],you=$('you');
+ if(round.rest||!playing){show('aimPoint',false);show('you',false);return}
  const tag=me.pos.clone().add(V(0,(p.dive?2.6:p.kind?4.12:4.85)*me.g.scale.y,0)).project(camera);
- you.hidden=false;
+ show('you',true);
  you.classList.toggle('pointerOnly',round.t-(round.start||0)>60||tag.y>.54);
- you.style.left=(50+50*tag.x)+'%';you.style.top=clampView(50-50*tag.y,upper*100+3,94)+'%';
+ placeMarker(you,50+50*tag.x,clampView(50-50*tag.y,upper*100+3,94));
+ let aimed=false;
  if(manualView()){
    const enemy=set[1-seatNo],range=enemy.dive&&!enemy.exposed?11:clampView(dist(p,enemy),.2,30);
    const cross=V(p.x+Math.sin(rig.bearing)*range,enemy.dive&&!enemy.exposed?.12:enemy.y+1.8,p.z+Math.cos(rig.bearing)*range).project(camera);
-   if(Math.abs(cross.x)<.96&&Math.abs(cross.y)<.94){
-    reticle.hidden=false;reticle.style.left=(50+50*cross.x)+'%';reticle.style.top=(50-50*cross.y)+'%'
-   }
+   aimed=Math.abs(cross.x)<.96&&Math.abs(cross.y)<.94;
+   if(aimed)placeMarker($('aimPoint'),50+50*cross.x,50-50*cross.y)
  }
+ show('aimPoint',aimed)
+}
+// Keep the existing CSS anchors. Translate the two moving markers on
+// their own layers, without relaying out the HUD on each camera step.
+function placeMarker(el,x,y){
+ const px=Math.round(x*innerWidth)/100,py=Math.round(y*innerHeight)/100;
+ if(px===el._x&&py===el._y)return;
+ el._x=px;el._y=py;el.style.translate=px+'px '+py+'px'
 }
 $('skip').onclick=()=>{if(solo)intro=0;else{skipVote=true;$('skip').textContent='Waiting for rival'}};
 const initialRenderer=renderer;
+// Resolution and detail adapt separately. A slow frame cannot trigger a
+// canvas resize on its own, and restoring resolution requires sustained slack.
+let compactMode=false,resolutionLimit=1,resolutionFloor=.45,renderAt=0;
+let userQuality=false,slowWindows=0;
+$('quality').addEventListener('change',()=>{userQuality=true});
+const pacing={frames:0,missed:0,expensive:0,spare:0};
+function resetBudget(level){
+ const area=innerWidth*innerHeight;
+ resolutionLimit=Math.min(devicePixelRatio,[.62,.92,1.35,.66][level],Math.sqrt([280000,650000,1500000,212000][level]/area));
+ resolutionFloor=Math.min(resolutionLimit,renderer.software?Math.min(.44,Math.sqrt(85000/area)):Math.min(.5,Math.sqrt(235000/area)));
+ pacing.frames=pacing.missed=pacing.expensive=pacing.spare=0;
+ compactMode=level===0||renderer.software||level===1&&matchMedia('(pointer:coarse)').matches;
+ document.body.classList.toggle('fast3d',!!renderer.software);
+ slowWindows=0;
+ renderAt=0
+}
+function trackFrame(elapsed,cost,interval){
+ if(!playing||document.hidden||elapsed>500)return;
+ const p=pacing;
+ p.frames++;
+ if(elapsed>interval*1.22)p.missed++;
+ if(cost>interval*.60)p.expensive++;
+ if(p.frames<24)return;
+ const ratio=renderer.getPixelRatio();
+ // A slow or unreported software GL driver can spend its time waiting
+ // for the compositor even after the GL workload is reduced. Only the
+ // automatic default may change renderer, never an explicit preference.
+ if(!userQuality&&!renderer.software&&$('quality').selectedIndex===1){
+   slowWindows=p.missed>=13?slowWindows+1:0;
+   if(slowWindows>=2&&gestures.size===0){
+    $('quality').selectedIndex=3;$('quality').onchange();
+    feedback('Fast 3D enabled');return
+   }
+ }
+ if(p.missed>=4||p.expensive>=4){
+   compactMode=true;p.spare=0;
+   if(ratio>resolutionFloor+.01)renderer.setPixelRatio(Math.max(resolutionFloor,ratio*.85))
+ }else if(p.missed<=1&&p.expensive<=1){
+   if(++p.spare>=5){
+    if(ratio<resolutionLimit-.01)renderer.setPixelRatio(Math.min(resolutionLimit,ratio*1.10));
+    else if(!renderer.software&&$('quality').selectedIndex!==0&&!matchMedia('(pointer:coarse)').matches)compactMode=false;
+    p.spare=0
+   }
+ }else p.spare=0;
+ p.frames=p.missed=p.expensive=0
+}
 let fastRenderer=renderer.software?renderer:null;
 // On a software WebGL driver, the dedicated CPU renderer avoids
 // emulating every GPU program. Keep the choice explicit on accelerated GPUs.
@@ -258,8 +311,8 @@ $('quality').onchange=()=>{
  }
  const next=level===3?fastRenderer:initialRenderer;
  if(next!==renderer){gestures.clear();renderer.domElement.replaceWith(next.domElement);renderer=next}
- size();
- renderer.setPixelRatio(Math.min(devicePixelRatio,[.53,.86,1.35,.66][level],Math.sqrt([270000,690000,1500000,240000][level]/(innerWidth*innerHeight))));
+ resetBudget(level);
+ size(resolutionLimit);
  dust.visible=level>0;
  scene.traverse(o=>{
  if(!o.material?.isMeshStandardMaterial&&!o.userData.full)return;
@@ -564,7 +617,7 @@ function apply(d){
  if(d.game.rest||d.paused&&!stateBeforePause||d.phase==='over'&&prev!=='over')release();
  stateBeforePause=!!d.paused;
  round=d.game;
- if(d.phase!=='intro'){skipVote=false;$('skip').textContent='Skip intro'}
+ if(d.phase!=='intro'&&skipVote){skipVote=false;$('skip').textContent='Skip intro'}
  active=true;playing=d.phase==='fight'&&!d.paused;
  show('home',false);show('hud',d.phase!=='over');show('out',d.phase==='over');
  $('out').classList.toggle('portrait',d.phase==='over'&&round.winner<2&&round.winner!==null);
@@ -585,7 +638,8 @@ function apply(d){
  }
  show('skip',d.phase==='intro');show('viewHint',d.phase==='intro');
  $('banner').classList.toggle('start',d.phase==='fight'&&!d.game.rest&&!d.paused);
- $('banner').textContent=d.game.rest?(d.game.timedOut?'Time up · ':'')+(d.game.lastWin===2?'Draw':names[d.game.players[d.game.lastWin].kind]+' takes round '+d.game.number)+' · Next in '+Math.ceil(d.game.rest/30):d.paused?'Waiting for opponent…':d.phase==='intro'?d.remaining>3000?names[d.people[d.remaining>3880?0:1].kind]+' · '+(d.people[d.remaining>3880?0:1].kind?'WATER':'FIRE'):Math.max(1,Math.ceil(d.remaining/1000)):round.t-(round.start||0)<20?(round.number===3?'FINAL ROUND · FIGHT':'ROUND '+round.number+' · FIGHT'):'';
+ const message=d.game.rest?(d.game.timedOut?'Time up · ':'')+(d.game.lastWin===2?'Draw':names[d.game.players[d.game.lastWin].kind]+' takes round '+d.game.number)+' · Next in '+Math.ceil(d.game.rest/30):d.paused?'Waiting for opponent…':d.phase==='intro'?d.remaining>3000?names[d.people[d.remaining>3880?0:1].kind]+' · '+(d.people[d.remaining>3880?0:1].kind?'WATER':'FIRE'):Math.max(1,Math.ceil(d.remaining/1000)):round.t-(round.start||0)<20?(round.number===3?'FINAL ROUND · FIGHT':'ROUND '+round.number+' · FIGHT'):'';
+ const banner=$('banner');if(banner.textContent!==String(message))banner.textContent=message;
  const left=Math.ceil((round.left??2250)/30);
  const info=(round.best?'R'+round.number+'  ':'')+round.score[seatNo]+'–'+round.score[1-seatNo]+'   '+Math.floor(left/60) +':'+String(left%60).padStart(2,'0')+'\n'+(solo?'SOLO':via+' · '+rtt+' ms');
  if($('link').textContent!==info)$('link').textContent=info;
@@ -628,32 +682,61 @@ function textureAudio(water,heavy){
  gain.gain.setValueAtTime(0,now);gain.gain.linearRampToValueAtTime((heavy?.51:.21)*Number($("effectsVol").value)/100,now+.031);gain.gain.exponentialRampToValueAtTime(.001,end);
  source.connect(filter).connect(gain).connect(audio.destination);source.start(now);source.stop(end)
 }
+// Controls and meters are built once. Cache their child nodes and only
+// change text when the displayed value changes, independently of tick rate.
+const hudMeters=[0,1].map(j=>({
+ tag:$('tag'+j),badge:$('badge'+j),hp:$('hp'+j),st:$('st'+j),ep:$('ep'+j)
+}));
+const hudActions=actions.map(k=>{
+ const el=$(buttons[k]);
+ return {k,el,name:el.querySelector('span'),icon:el.querySelector('path'),clock:el.querySelector('strong')}
+});
+const hudLabels=[
+ ['Flamethrower','Ember','Fire Cut','Fly',null,'Volcanic Hit',null,'Dodge'],
+ ['Hydro Cannon','Water Gun','Aqua Cut','Swim',null,'Tsunami',null,'Dodge']
+];
+function fillMeter(bar,value){
+ const width=Math.ceil(value);
+ if(bar._w!==width){bar._w=width;bar.style.transform='scaleX('+width/100+')'}
+}
 function display(){
  for(let j=0;j<2;j++){
- let i=j?1-seatNo:seatNo,p=round.players[i],tag=$('tag'+j);
- if(tag.dataset.kind!==String(p.kind)){tag.dataset.kind=p.kind;tag.parentElement.style.color=tones[p.kind]}
- const badge=$('badge'+j);if(badge.dataset.kind!==String(p.kind)){badge.src=badges[p.kind];badge.dataset.kind=p.kind}
- const label=state.people[i].name;
- if(tag._name!==label){
+  const i=j?1-seatNo:seatNo,p=round.players[i],{tag,badge,hp,st,ep}=hudMeters[j];
+  if(tag._kind!==p.kind){
+   tag._kind=p.kind;tag.dataset.kind=p.kind;tag.parentElement.style.color=tones[p.kind];
+   badge.src=badges[p.kind];badge.dataset.kind=p.kind;
+   if(!j)$('skills').style.setProperty('--tone',tones[p.kind])
+  }
+  const label=state.people[i].name;
+  if(tag._name!==label){
    tag._name=label;tag.replaceChildren(document.createElement('span'),document.createElement('em'));
-   tag.firstChild.textContent=label
+   tag.firstChild.textContent=label;tag._hp=null
+  }
+  const health=Math.ceil(p.hp);
+  if(tag._hp!==health){tag._hp=health;tag.lastChild.textContent=' · '+health+' HP'}
+  fillMeter(hp,p.hp);fillMeter(st,p.stamina);fillMeter(ep,p.energy)
  }
- const hp=' · '+Math.ceil(p.hp)+' HP';
- if(tag.lastChild.textContent!==hp)tag.lastChild.textContent=hp;
- for(const [key,val] of [['hp',p.hp],['st',p.stamina],['ep',p.energy]]){
-  const bar=$(key+j),w=Math.ceil(val);
-  if(bar._w!==w){bar._w=w;bar.style.width=w+'%'}
+ const b=round.players[seatNo],water=b.kind&&!b.dive&&lake(round,b);
+ const mobility=b.kind?(b.dive?'Surface':water?'Dive':'Swim'):b.flight?'Land':'Fly';
+ for(const action of hudActions){
+  const {k,el,name,icon,clock}=action;
+  const label=k===3?mobility:hudLabels[b.kind][k];
+  if(action.label!==label){
+   action.label=label;el.dataset.name=label;el.setAttribute('aria-label',label);
+   name.textContent=label==='Flamethrower'?'Flame':label;
+   icon.setAttribute('d',icons[k][b.kind]||icons[k][0])
+  }
+  const left=b.cd[k],dim=!!(left>0||b.wind&&k!==7||b.energy<(k===3&&b.kind&&!b.dive?15:costs[k])||k===7&&b.stamina<24||k===3&&b.kind&&!b.dive&&!water);
+  if(action.dim!==dim){action.dim=dim;el.classList.toggle('cold',dim)}
+  const span=k===3?mobilityCooldown(b):timers[k];
+  if(action.left===left&&action.span===span)continue;
+  action.left=left;action.span=span;
+  clock.style.setProperty('--cd',360*left/span+'deg');
+  const tenths=Math.ceil(left/3);
+  if(action.tenths!==tenths){
+   action.tenths=tenths;clock.textContent=tenths?(tenths/10).toFixed(1):''
+  }
  }
- }
- const b=round.players[seatNo];
- $('skills').style.setProperty('--tone',tones[b.kind]);
- let labels=b.kind?['Hydro Cannon','Water Gun','Aqua Cut',b.dive?'Surface':lake(round,b)?'Dive':'Swim',null,'Tsunami',null,'Dodge']:['Flamethrower','Ember','Fire Cut',b.flight?'Land':'Fly',null,'Volcanic Hit',null,'Dodge'];
- for(const k of actions){
-  const el=$(buttons[k]),left=b.cd[k],cold=left>0,dim=cold||b.wind&&k!==7||b.energy<(k===3&&b.kind&&!b.dive?15:costs[k])||k===7&&b.stamina<24||k===3&&b.kind&&!b.dive&&!lake(round,b);
-  if(el.dataset.name!==labels[k]){el.dataset.name=labels[k];el.setAttribute('aria-label',labels[k]);el.querySelector('span').textContent=labels[k]==='Flamethrower'?'Flame':labels[k];el.querySelector('path').setAttribute('d',icons[k][b.kind]||icons[k][0])}
-  if(el._lock!==!!dim||el._left!==left){el._lock=!!dim;el._left=left;el.style.setProperty('--cd',360*left/(k===3?mobilityCooldown(b):timers[k])+'deg');el.classList.toggle('cold',!!dim);el.querySelector('strong').textContent=cold?(Math.ceil(left/3)/10).toFixed(1):''}
- }
-
 }
 let snap=true,focus=V(),last=performance.now(),acc=0,actors=[],ripple=[];
 for(let j=0;j<2;j++){
@@ -714,10 +797,13 @@ function sampleLocations(set,now,dt){
  }
  return points
 }
-let fpsAt=0,frameCount=0,avgFrame=0,samples=0,renderAt=0,lastRound=0;
+let fpsAt=0,frameCount=0,lastRound=0;
 function frame(now){
- if(now+0.5<renderAt){requestAnimationFrame(frame);return}
- const interval=1000/[20,30,60,30][$('quality').selectedIndex];renderAt=renderAt&&now-renderAt<interval?renderAt+interval:now+interval;
+ if(now+1<renderAt){requestAnimationFrame(frame);return}
+ const submitted=performance.now(),interval=1000/[20,30,60,30][$('quality').selectedIndex];
+ // Keep phase on 60/90/120 Hz displays. Discard missed presentation
+ // deadlines after long stalls instead of submitting a burst of old poses.
+ renderAt=renderAt&&now-renderAt<interval*.94?renderAt+interval:now+interval;
  if(playing){
   frameCount++;
   if(!fpsAt){frameCount=0;fpsAt=now}
@@ -727,18 +813,6 @@ function frame(now){
  }else if(fpsAt){fpsAt=0;$('fps').textContent=''}
 
  const elapsed=Math.max(0,now-last),delta=Math.min(.19,elapsed/1000);last=now;
- if(elapsed<800){
-  avgFrame+=elapsed;
-  if(++samples>=12){
-   let ratio=renderer.getPixelRatio(),limit=Math.min(devicePixelRatio,[.53,.86,1.35,.66][$('quality').selectedIndex],Math.sqrt([270000,690000,1500000,240000][$('quality').selectedIndex]/(innerWidth*innerHeight)));
-   // A ratio alone forced a desktop CPU fallback to shade 3.5 times
-   // as many pixels as a phone even after the timing budget was exhausted.
-   const floor=Math.min(limit,renderer.software?Math.min(.45,Math.sqrt(86000/(innerWidth*innerHeight))):.52);
-   if(avgFrame/samples>interval*(renderer.software?1.12:1.3)&&ratio>floor)renderer.setPixelRatio(Math.max(floor,ratio*.84));
-   else if(avgFrame/samples<interval*1.07&&ratio<limit*.91)renderer.setPixelRatio(Math.min(limit,ratio*1.07));
-   samples=avgFrame=0
-  }
- }
  if(solo){acc+=Math.min(.5,elapsed/1000);while(acc>1/30){soloTick();acc-=1/30}}
  for(const id of ['call0','call1']){const el=$(id);if(!el.hidden&&(now>=el.expire||!playing||round?.rest))el.hidden=true}
  if(notice>0&&(notice-=delta)<=0)$('feedback').textContent='';
@@ -838,7 +912,11 @@ function frame(now){
  lens(Math.max(43,portraitFov),.1);focus.set(0,tall?1.5:1.31,0);
  lineOfSight()
  }
- camera.lookAt(focus);sky.position.copy(camera.position);scene.fog.density=.018*Math.min(1,15/camera.position.distanceTo(focus));renderer.render(scene,camera);requestAnimationFrame(frame)
+ camera.lookAt(focus);sky.position.copy(camera.position);scene.fog.density=.018*Math.min(1,15/camera.position.distanceTo(focus));
+ beginPass();
+ try{renderer.render(scene,camera)}finally{finishPass()}
+ trackFrame(elapsed,performance.now()-submitted,interval);
+ requestAnimationFrame(frame)
 }
 try{let saved=JSON.parse(sessionStorage.duel||'null');if(saved&&(!code||code===saved.code)){auth=saved;connect();pump(++epoch)}}catch{}
 requestAnimationFrame(frame);

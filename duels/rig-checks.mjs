@@ -11,6 +11,15 @@ window.rigCheck=kind=>{
  const joints=kind?[b.fan,b.legs[1],b.legs[3]]:[...b.sails,...b.paws];
  const parts=joints.flatMap(j=>j.children.filter(m=>m.isMesh).flatMap(m=>[m.geometry,reducedBodies.get(m.geometry)]));
  const meshes=parts.map(g=>({array:g.attributes.position.array,moved:false}));
+ const all=[];let budget=0;
+ b.g.traverse(obj=>{
+   if(!obj.isMesh)return;
+   const full=obj.geometry,low=budgetBodies.get(full)||reducedBodies.get(full)||full;
+   if(low.index&&!low.index.array.every(i=>i<low.attributes.position.count))throw Error("index out of range");
+   budget+=(low.index?.count||low.attributes.position.count)/3;
+   if(full.attributes.position.usage===T.DynamicDrawUsage)all.push(full)
+ });
+ if(budget>=5000||all.length!==(kind?3:5))throw Error("geometry budget or rig mismatch");
  let maxDrift=0,walkLift=0,bad=0,opening=0;
  for(const pose of ['idle','walk','flightOrSwim','attack'])for(let i=0;i<96;i++){
    time+=1/30;
@@ -21,6 +30,14 @@ window.rigCheck=kind=>{
      Object.assign(b,{move:1,age:.056,duration:.35})
    }
    animate(b,1/30);b.g.updateMatrixWorld(true);
+   // Toggle the rendering level. Each sampled vertex must follow the same bind vertex as the full mesh after skipped budget frames.
+   if(i%11===1)for(const full of all){
+     const low=budgetBodies.get(full),order=low.userData.sources;
+     for(const attr of ['position','normal']){
+       const src=full.attributes[attr].array,dst=low.attributes[attr].array;
+       for(let k=0;k<dst.length;k++)if(src[order[Math.floor(k/3)]*3+k%3]!==dst[k]||!Number.isFinite(dst[k]))bad++;
+     }
+   }
    b.g.traverse(o=>{if(!o.matrixWorld.elements.every(Number.isFinite))bad++});
    if(pose==='attack')opening=Math.max(opening,b.jaw.rotation.x);
    for(const {foot} of b.stride){
@@ -34,7 +51,7 @@ window.rigCheck=kind=>{
      if(!m.moved)m.moved=m.array.some((x,j)=>Math.abs(x-m.bind[j])>.001)
    }
  }
- return {kind,bad,maxDrift,walkLift,opening,moved:meshes.filter(m=>m.moved).length}
+ return {kind,budget,bad,maxDrift,walkLift,opening,moved:meshes.filter(m=>m.moved).length}
 }
 `
 const js=buildSync({stdin:{contents:code,resolveDir:process.cwd()},bundle:true,write:false}).outputFiles[0].text

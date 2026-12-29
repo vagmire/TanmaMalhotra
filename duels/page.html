@@ -1,4 +1,4 @@
-<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Aetherborn 2.4</title>
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Aetherborn 2.5</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#101425;color:#f6f3ed;font:600 14px system-ui;text-align:center;overflow:hidden;user-select:none;touch-action:none}canvas,section{position:fixed;inset:0;width:100%;height:100%}canvas{z-index:-2}section{background:linear-gradient(#080a1ab0,transparent 30%,transparent 48%,#060916db 78%,#050814)}[hidden]{display:none!important}
 button,input{font:700 13px system-ui;color:inherit;border-radius:9px;padding:12px 16px;background:#0d1428ec;border:1px solid #fff4;min-height:42px;cursor:pointer;touch-action:none}
@@ -9,7 +9,7 @@ small{font:700 10px system-ui;display:block;letter-spacing:2px;margin:4px 0;colo
 #note,#status,#feedback{font-size:12px;min-height:16px;text-shadow:0 1px 6px black}#note{color:#ffdb98}
 #sound{position:fixed;z-index:5;right:max(7px,env(safe-area-inset-right));top:8px;font-size:10px;padding:7px;min-height:32px}
 #hud{background:linear-gradient(#060817bb,transparent 23%,transparent 75%,#06081780);pointer-events:none}
-#hud button,#stick{pointer-events:auto}#meters{margin:8px auto;display:flex;width:min(74%,960px);gap:6%;text-shadow:0 1px 4px black}article{width:47%;text-align:left;font-size:13px}article+article{text-align:right}article+article i{float:right}.bar{height:10px;background:#0b0b17c9;border-radius:8px;overflow:hidden;margin:3px 0}.bar i{display:block;height:100%;background:currentColor}.en{height:5px;color:#ffe193}
+#hud button,#stick{pointer-events:auto}#meters{margin:8px auto;display:flex;width:min(74%,960px);gap:6%;text-shadow:0 1px 4px black}article{width:47%;text-align:left;font-size:13px}article+article{text-align:right}.bar i{width:100%;transform-origin:left}article+article .bar i{transform-origin:right}.bar{height:10px;background:#0b0b17c9;border-radius:8px;overflow:hidden;margin:3px 0}.bar i{display:block;height:100%;background:currentColor}.en{height:5px;color:#ffe193}
 #link{font-size:10px;color:#fff;opacity:.8}#stick{display:grid;place-items:center;border-radius:50%;position:absolute;bottom:9%;left:5%;width:clamp(80px,20vmin,148px);aspect-ratio:1;background:#10274266;border:2px solid #fff6}
 #knob{background:#d4f6ff80;width:44%;height:44%;border-radius:100%}
 #skills{position:absolute;right:max(3%,env(safe-area-inset-right));bottom:max(5%,env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(4,1fr);gap:5px;width:min(48%,465px)}
@@ -30,13 +30,14 @@ small{font:700 10px system-ui;display:block;letter-spacing:2px;margin:4px 0;colo
 @media(max-height:490px){#aux{bottom:40%}#panel{bottom:0}#traits{font-size:10px}#note:empty{display:none}#panel .row{margin:3px auto}#panel button,#panel input{min-height:31px;padding:5px}#skills{width:52%}#skills button{min-height:36px;height:37px}#banner{font-size:19px}}
 #skills:before{display:none}
 #skills{--s:clamp(47px,min(14.4vh,13vw),78px);display:block;position:absolute;width:calc(2.68 * var(--s));height:calc(2.68 * var(--s));bottom:max(3vh,env(safe-area-inset-bottom));right:max(3vw,env(safe-area-inset-right));pointer-events:none}
-#skills button{--cd:0deg;width:var(--s);height:var(--s);min-height:0;position:absolute;padding:0;display:grid;place-content:center;justify-items:center;color:var(--tone);font-size:clamp(8px,1.8vmin,11px);border-radius:50%;box-shadow:0 0 12px color-mix(in srgb,currentColor 36%,transparent);background:radial-gradient(circle,#273552,#080e22 73%);border:1.6px solid currentColor;touch-action:none;transition:scale .08s}
+#skills button{width:var(--s);height:var(--s);min-height:0;position:absolute;padding:0;display:grid;place-content:center;justify-items:center;color:var(--tone);font-size:clamp(8px,1.8vmin,11px);border-radius:50%;box-shadow:0 0 12px color-mix(in srgb,currentColor 36%,transparent);background:radial-gradient(circle,#273552,#080e22 73%);border:1.6px solid currentColor;touch-action:none;transition:scale .08s}
 #skills button svg{width:calc(var(--s)*.4);height:calc(var(--s)*.4);fill:currentColor}
 #skills button span{color:white;font-weight:650;line-height:1;max-width:calc(var(--s)*.91);white-space:normal}
 #skills button strong{position:absolute;inset:0;display:grid;place-items:center;color:white;z-index:2;font-size:15px;text-shadow:0 2px 4px black}
-#skills button:after{content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(#01051ed9 var(--cd),transparent 0)}
-#skills .cold{box-shadow:none;filter:saturate(.23);opacity:.75}
-#skills button.down{scale:.88;filter:brightness(1.65)}
+#skills button strong{--cd:0deg;contain:layout;border-radius:50%;background:conic-gradient(#01051ed9 var(--cd),transparent 0)}
+#skills .cold{box-shadow:none;color:color-mix(in srgb,var(--tone) 23%,#b6bec6);background:radial-gradient(circle,#33373f,#0c1019 73%);opacity:.75}
+#skills #fly.cold,#skills #dodge.cold{color:#d9e2ed}
+#skills button.down,#skills button:active{scale:.88;filter:none;box-shadow:0 0 12px currentColor;background:radial-gradient(circle,#405786,#101736 73%)}
 #ult{left:31.34%;top:0}#fire{left:0;top:31.34%}#wave{right:0;top:31.34%}#burst{bottom:0;left:31.34%}
 #skills #dodge,#skills #fly{right:103%;color:#c7e6ff}#dodge{bottom:0}#fly{bottom:45%}
 #hud #aux{top:9%;height:34px;left:auto;right:2%;width:auto;bottom:auto}
@@ -59,6 +60,7 @@ small{font:700 10px system-ui;display:block;letter-spacing:2px;margin:4px 0;colo
 #lock[aria-pressed=false]:before{background:none}
 @media(orientation:portrait){#meters{width:64%}#hud #aux{top:12%}}
 #you{position:absolute;transform:translate(-50%,-115%);letter-spacing:1px;font-size:clamp(8px,1.35vmin,12px);font-weight:850;text-shadow:0 1px 2px #080d26;background:#071229dd;padding:2px 6px;border:1px solid #ffdd96;border-radius:6px;color:#ffeac0}
+#you,#aimPoint{top:0;left:0;will-change:transform}
 #you:after{content:"";position:absolute;left:calc(50% - 4px);bottom:-5px;border-top:5px solid #ffdd96;border-left:4px solid transparent;border-right:4px solid transparent}
 #meters{--face:clamp(45px,8.3vmin,82px);width:min(72%,1050px);gap:10%;margin-top:1vh}
 #meters article{position:relative;box-sizing:border-box;width:45%;padding-left:calc(var(--face) + 6px)}
@@ -86,7 +88,8 @@ small{font:700 10px system-ui;display:block;letter-spacing:2px;margin:4px 0;colo
  #link{top:calc(max(51px,env(safe-area-inset-top)) + clamp(40px,11vw,62px) + 6px)}
  #stick{bottom:6%}#feedback{bottom:25%}
 }
-#you.pointerOnly{padding:0;border:0;background:none;font-size:0;filter:drop-shadow(0 1px 3px #070712)}
+#you.pointerOnly{padding:0;border:0;background:none;font-size:0}
+#you.pointerOnly:before{position:absolute;content:"";bottom:-2px;left:-7px;border-top:10px solid #07071299;border-inline:7px solid transparent}
 #you.pointerOnly:after{border-width:8px 6px 0;left:-6px;bottom:0;border-top-color:#fff4ab}
 @media(orientation:landscape){
  #meters{gap:17%;width:min(74%,1100px)}
@@ -141,9 +144,20 @@ small{font:700 10px system-ui;display:block;letter-spacing:2px;margin:4px 0;colo
 }
 @media(orientation:portrait) and (max-height:710px){#home h1{margin-top:3.5vh}#options{top:13%}}
 @media(max-width:690px) and (orientation:landscape){#link{font-size:8px;padding-inline:3px}}
+#hud{background:transparent}
+#hud:before,#hud:after{content:"";position:absolute;left:0;width:100%;height:22%;z-index:-1;pointer-events:none}
+#hud:before{top:0;background:linear-gradient(#101e30ad,transparent)}
+#hud:after{bottom:0;background:linear-gradient(transparent,#06192761)}
+/* Separate the moving canvas from small changing combat elements. */
+.fast3d canvas{transform:translateZ(0)}
+.fast3d #hud{position:absolute;overflow:visible}
+.fast3d #hud:before,.fast3d #hud:after{display:none}
+.fast3d #hud>*{will-change:transform}
+.fast3d #link,.fast3d #meters,.fast3d #skills button{contain:layout style}
+.fast3d #skills button{will-change:transform}
 </style>
 <button id=sound>SFX ON</button>
-<section id=home><h1>AETHERBORN</h1><small>2.4 &nbsp; / &nbsp; 1 VS 1</small>
+<section id=home><h1>AETHERBORN</h1><small>2.5 &nbsp; / &nbsp; 1 VS 1</small>
 <div id=options><select aria-label="Match" id=format><option value=best>Best of 3</option><option value=quick>Quick play</option></select><select id=level aria-label="Difficulty"><option>Easy</option><option selected>Normal</option><option>Hard</option></select><select id=quality aria-label="Graphics"><option>Low · 20</option><option selected>Mid · 30</option><option>High · 60</option><option>Fast 3D · 30</option></select><label style="font-size:10px">Music<br><input type=range style="padding:0;width:70px;min-height:12px" id=music min=0 max=100 value=24></label><label style="font-size:10px">Effects<br><input type=range id=effectsVol min=0 max=100 value=75></label></div><div id=panel><div id=traits></div><div class=row><button class="pick a" id=lava>Vulkar<small>FIRE · FLIGHT</small></button><button class="pick b" id=tide>Aquoro<small>WATER · DIVE</small></button></div>
 <div id=choose><div class=row><input maxlength=16 id=name placeholder="Player name" aria-label="Player name"><button class=gold id=solo>Single Player</button></div>
 <div class=row><button id=find>Online Multiplayer</button><button id=private>Private Battle</button></div></div>

@@ -8,16 +8,12 @@
 try{ renderer=new T.WebGLRenderer({antialias:false,powerPreference:"high-performance"})}
 catch{const c=document.createElement("canvas");renderer=softwareRenderer(c,c.getContext("2d",{alpha:false,willReadFrequently:true}))}
     document.body.prepend(renderer.domElement);
-    function size() {
-      camera.aspect = innerWidth / innerHeight;
+    function size(ratio) {
+      camera.aspect=innerWidth/innerHeight;
       camera.updateProjectionMatrix();
-      renderer.setPixelRatio(
-        Math.min(1.15, devicePixelRatio, Math.sqrt(980000 / (innerWidth * innerHeight))),
-      );
-      renderer.setSize(innerWidth, innerHeight);
+      renderer.setPixelRatio(ratio);
+      renderer.setSize(innerWidth,innerHeight);
     }
-    size();
-    addEventListener("resize", size);
     scene.fog = new T.FogExp2(0x79527b, 0.028);
     function group(parent, x = 0, y = 0, z = 0) {
       let g = new T.Group();
@@ -322,6 +318,13 @@ catch{const c=document.createElement("canvas");renderer=softwareRenderer(c,c.get
         if(j<rows-1)index.push(k,l,k+n,l,l+n,k+n)
       }
       mesh.setIndex(index);mesh.setAttribute("position",positions);mesh.setAttribute("normal",normals);mesh.setAttribute("color",new T.Float32BufferAttribute(colors,3));
+      // Eight points per ring, at every articulated tail joint.
+      const low=[];
+      for(let y=0;y<rows-1;y+=2)for(let x=0;x<n;x+=2){
+        const a=y*n+x,b=y*n+(x+2)%n;
+        low.push(a,b,a+2*n,b,b+2*n,a+2*n)
+      }
+      packBody(mesh,low,budgetBodies);
       const material=inkLight;
       const tube=obj(parent,mesh,material);tube.frustumCulled=false;
       return path=>{
@@ -356,13 +359,15 @@ catch{const c=document.createElement("canvas");renderer=softwareRenderer(c,c.get
     function sweep(parent,material,s,points,flatten=1){
       const curve=new T.CatmullRomCurve3(points.map(([x,y,z])=>V(s*x,y,z)));
       const n=2*(points.length-1),frames=curve.computeFrenetFrames(n,false);
-      return patch(parent,material,6,n,(a,u)=>{
+      const tube=patch(parent,material,6,n,(a,u)=>{
         const j=Math.round(u*n),k=Math.min(points.length-2,Math.floor(j/2));
         const r=T.MathUtils.lerp(points[k][3],points[k+1][3],j/2-k);
         let offset=frames.normals[j].clone().multiplyScalar(r*Math.cos(tau*a)).addScaledVector(frames.binormals[j],r*Math.sin(tau*a));
         offset.y*=flatten;
         return curve.getPoint(u).add(offset);
       });
+      tube.geometry.userData.radius=Math.max(...points.map(p=>p[3]));
+      return tube
     }
     function profile(parent,material,rows){
       const path=new T.CatmullRomCurve3(rows.map(([z,y,w])=>V(z,y,w)));
@@ -425,6 +430,74 @@ const inkLight=new T.ShaderMaterial({
 // Preserve the articulated hierarchy. Keep a second index set with
 // fewer subdivisions for CPU rendering. All seams reuse original vertices.
 const reducedBodies=new WeakMap();
+// The extra CPU detail level samples existing bind vertices. Only refresh
+// deformed positions/normals when this level is requested, once per pose.
+// WebGL and normal CPU frames never evaluate a third skin.
+const budgetBodies=new class extends WeakMap {
+ get(full){
+  const low=super.get(full);
+  if(!low)return;
+  const src=full.attributes,to=low.attributes,key=src.position.version;
+  if(low.userData.pose!==key){
+   const order=low.userData.sources;
+   const p=src.position.array,n=src.normal.array,a=to.position.array,b=to.normal.array;
+   for(let i=0,k=0;i<order.length;i++,k+=3){
+    const j=order[i]*3;
+    a[k]=p[j];a[k+1]=p[j+1];a[k+2]=p[j+2];
+    b[k]=n[j];b[k+1]=n[j+1];b[k+2]=n[j+2]
+   }
+   low.userData.pose=key
+  }
+  return low
+ }
+}();
+function packBody(full,indices,levels){
+ const low=new T.BufferGeometry(),order=new Map();
+ low.setIndex(indices.map(v=>{if(!order.has(v))order.set(v,order.size);return order.get(v)}));
+ for(const [name,attribute] of Object.entries(full.attributes)){
+  const arr=new Float32Array(order.size*3);
+  for(const [index,target] of order)arr.set(attribute.array.subarray(index*3,index*3+3),target*3);
+  low.setAttribute(name,new T.BufferAttribute(arr,3))
+ }
+ if(levels===budgetBodies){
+  low.userData.sources=Uint32Array.from(order.keys());
+  low.userData.pose=full.attributes.position.version
+ }
+ levels.set(full,low)
+}
+// Use the original corners of detail-one icosahedra so the gauntlets,
+// pads and nodules still follow their original joint and material.
+const orbCorners=(()=>{
+ const original=orb.attributes.position.array,out=[],base=new T.IcosahedronGeometry(1,0).attributes.position.array;
+ for(let i=0;i<base.length;i+=3){
+  let nearest=Infinity,best=0;
+  for(let j=0;j<original.length;j+=3){
+   const d=(original[j]-base[i])**2+(original[j+1]-base[i+1])**2+(original[j+2]-base[i+2])**2;
+   if(d<nearest){nearest=d;best=j/3}
+  }
+  out.push(best)
+ }
+ return out
+})();
+function budgetPatch(out,map,position,grid,radius){
+ const [nx,ny]=grid;
+ // Keep round structural joints and the face. Taper small spines and
+ // narrow highlights with triangular sections. Keep all control rings.
+ const dx=nx===6?(radius>.19?1:2):nx===2?1:nx===12?3:nx>=32?4:2;
+ const dy=ny===1?1:2;
+ function face(a,b,c){
+  const i=3*a,j=3*b,k=3*c;
+  // Many crests terminate in a single point with six coincident samples.
+  if(position[i]===position[j]&&position[i+1]===position[j+1]&&position[i+2]===position[j+2])return;
+  if(position[k]===position[j]&&position[k+1]===position[j+1]&&position[k+2]===position[j+2])return;
+  if(position[k]===position[i]&&position[k+1]===position[i+1]&&position[k+2]===position[i+2])return;
+  out.push(a,b,c)
+ }
+ for(let y=0;y<ny;y+=dy)for(let x=0;x<nx;x+=dx){
+  const a=y*(nx+1)+x,b=a+Math.min(ny-y,dy)*(nx+1),h=Math.min(nx-x,dx);
+  face(map[a],map[a+h],map[b]);face(map[b],map[a+h],map[b+h])
+ }
+}
 function consolidate(root){
  const parts=[];
  for(const o of root.children.slice()){
@@ -432,13 +505,13 @@ function consolidate(root){
   if(o.isMesh&&(o.material.isMeshStandardMaterial||o.material.isMeshBasicMaterial&&!o.material.map)&&!o.material.vertexColors&&!o.material.transparent)parts.push(o)
  }
  if(!parts.length)return;
- const positions=[],normals=[],colors=[],indices=[],simple=[],seen=new Map();
+ const positions=[],normals=[],colors=[],indices=[],simple=[],budget=[],seen=new Map();
  for(const o of parts){
   o.updateMatrix();
   const geo=o.geometry.clone().applyMatrix4(o.matrix),pos=geo.attributes.position.array,norm=geo.attributes.normal.array;
   const c=o.material.color.clone();
   if(o.material.emissive)c.add(o.material.emissive);else c.multiplyScalar(1.32);
-  const base=indices.length,grid=geo.userData.patchSize,remap=grid?[]:null;
+  const base=indices.length,grid=geo.userData.patchSize,remap=grid||o.geometry===cornea?[]:null;
   for(let j=0;j<(geo.index?.count??pos.length/3);j++){
    const k=(geo.index?geo.index.array[j]:j)*3;
    const key=[pos[k],pos[k+1],pos[k+2],norm[k],norm[k+1],norm[k+2],o.material.id].join(',');
@@ -456,21 +529,24 @@ function consolidate(root){
       simple.push(remap[a],remap[a+h],remap[b],remap[b],remap[a+h],remap[b+h])
     }
   }else for(let i=base;i<indices.length;i++)simple.push(indices[i]);
+  if(grid)budgetPatch(budget,remap,positions,grid,geo.userData.radius);
+  else if(o.geometry===cornea){
+   // Keep every latitude along the dark outline behind the iris.
+   const outline=[0,1,3,5,7,9,11,13,14];
+   for(let y=0;y<8;y++)for(let x=1;x<outline.length;x++){
+    const a=y*15+outline[x-1],b=y*15+outline[x];
+    if(y>0)budget.push(remap[b],remap[a],remap[b+15]);
+    if(y<7)budget.push(remap[a],remap[a+15],remap[b+15])
+   }
+  }else if(o.geometry===orb&&(o.scale.x<.35||o.scale.y<.2))for(const k of orbCorners)budget.push(indices[base+k]);
+  else for(let i=base;i<indices.length;i++)budget.push(indices[i]);
   root.remove(o);geo.dispose()
  }
  const g=new T.BufferGeometry();
  for(const [attr,data] of [['position',positions],['normal',normals],['color',colors]])g.setAttribute(attr,new T.Float32BufferAttribute(data,3));
  g.setIndex(indices);obj(root,g,inkLight);
- if(simple.length<indices.length){
-  const compact=new T.BufferGeometry(),order=new Map();
-  compact.setIndex(simple.map(v=>{if(!order.has(v))order.set(v,order.size);return order.get(v)}));
-  for(const [name,attribute] of Object.entries(g.attributes)){
-   const arr=new Float32Array(order.size*3);
-   for(const [index,target] of order)arr.set(attribute.array.subarray(index*3,index*3+3),target*3);
-   compact.setAttribute(name,new T.BufferAttribute(arr,3))
-  }
-  reducedBodies.set(g,compact)
- }
+ if(simple.length<indices.length)packBody(g,simple,reducedBodies);
+ if(budget.length<indices.length)packBody(g,budget,budgetBodies);
 }
     // Two-bone linear skinning. The parent is fixed in bind space and
     // the child bends about its socket. Precompute influences on consolidated
@@ -529,6 +605,15 @@ function consolidate(root){
         const r=[0,.27,pupil*.82,pupil*.999,pupil*1.001,.73,.89,.975,1][Math.round(v*8)];
         return V(x*r,y*r,Math.sqrt(Math.max(0,1-r*r)))
       }).geometry;
+      // Sample the two contours on either side of the pupil separately,
+      // or flat CPU triangle shading bleeds the iris into the pupil.
+      const lensIndex=[],rings=[0,2,3,4,5,8];
+      for(let j=1;j<rings.length;j++)for(let i=0;i<24;i++){
+        const a=rings[j-1]*25+i,b=rings[j]*25+i;
+        if(j>1)lensIndex.push(a,a+1,b);
+        lensIndex.push(b,a+1,b+1)
+      }
+      packBody(lensDome,lensIndex,budgetBodies);
       let fan,throat;
       const head=group(body,0,fire?1.45:.67,fire?.76:1.23),jaw=group(head,0,fire?-.19:-.28,.22);
       if(fire){
@@ -1613,10 +1698,94 @@ function terrain(){
  }
 }
 
+// Unlit, opaque burst and spell pieces differ in transform and tint only.
+// Group them for WebGL. Keep translucent water, steam, glows and strike
+// meshes with custom vertex colours in their original rendering passes.
+const instanceSets=new Map(),batched=[],lodSwaps=[];
+const sharedFX=new T.MeshBasicMaterial({side:T.DoubleSide});
+function queueInstance(o){
+ const m=o.material;
+ if(!o.visible||!m.isMeshBasicMaterial||m.transparent||m.map||m.vertexColors||m.side!==T.DoubleSide)return;
+ const g=o.geometry;
+ let set=instanceSets.get(g);
+ if(!set){
+   const mesh=new T.InstancedMesh(g,sharedFX,192);
+   mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
+   mesh.frustumCulled=false;mesh.visible=false;mesh.count=0;
+   mesh.setColorAt(0,m.color);mesh.instanceColor.setUsage(T.DynamicDrawUsage);
+   scene.add(mesh);set={mesh};instanceSets.set(g,set)
+ }
+ const batch=set.mesh;
+ if(batch.count>=batch.instanceMatrix.count)return;
+ o.updateMatrix();batch.setMatrixAt(batch.count,o.matrix);batch.setColorAt(batch.count,m.color);
+ batch.count++;batched.push(o);o.visible=false
+}
+function beginPass(){
+ if(renderer.software)return;
+ for(let i=0;i<drawn;i++){
+   const o=fxCache[i];
+   const smaller=compactMode&&simpleFX.get(o.geometry);
+   if(smaller){lodSwaps.push(o,o.geometry);o.geometry=smaller}
+   queueInstance(o)
+ }
+ for(const item of effects)queueInstance(item.o);
+ for(const {mesh} of instanceSets.values())if(mesh.count){
+   mesh.visible=true;
+   for(const a of [mesh.instanceMatrix,mesh.instanceColor]){
+     a.clearUpdateRanges();a.addUpdateRange(0,mesh.count*a.itemSize);a.needsUpdate=true
+   }
+ }
+ if(compactMode)for(const b of actors)if(b.g.visible)b.g.traverseVisible(o=>{
+  if(!o.isMesh)return;
+  const low=reducedBodies.get(o.geometry);
+  if(low){lodSwaps.push(o,o.geometry);o.geometry=low}
+ })
+}
+function finishPass(){
+ if(renderer.software)return;
+ for(let i=0;i<lodSwaps.length;i+=2)lodSwaps[i].geometry=lodSwaps[i+1];
+ lodSwaps.length=0;
+ for(const o of batched)o.visible=true;
+ batched.length=0;
+ for(const {mesh} of instanceSets.values()){mesh.visible=false;mesh.count=0}
+}
+// Sample existing positions and colour stops so compact flame tongues keep
+// their outline. Effects retain the exact same world paths and impact times.
+function sharedGrid(g,cols,rows,step){
+ const shape=new T.BufferGeometry(),index=[];
+ const stride=cols/step+1;
+ for(const [id,attr] of Object.entries(g.attributes)){
+  const out=new T.BufferAttribute(new Float32Array((rows/step+1)*stride*attr.itemSize),attr.itemSize);
+  let at=0;
+  for(let j=0;j<=rows;j+=step)for(let i=0;i<=cols;i+=step)out.copyAt(at++,attr,j*(cols+1)+i);
+  shape.setAttribute(id,out)
+ }
+ for(let j=0;j<rows/step;j++)for(let i=0;i<cols/step;i++){
+  const a=j*stride+i,b=a+stride;
+  index.push(a,a+1,b,b,a+1,b+1)
+ }
+ shape.setIndex(index);return shape
+}
+const simpleFX=new Map([
+ [flameGeometry,sharedGrid(flameGeometry,12,18,2)],
+ [breaker,sharedGrid(breaker,20,12,2)],
+ [fxBall,new T.SphereGeometry(1,5,3)],
+ [jetPulse,new T.TorusGeometry(1,.16,3,10)],
+ [attackRing,new T.TorusGeometry(1,.084,3,18)],
+ [fxRing,new T.TorusGeometry(1,.034,3,16)]
+]);
+
 // Small software rasterizer for browsers without WebGL. Use the same scene,
 // articulated geometry, depth and camera matrices. Skip GPU-only materials.
 function softwareRenderer(canvas,context){
  let ratio=1,width=0,height=0,image,pixels,depth;
+ let terrainPixels,terrainDepth,layers,previousView=new T.Matrix4(),visibility=-1,holes=-1;
+ let snapshotValid=false;
+ const pixelRadial=new Float32Array(256);
+ for(let j=0;j<256;j++){
+  const d=Math.sqrt(j/255);
+  pixelRadial[j]=d<.44?.56-d*(.26/.44):.30*(1-d)/.56
+ }
  const mists=[];
  // Additive glows and vapour need alpha, unlike the opaque z buffer.
  function vapour(o){
@@ -1625,18 +1794,31 @@ function softwareRenderer(canvas,context){
   if(distance<.5)return;
   let x=(1+center.x)*width*.5,y=(1-center.y)*height*.5,r=o.scale.x*.58*height*m[5]/distance;
   if(r<1)return;
-  const wash=context.createRadialGradient(x,y,0,x,y,r);
-  wash.addColorStop(0,'rgba(229,252,255,.56)');wash.addColorStop(.44,'rgba(219,245,255,.30)');wash.addColorStop(1,'rgba(211,237,255,0)');
-  context.fillStyle=wash;context.fillRect(x-r,y-r,r*2,r*2)
+  // Blend into the same image. Drawing gradients on the canvas after a
+  // putImageData used to require another series of browser paint operations.
+  const l=Math.max(0,Math.floor(x-r)),end=Math.min(width,Math.ceil(x+r)),scale=255/(r*r);
+  for(let py=Math.max(0,Math.floor(y-r));py<Math.min(height,y+r);py++){
+   const row=(py-y)**2*scale;
+   for(let px=l;px<end;px++){
+    const k=(row+(px-x)**2*scale)|0;
+    if(k>=255)continue;
+    const a=pixelRadial[k],f=1-a,i=py*width+px,c=pixels[i];
+    pixels[i]=pack((c&255)*f+224*a,((c>>8)&255)*f+249*a,((c>>16)&255)*f+255*a)
+   }
+  }
  }
  const mvp=new T.Matrix4(),view=new T.Matrix4(),mv=new T.Matrix4(),normal=new T.Matrix3();
  const visibleRegion=new T.Frustum(),swatches=new WeakMap();
  let xy=new Float32Array(4096),rgb=new Int32Array(4096);
  function size(w,h){
   const s=Math.min(ratio,Math.sqrt(440000/(w*h)));
-  width=canvas.width=Math.max(2,Math.floor(w*s));height=canvas.height=Math.max(2,Math.floor(h*s));
+  const nw=Math.max(2,Math.floor(w*s)),nh=Math.max(2,Math.floor(h*s));
+  if(nw===width&&nh===height)return;
+  width=canvas.width=nw;height=canvas.height=nh;
   image=context.createImageData(width,height);pixels=new Uint32Array(image.data.buffer);
   depth=new Float32Array(width*height);
+  terrainPixels=new Uint32Array(width*height);terrainDepth=new Float32Array(width*height);
+  snapshotValid=false;
  }
  function pack(r,g,b){
   return 0xff000000|(Math.min(255,r)|0)|((Math.min(255,g)|0)<<8)|((Math.min(255,b)|0)<<16)
@@ -1645,6 +1827,10 @@ function softwareRenderer(canvas,context){
  // vertex, reject outside the viewport before any per-pixel work.
  function triangle(i,j,k,c){
   let ay=xy[i+1],by=xy[j+1],cy=xy[k+1];
+  // A subpixel face that touches no sample row or column cannot write
+  // depth. Cull it before sorting the corners or computing edge slopes.
+  if((Math.ceil(ay)===Math.ceil(by)&&Math.ceil(ay)===Math.ceil(cy))||
+     (Math.ceil(xy[i])===Math.ceil(xy[j])&&Math.ceil(xy[i])===Math.ceil(xy[k])))return;
   if(ay>by){let a=ay;ay=by;by=a;a=i;i=j;j=a}
   if(by>cy){let a=by;by=cy;cy=a;a=j;j=k;k=a}
   if(ay>by){let a=ay;ay=by;by=a;a=i;i=j;j=a}
@@ -1707,8 +1893,11 @@ function softwareRenderer(canvas,context){
  function mesh(o){
   if(!o.isMesh||o.userData.gpuOnly||o===sky||o.material.map||o.material.userData.ground)return;
   if(o.material===mistMat){mists.push(o);return}
-  const geo=reducedBodies.get(o.geometry)||o.geometry,mat=o.material,arr=geo.attributes.position.array;
-  if(geo.userData.landscape&&!visibleRegion.intersectsObject(o))return;
+  const original=o.geometry;
+  const geo=compactMode?(budgetBodies.get(original)||simpleFX.get(original)||reducedBodies.get(original)||original):
+             (simpleFX.get(original)||reducedBodies.get(original)||original);
+  const mat=o.material,arr=geo.attributes.position.array;
+  if(geo.userData.landscape)return;
   const norm=geo.attributes.normal?.array,col=geo.attributes.color?.array;
   if(xy.length<arr.length){xy=new Float32Array(arr.length*2);rgb=new Int32Array(arr.length*2)}
   mvp.multiplyMatrices(view,o.matrixWorld);mv.multiplyMatrices(camera.matrixWorldInverse,o.matrixWorld);
@@ -1716,7 +1905,7 @@ function softwareRenderer(canvas,context){
   const m=mvp.elements,n=normal.elements,c=mat.color;
   const lens=mat===lenses[0]||mat===lenses[1],water=mat===lakeSurface;
   if(water)return;
-  if(geo.userData.landscape){scenery(geo,m);return}
+
   const pulse=mat.uniforms?.pulse?.value||0;
   let red=c?.r??.04,green=c?.g??.28,blue=c?.b??.64;
   if(lens){red=mat===lenses[0]?1:.02;green=.46;blue=mat===lenses[0]?.03:1}
@@ -1745,6 +1934,23 @@ function softwareRenderer(canvas,context){
  function render(){
   camera.updateMatrixWorld();scene.updateMatrixWorld();view.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);visibleRegion.setFromProjectionMatrix(view);
 
+  // Camera-relative cache, including the depth buffer. Keep the scenery
+  // static only when the view, visible sectors and both swim holes match.
+  // All moving actors, streams, waterfalls, shadows and hazards redraw.
+  if(!layers){
+   layers=[];scene.traverse(o=>{if(o.geometry?.userData.landscape)layers.push(o)})
+  }
+  let mask=0;
+  for(let j=0;j<layers.length;j++)if(layers[j].visible&&layers[j].parent.visible)mask|=1<<j;
+  const lake=basin.value,lake2=secondLake.value;
+  const hole=(lake.z>0?(lake.x>0?1:2):0)|(lake2.z>0?(lake2.x>0?1:2):0);
+  let reuse=snapshotValid&&mask===visibility&&holes===hole;
+  if(reuse)for(let i=0;i<16;i++){
+   if(Math.abs(view.elements[i]-previousView.elements[i])>.00002){reuse=false;break}
+  }
+  if(reuse){pixels.set(terrainPixels);depth.set(terrainDepth)}
+  else{
+   visibility=mask;holes=hole;previousView.copy(view);
   for(let y=0;y<height;y++){
    const f=Math.min(1,y*2.8/height+.16);
    pixels.fill(pack(86+f*162,183+f*65,241-f*26),y*width,(y+1)*width)
@@ -1752,7 +1958,7 @@ function softwareRenderer(canvas,context){
   depth.fill(0);
   // Floor layers draw first. Cut out the local lake by ray intersection
   // to show the swimmer below its surface, matching the WebGL depth rule.
-  const lake=basin.value,lake2=secondLake.value,land=meadow.pixels;
+  const land=meadow.pixels;
   {
    const world=camera.matrixWorld.elements,proj=camera.projectionMatrix.elements;
    for(let y=0;y<height;y++){
@@ -1772,6 +1978,15 @@ function softwareRenderer(canvas,context){
      depth[at]=inPool?poolDepth:groundDepth
     }
    }
+  }
+   for(let j=0;j<layers.length;j++){
+    const item=layers[j];
+    if(!(mask&(1<<j))||!visibleRegion.intersectsObject(item))continue;
+    const geo=item.geometry,sz=geo.attributes.position.array.length;
+    if(xy.length<sz){xy=new Float32Array(sz);rgb=new Int32Array(sz)}
+    scenery(geo,mvp.multiplyMatrices(view,item.matrixWorld).elements)
+   }
+   terrainPixels.set(pixels);terrainDepth.set(depth);snapshotValid=true
   }
   // Blend contact shadows into the ground before drawing opaque fighters.
   // Bound the work to the projected footprint, including in full-map view.
@@ -1796,7 +2011,7 @@ function softwareRenderer(canvas,context){
    }
   }
   mists.length=0;scene.traverseVisible(mesh);
-  context.putImageData(image,0,0);for(const o of mists)vapour(o)
+  for(const o of mists)vapour(o);context.putImageData(image,0,0)
  }
  return {software:true,domElement:canvas,getPixelRatio:()=>ratio,setPixelRatio(r){ratio=r;if(width)size(innerWidth,innerHeight)},setSize:size,render}
 }
