@@ -1,1 +1,13 @@
-{"name":"aetherborn-duels","private":true,"type":"module","scripts":{"build":"node compile.mjs","test":"node checks.cjs"},"devDependencies":{"esbuild":"0.28.2"}}
+{
+  "name": "aetherborn-duels",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node compile.mjs",
+    "test": "node checks.cjs && node service-checks.cjs",
+    "test:camera": "node camera-checks.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

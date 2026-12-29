@@ -1,4 +1,4 @@
-<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Aetherborn 2.0</title>
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Aetherborn 2.1</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#101425;color:#f6f3ed;font:600 14px system-ui;text-align:center;overflow:hidden;user-select:none;touch-action:none}canvas,section{position:fixed;inset:0;width:100%;height:100%}canvas{z-index:-2}section{background:linear-gradient(#080a1ab0,transparent 30%,transparent 48%,#060916db 78%,#050814)}[hidden]{display:none!important}
 button,input{font:700 13px system-ui;color:inherit;border-radius:9px;padding:12px 16px;background:#0d1428ec;border:1px solid #fff4;min-height:42px;cursor:pointer;touch-action:none}
@@ -45,15 +45,29 @@ small{font:700 10px system-ui;display:block;letter-spacing:2px;margin:4px 0;colo
 #options input{width:68px;min-height:10px;padding:0}#stick{left:max(5%,env(safe-area-inset-left))}
 @media(max-height:480px){#options{gap:2px}#options select{padding:3px;min-height:24px}#hud #aux{top:12%}}
 @media(orientation:portrait){#options{top:12%}#skills{--s:clamp(44px,13vw,65px)}#stick{bottom:6%}#traits{max-width:95%;margin:auto}}
+#aimPoint{position:absolute;width:17px;height:17px;border:1.5px solid white;border-radius:50%;box-shadow:0 0 4px #0008;transform:translate(-50%,-50%)}
+#aimPoint:after{content:"";position:absolute;inset:38%;background:white;border-radius:50%}
+#arrow{position:absolute;width:auto;max-width:18vw;transform:translate(-50%,-50%);padding:5px 9px;color:#ffeaaf;background:#101324db;border:1px solid #ffd87866;border-radius:16px;font-size:12px;white-space:nowrap}
+#fps{position:absolute;bottom:max(2%,env(safe-area-inset-bottom));left:max(5%,env(safe-area-inset-left));font:600 10px system-ui;color:#eef5ffbf;font-variant-numeric:tabular-nums}
+#viewHint{position:absolute;top:47%;width:100%;font-size:clamp(10px,2vmin,14px);text-shadow:0 1px 4px #000}
+#viewHint b{display:none}#lock[aria-pressed=false]{border-color:#ffdd80;color:#ffdd80}
+@media(pointer:fine){#viewHint span{display:none}#viewHint b{display:inline}}
+@media(max-height:480px){#hud #aux{top:max(45px,12%)}#hud #lock{min-height:32px}#feedback{font-size:10px}#link{font-size:9px}}
+@media(orientation:portrait){#hud #aux{top:10%}#arrow{font-size:10px;padding:4px}}
+#banner.start{top:22%;font:700 clamp(12px,3vmin,21px) system-ui;letter-spacing:.12em}
+#lock:before{content:"";display:inline-block;width:9px;height:9px;box-shadow:0 0 0 1px currentColor;border:2px solid #102035;border-radius:50%;background:currentColor;margin:0 5px 0 2px}
+#lock[aria-pressed=false]:before{background:none}
+@media(orientation:portrait){#meters{width:64%}#hud #aux{top:12%}}
 </style>
 <button id=sound>SFX ON</button>
-<section id=home><h1>AETHERBORN</h1><small>2.0 &nbsp; / &nbsp; 1 VS 1</small>
-<div id=options><select aria-label="Match" id=format><option value=best>Best of 3</option><option value=quick>Quick play</option></select><select id=level aria-label="Difficulty"><option>Easy</option><option selected>Normal</option><option>Hard</option></select><select id=quality aria-label="Graphics"><option>Low · 20</option><option selected>Mid · 30</option><option>High · 60</option></select><label style="font-size:10px">Music<br><input type=range style="padding:0;width:70px;min-height:12px" id=music min=0 max=100 value=24></label><label style="font-size:10px">Effects<br><input type=range id=effectsVol min=0 max=100 value=75></label></div><div id=panel><div id=traits></div><div class=row><button class="pick a" id=lava>Vulkar<small>FIRE · FLIGHT</small></button><button class="pick b" id=tide>Aquoro<small>WATER · DIVE</small></button></div>
+<section id=home><h1>AETHERBORN</h1><small>2.1 &nbsp; / &nbsp; 1 VS 1</small>
+<div id=options><select aria-label="Match" id=format><option value=best>Best of 3</option><option value=quick>Quick play</option></select><select id=level aria-label="Difficulty"><option>Easy</option><option selected>Normal</option><option>Hard</option></select><select id=quality aria-label="Graphics"><option>Low · 20</option><option selected>Mid · 30</option><option>High · 60</option><option>Fast 3D · 30</option></select><label style="font-size:10px">Music<br><input type=range style="padding:0;width:70px;min-height:12px" id=music min=0 max=100 value=24></label><label style="font-size:10px">Effects<br><input type=range id=effectsVol min=0 max=100 value=75></label></div><div id=panel><div id=traits></div><div class=row><button class="pick a" id=lava>Vulkar<small>FIRE · FLIGHT</small></button><button class="pick b" id=tide>Aquoro<small>WATER · DIVE</small></button></div>
 <div id=choose><div class=row><input maxlength=16 id=name placeholder="Player name" aria-label="Player name"><button class=gold id=solo>Single Player</button></div>
 <div class=row><button id=find>Online Multiplayer</button><button id=private>Private Battle</button></div></div>
 <div hidden id=privateBox><div class=row><button id=create>Create room</button><input id=code maxlength=8 placeholder="Room code" aria-label="Room code"><button class=gold id=join>Join</button></div><button id=cancel>Back</button></div>
 <div hidden id=lobby><div class=row><strong id=room></strong><button id=copy>Copy invite</button><button class=gold id=ready>Ready</button><button id=back>Leave</button></div><div id=status></div></div>
 <div id=note></div></div></section>
-<section id=hud hidden><button id=leave>Exit</button><div id=meters></div><div id=link></div><div id=feedback></div><div id=banner></div><div id=stick><div id=knob></div></div><button id=skip>Skip intro</button><div id=arrow></div><div id=aux><button id=lock>Tracking</button></div><div id=skills></div></section>
+<section id=hud hidden><button id=leave>Exit</button><div id=meters></div><div id=link></div><div id=feedback></div><div id=banner></div><div id=stick><div id=knob></div></div><button id=skip>Skip intro</button><div id=arrow hidden></div><div id=aimPoint hidden></div><div id=fps></div>
+<div id=viewHint hidden><span>Drag to orbit &nbsp; · &nbsp; Pinch to zoom</span><b>Drag to orbit &nbsp; · &nbsp; Wheel to zoom &nbsp; · &nbsp; C free aim &nbsp; · &nbsp; R reset</b></div><div id=aux><button id=lock aria-pressed=true title="Toggle free aim (C). Drag to orbit, pinch or scroll to zoom. R resets the camera.">Tracking</button></div><div id=skills></div></section>
 <section hidden id=out><small id=label></small><h1 id=result></h1><div id=stats></div><div id=record></div><div id=detail></div><div class=row><button id=again class=gold>Rematch</button><button id=return>Return to lobby</button></div></section>
 <script>/*GAME*/</script></html>

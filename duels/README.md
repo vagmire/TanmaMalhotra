@@ -1,8 +1,33 @@
-# Aetherborn 2.0
-This directory contains the Worker and browser source for [Aetherborn Duels](https://aetherborn-duels.cutebead8192.chatgpt.site). The previous standalone arena remains at the repository root.
+# Aetherborn 2.1
 
-Run `npm install`, `npm test` and `npm run build` inside duels. Serve worker/index.js as an ES module Worker with WebSocketPair and a D1 database binding named DB. The server creates its room table on demand. A static-only host cannot serve online battles.
+[Play Aetherborn Duels](https://aetherborn-duels.cutebead8192.chatgpt.site)
 
-WASD moves relative to your camera. Drag the field to orbit, or toggle Tracking to aim manually with the mouse. Use 1 to charge a heavy attack, hold 2 to stream, 3 to shoot, 4 to slash and Shift to dodge. Space toggles flight or dives inside a lagoon. Q and E change altitude. On mobile drag the flight button vertically or double tap the field to toggle. Both players must request a skip during the online intro.
+The duels directory contains the 3D game, its shared 30 Hz simulation and its authoritative two-player Worker. The standalone prototype at the repository root is a separate build.
 
-Simulation advances at 30 Hz. Graphics presets target 20, 30 or 60 frames per second. A target is not a performance guarantee. Match state is authoritative on the Worker. Session reconnection uses sessionStorage, and cosmetic records are local to the browser.
+## Controls
+
+| Action | Desktop | Touch |
+| --- | --- | --- |
+| Move | WASD or arrow keys | Left stick |
+| Orbit and tilt | Drag the arena | Drag the arena |
+| Zoom | Wheel | Pinch the arena |
+| Switch tracking and free aim | C or the tracking button | Tap the tracking button |
+| Reset view and zoom | R | Switch to tracking and pinch to set distance |
+| Heavy, continuous, projectile, melee | 1, hold 2, 3, 4 | Top, hold left, right, bottom |
+| Dodge | Shift plus movement | Dodge plus movement |
+| Take off, land, dive or surface | Space | Tap the movement button or double tap the arena |
+| Change flying altitude | Q down, E up | Drag vertically on the flight button |
+
+Aquoro dives only in a lagoon and needs 15 energy to dive. Its own player sees through the water. A submerged opponent breaks tracking. Low shots stop at pillars. Fly to shoot over cover or use a heavy attack to break it.
+
+Free aim keeps a world heading when the rival moves. Tracking follows the opponent and returns after a temporary camera drag. The two players never exchange camera transforms.
+
+The graphics menu offers Low (20 FPS), Mid (30), High (60) and Fast 3D (30). Fast 3D draws the same articulated models with CPU depth testing and simpler shading. It is also the fallback if WebGL fails at startup. The FPS readout measures rendered frames on this device. These rates are targets and depend on hardware.
+
+## Development
+
+Use Node 22.13 or later. Inside duels run `npm install`, `npm test` and `npm run build`. The build generates worker/index.js. Serve it as an ES module Worker with WebSocketPair and a D1 database binding named DB. The server creates its room table on demand. A static host alone cannot run online battles.
+
+For browser tests install Playwright with `npm install --no-save playwright` and Chromium with `npx playwright install chromium`. Run `npm run test:camera`. Set CHROMIUM to an installed Chromium executable if needed. The camera suite attaches its own test controls during bundling. The published game does not expose them.
+
+Both players must request an intro skip. Returning to the same tab uses sessionStorage to reconnect. The server pauses after eight seconds of inactivity during a duel and resolves timeouts after 30 seconds. Cosmetic records are stored locally.

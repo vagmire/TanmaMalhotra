@@ -4,9 +4,9 @@
       tau = 2 * pi;
     const scene = new T.Scene(),
       camera = new T.PerspectiveCamera(43, 1, 0.1, 160);
-    let renderer,ctx;
+    let renderer;
 try{ renderer=new T.WebGLRenderer({antialias:false,powerPreference:"high-performance"})}
-catch{const c=document.createElement("canvas");ctx=c.getContext("2d");renderer={domElement:c,setPixelRatio(){},setSize(w,h){c.width=w;c.height=h},render(){flat(ctx)}}}
+catch{const c=document.createElement("canvas");renderer=softwareRenderer(c,c.getContext("2d"))}
     document.body.prepend(renderer.domElement);
     function size() {
       camera.aspect = innerWidth / innerHeight;
@@ -83,38 +83,54 @@ catch{const c=document.createElement("canvas");ctx=c.getContext("2d");renderer={
       }),
     );
     const basalt = mat(0x27263b),
-      cliff = mat(0x373046),
+
       gold = light(0xffcf84),
       ice = light(0x66eeff),
       hot = light(0xff6626),
       dark = mat(0x101326);
-    for (let i = 0; i < 105; i++) {
-      let a = rnd() * tau,
-        r = 27 + rnd() * 25,
-        h = 3 + rnd() * 13;
-      if (Math.cos(a) > -0.18 || Math.abs(Math.sin(a)) < 0.28) continue;
-      let p = ell(
-        scene,
-        i % 2 ? cliff : basalt,
-        Math.sin(a) * r,
-        -3,
-        Math.cos(a) * r,
-        2 + rnd() * 6,
-        h,
-        5,
-        rock,
-      );
-      p.rotation.z = rnd() - 0.5;
+    // A continuous outer contour keeps all camera headings inside the
+    // skyline, even when the player zooms out at the edge of the arena.
+    const sentinels=[];
+    for(let layer=0;layer<2;layer++){
+      const count=113,points=[],colors=[],ids=[];
+      for(let j=0;j<count;j++){
+        const angle=tau*j/count,s=Math.sin(angle),c=Math.cos(angle);
+        const radius=50+layer*21+4*rnd();
+        const h=3+layer*6+Math.pow(rnd(),2)*9+3*Math.cos(7*angle+layer);
+        const tone=new T.Color(layer?0x74638d:0x34304d).lerp(new T.Color(s>0?0x4278a0:0x995363),.12+rnd()*.48);
+        const n=j*3,k=(n+3)%(count*3);
+        points.push(s*radius,-10,c*radius,s*(radius+3),h*.46,c*(radius+3),s*(radius+6),h,c*(radius+6));
+        for(const light of [.26,.63,1])colors.push(tone.r*light,tone.g*light,tone.b*light);
+        ids.push(n,n+1,k,k,n+1,k+1,n+1,n+2,k+1,k+1,n+2,k+2)
+      }
+      const geo=new T.BufferGeometry();
+      geo.setAttribute('position',new T.Float32BufferAttribute(points,3));
+      geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+      geo.setIndex(ids);obj(scene,geo,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide}))
     }
     const disk = (r, h, y, m) => obj(scene, new T.CylinderGeometry(r, r + 0.1, h, 80), m, 0, y - h / 2, 0);
-    disk(42, 0.4, -1.3, mat(0x23172f, 0x441323));
-    disk(18, 2, -0.08, basalt);
+    // Cut an opening into every floor layer for the local swimmer. Keeping
+    // the hole and water tied to the same zone avoids fake x-ray overlays.
+    const basin={value:V(0,0,-1)};
+    function floorPaint(color){
+      const m=light(color);m.userData.ground=true;
+      m.onBeforeCompile=shader=>{
+        shader.uniforms.basin=basin;
+        shader.vertexShader='varying vec2 floorXZ;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+          '#include <begin_vertex>\nfloorXZ=(modelMatrix*vec4(position,1.)).xz;');
+        shader.fragmentShader='uniform vec3 basin;varying vec2 floorXZ;\n'+shader.fragmentShader.replace('#include <clipping_planes_fragment>',
+          'vec2 off=floorXZ-basin.xy;if(dot(off,off)<basin.z)discard;');
+      };
+      return m
+    }
+    disk(65,.4,-4.5,mat(0x23172f,0x441323));
+    disk(18,4.5,-.08,floorPaint(0x27263b));
     function ring(g, r, w, m, y) {
       let o = obj(g, new T.RingGeometry(r - w, r, 96), m, 0, y, 0);
       o.rotation.x = -pi / 2;
       return o;
     }
-    const stone = [0x393448, 0x433b52, 0x34364e, 0x43384b].map((c) => mat(c));
+    const stone = [0x393448, 0x433b52, 0x34364e, 0x43384b].map(floorPaint);
     for (let j = 0; j < 9; j++)
       for (let i = 0, n = 8 * (j + 1); i < n; i++) {
         let o = obj(
@@ -124,7 +140,8 @@ catch{const c=document.createElement("canvas");ctx=c.getContext("2d");renderer={
         );
         o.rotation.x = -pi / 2;
       }
-    for (let r of [1.9, 2.04, 7.94, 14.93, 15.06, 17.7]) ring(scene, r, 0.036, gold, 0.02);
+    const floorGold=floorPaint(0xffcf84);
+    for (let r of [1.9, 2.04, 7.94, 14.93, 15.06, 17.7]) ring(scene, r, 0.036, floorGold, 0.02);
     for (let i = 0; i < 48; i++) {
       let a = (i * tau) / 48,
         x = Math.sin(a),
@@ -133,9 +150,11 @@ catch{const c=document.createElement("canvas");ctx=c.getContext("2d");renderer={
       ell(scene, m, x * 16.35, 0.025, z * 16.35, 0.055, 0.018, i % 3 ? 0.13 : 0.32, box).rotation.y = a;
       if (i % 3 === 0 && z < -0.12 && Math.abs(x) > 0.15) {
         let h = 2 + rnd() * 3;
-        ell(scene, basalt, 20 * x, h * 0.5 - 1, 20 * z, 0.73, h * 0.5, 0.73, box).rotation.y = a;
-        ell(scene, m, 20 * x, h - 1, 20 * z, 0.75, 0.06, 0.75, box).rotation.y = a;
-        ell(scene, m, 20 * x, h, 20 * z, 0.28, 0.76, 0.28, new T.OctahedronGeometry());
+        const tower=group(scene,20*x,0,20*z);sentinels.push(tower);
+        ell(tower,basalt,0,h*.5-3,0,.73,h*.5+2,.73,box).rotation.y=a;
+        ell(tower,m,0,h-1,0,.75,.06,.75,box).rotation.y=a;
+        ell(tower,m,0,h,0,.28,.76,.28,new T.OctahedronGeometry());
+        batch(tower)
       }
     }
     // Merge rigid surfaces in local space. Keep every joint independent.
@@ -185,9 +204,13 @@ catch{const c=document.createElement("canvas");ctx=c.getContext("2d");renderer={
       tones = ["#ff9756", "#6ceaff"];
     // Parallel-transport frames keep the scales aligned through bends.
     function serpent(parent){
-      const mesh=new T.BufferGeometry(),n=32,rows=53;
+      const mesh=new T.BufferGeometry(),n=20,rows=53;
+      const cs=Array.from({length:n},(_,i)=>Math.cos(tau*i/n)),sn=cs.map((_,i)=>Math.sin(tau*i/n));
+      const tangent=V(),right=V(),up=V(),normal=V();
+
       const positions=new T.BufferAttribute(new Float32Array(rows*n*3),3);
       const normals=new T.BufferAttribute(new Float32Array(rows*n*3),3);
+      positions.setUsage(T.DynamicDrawUsage);normals.setUsage(T.DynamicDrawUsage);
       const colors=[],index=[];
       for(let j=0;j<rows;j++)for(let i=0;i<n;i++){
         const angle=i*tau/n,k=j*n+i,l=j*n+(i+1)%n;
@@ -198,18 +221,19 @@ catch{const c=document.createElement("canvas");ctx=c.getContext("2d");renderer={
         if(j<rows-1)index.push(k,l,k+n,l,l+n,k+n)
       }
       mesh.setIndex(index);mesh.setAttribute("position",positions);mesh.setAttribute("normal",normals);mesh.setAttribute("color",new T.Float32BufferAttribute(colors,3));
-      const material=mat(0xffffff);material.vertexColors=true;material.roughness=.35;
+      const material=inkLight;
       const tube=obj(parent,mesh,material);tube.frustumCulled=false;
       return path=>{
-        let right=V(-1,0,0);
+
         for(let j=0;j<rows;j++){
-          const tangent=path[Math.min(52,j+1)].clone().sub(path[Math.max(0,j-1)]).normalize();
+          tangent.subVectors(path[Math.min(52,j+1)],path[Math.max(0,j-1)]).normalize();
           right.set(tangent.z,0,-tangent.x).normalize();
-          const up=V().crossVectors(tangent,right).normalize(),r=.506*(1-(j/53)**2)+.048;
+          up.crossVectors(tangent,right).normalize();const r=.506*(1-(j/53)**2)+.048;
           for(let i=0;i<n;i++){
-            let a=tau*i/n, normal=right.clone().multiplyScalar(Math.cos(a)).addScaledVector(up,Math.sin(a));
-            positions.setXYZ(j*n+i,...normal.clone().multiplyScalar(r).add(path[j]).toArray());
-            normals.setXYZ(j*n+i,...normal.toArray())
+            normal.copy(right).multiplyScalar(cs[i]).addScaledVector(up,sn[i]);
+            normals.setXYZ(j*n+i,normal.x,normal.y,normal.z);
+            normal.multiplyScalar(r).add(path[j]);
+            positions.setXYZ(j*n+i,normal.x,normal.y,normal.z)
           }
         }
         positions.needsUpdate=normals.needsUpdate=true
@@ -570,7 +594,7 @@ function consolidate(root){
       const lamp = new T.PointLight(tones[i], 8, 5);
       g.add(lamp);
       lamp.position.set(0, 1.3, 1.6);
-      return {stride,chosenAt:-2000,fan,ears,paws,eyes,sails, flex,age:10,duration:0,impact:10,
+      return {spine:fire?restSpine.map(p=>p.clone()):null,stride,chosenAt:-2000,fan,ears,paws,eyes,sails, flex,age:10,duration:0,impact:10,
         g,
         i,
         body,
@@ -632,6 +656,19 @@ function consolidate(root){
       $("sound").textContent = "SFX " + (sound ? "ON" : "OFF");
       tone(420, 820, 0.12);
     };
+    const restSpine = new T.CatmullRomCurve3([
+          V(0, .19, -.068),
+          V(.02,-.21,-.49),
+          V(.088,-.4,-.87),
+          V(.118,-.634,-1.23),
+          V(.092,-.748,-1.64),
+          V(-.02,-.811,-2),
+          V(-.29,-.88,-2.43),
+          V(-.54,-.81,-2.96),
+          V(-.636,-.59,-3.52),
+          V(-.42,-.38,-4.16),
+          V(.15,.15,-4.86),
+        ]).getPoints(52);
     function animate(b, dt) {
       let { g, pos, body, head, jaw, legs, wings, tail } = b,
         t = (round&&state.phase==='over'?performance.now()/1000:time) + b.i * 2,
@@ -662,21 +699,10 @@ function consolidate(root){
       );
       if (!b.i) {
         // A raised neck flows into a travelling S-curve along the ground.
-        const curve = new T.CatmullRomCurve3([
-          V(0, .19, -.068),
-          V(.02,-.21,-.49),
-          V(.088,-.4,-.87),
-          V(.118,-.634,-1.23),
-          V(.092,-.748,-1.64),
-          V(-.02,-.811,-2),
-          V(-.29,-.88,-2.43),
-          V(-.54,-.81,-2.96),
-          V(-.636,-.59,-3.52),
-          V(-.42,-.38,-4.16),
-          V(.15,.15,-4.86),
-        ]);
-        const path = curve.getPoints(52);
+        const path=b.spine;
+
         path.forEach((p, j) => {
+          p.copy(restSpine[j]);
           p.x += Math.sin(t * (2.6 + 2 * m) - j * 0.2) * j * 0.013;
           p.y += fl * 0.38 * Math.sin(j * 0.28 - t * 4) + 0.05 * Math.cos(j * 0.23 - t * 3);
         });
@@ -731,7 +757,15 @@ function consolidate(root){
         b.paws[j]&&(b.paws[j].rotation.x-=.48*step);
       });
       if(b.i)legs.forEach((l,j)=>{if(j%2){l.rotation.z=(j===1?1:-1)*(swim?.19+.42*Math.sin(t*9):.97-.38*thrust);l.rotation.y=(j===1?1:-1)*(.62+.41*m*Math.sin(t*10+j*1.57)+.47*strike);if(j===1)l.rotation.z-=1.3*bounce}});
-      if(swim){body.rotation.x=1.03;head.rotation.x=-.92;body.position.y=1.05}
+      if(b.i){
+        b.paddle=T.MathUtils.lerp(b.paddle??0,swim?1:0,1-Math.exp(-dt*13));
+        const swimPhase=b.paddle,wave=Math.sin(t*(5+4*m));
+        const submerged=T.MathUtils.smoothstep(-pos.y,.58,1.6);
+        body.rotation.x+=(.87+.065*wave)*swimPhase;
+        head.rotation.x-=.77*swimPhase;
+        body.position.y+=(-.38+.068*wave-.98*submerged)*swimPhase;
+        body.rotation.z+=.078*Math.sin(t*6)*swimPhase;
+      }
       if(!b.i){
         const end=tail[25],pulse=1+.15*Math.sin(t*17);
         end.scale.set(pulse,pulse,1+.14*Math.cos(t*13))
@@ -964,7 +998,7 @@ function consolidate(root){
       }
     }
     function paintCombat(){
-      drawn=0;
+      drawn=0;basin.value.z=-1;
       for(const b of actors){
         if(b.age<b.duration)castArt(b);
         if(b.impact<.31){
@@ -996,9 +1030,9 @@ const poolMat=new T.MeshStandardMaterial({color:0x089cda,emissive:0x063965,trans
 const lavaMat=mat(0xff6213,0xdd2700),floorDisk=new T.CylinderGeometry(1,1,.055,42),boulder=mat(0x374057);
 const mistMat=new T.MeshBasicMaterial({color:0xe8faff,transparent:true,opacity:.24,depthWrite:false});
 const lakeSurface=new T.ShaderMaterial({
- uniforms:{clock:{value:0}},
- vertexShader:'varying vec2 coord;void main(){coord=position.xz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
- fragmentShader:`varying vec2 coord;uniform float clock;
+ transparent:true,depthWrite:false,uniforms:{clock:{value:0},basin},
+ vertexShader:'varying vec2 coord;varying float wet;uniform vec3 basin;void main(){wet=basin.z>0.&&length(modelMatrix[3].xz-basin.xy)<.1?1.:0.;coord=position.xz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+ fragmentShader:`varying vec2 coord;varying float wet;uniform float clock;
  void main(){
  float r=length(coord);vec2 p=coord*13.;
  float s=sin(p.x+clock*2.+sin(p.y*1.2))+cos(p.y-clock*1.8+sin(p.x*.9));
@@ -1006,10 +1040,11 @@ const lakeSurface=new T.ShaderMaterial({
  vec3 col=mix(vec3(.004,.068,.234),vec3(.02,.81,.83),coast);
  col+=vec3(.01,.21,.31)*smoothstep(1.25,1.99,s);
  col+=vec3(.64,.94,1.)*smoothstep(.945,.97,r+.027*s);
- gl_FragColor=vec4(col,1.);
+ gl_FragColor=vec4(col,1.-wet*(1.-coast)*(.76-.059*s));
  #include <colorspace_fragment>
  }`
 });
+const seabed=light(0x063257);
 function terrain(){
  lakeSurface.uniforms.clock.value=time;
 
@@ -1024,6 +1059,11 @@ function terrain(){
  for(const a of round.zones||[]){
   const p=V(a.x,.084,a.z),r=a.r*Math.min(1,a.life/9),wet=['water','vortex'].includes(a.type);
   if(a.type==='lake'){
+    const local=actors[seatNo];
+    if(state.phase!=='over'&&local.i&&local.swim&&Math.hypot(local.pos.x-p.x,local.pos.z-p.z)<r){
+      basin.value.set(p.x,p.z,(r-.04)**2);
+      stamp(floorDisk,seabed,V(a.x,-3.95,a.z),r+3,1,r+3)
+    }
     stamp(floorDisk,lakeSurface,p,r,1,r);
     for(let j=0;j<3;j++)haloAt(V(p.x,.14,p.z),r*(.78+j*.056+.02*Math.sin(time*2+j)),ice);
     continue
@@ -1048,9 +1088,14 @@ function terrain(){
    for(let j=0;j<3;j++)haloAt(V(p.x+Math.sin(time+j*2)*2,.23,p.z+Math.cos(time+j*2)*2),.74+.28*Math.sin(time*7+j),ice);
   }
   if(!p.jet||p.dive)continue;
-  let start=b.jaw.localToWorld(V(0,.042,b.i?.78:1.137)),d=Math.min(15,Math.hypot(p.x-q.pos.x,p.z-q.pos.z))*(round.clash?.5:1);
+  const opponent=round.players[1-i];
+  const distance=Math.hypot(p.x-opponent.x,p.z-opponent.z),reach=p.jetRange??14;
+  const d=Math.min(distance,reach)*(round.clash?.5:1);
+  const start=b.jaw.localToWorld(V(0,.042,b.i?.78:1.137));
   const end=V(p.x+Math.sin(p.aim)*d,q.pos.y+1.64,p.z+Math.cos(p.aim)*d);
-  if(q.dive)end.y=.19;
+  if(opponent.dive)end.y=.19;
+  if(reach<distance)end.y=T.MathUtils.lerp(p.y+2.4,end.y,reach/distance);
+  if(distance>0&&d<Math.hypot(start.x-p.x,start.z-p.z))start.lerp(V(p.x,start.y,p.z),.76);
   const v=end.clone().sub(start),axis=aim(v),len=v.length();
   const c=palette[b.i];
   if(b.i){
@@ -1072,4 +1117,110 @@ function terrain(){
   }
   flare(end,b.i,3.8)
  }
+}
+
+// Small software rasterizer for browsers without WebGL. Use the same scene,
+// articulated geometry, depth and camera matrices. Skip GPU-only materials.
+function softwareRenderer(canvas,context){
+ let ratio=1,width=0,height=0,image,pixels,depth;
+ const mvp=new T.Matrix4(),view=new T.Matrix4(),mv=new T.Matrix4(),normal=new T.Matrix3();
+ let xy=new Float32Array(4096),rgb=new Int32Array(4096);
+ function size(w,h){
+  const s=Math.min(ratio,Math.sqrt(440000/(w*h)));
+  width=canvas.width=Math.max(2,Math.floor(w*s));height=canvas.height=Math.max(2,Math.floor(h*s));
+  image=context.createImageData(width,height);pixels=new Uint32Array(image.data.buffer);
+  depth=new Float32Array(width*height);
+ }
+ function pack(r,g,b){
+  return 0xff000000|(Math.min(255,r)|0)|((Math.min(255,g)|0)<<8)|((Math.min(255,b)|0)<<16)
+ }
+ function triangle(i,j,k){
+  const az=xy[i+2],bz=xy[j+2],cz=xy[k+2];
+  if(!az||!bz||!cz)return;
+  const ax=xy[i],ay=xy[i+1],bx=xy[j],by=xy[j+1],cx=xy[k],cy=xy[k+1];
+  const l=Math.max(0,Math.ceil(Math.min(ax,bx,cx))),r=Math.min(width-1,Math.floor(Math.max(ax,bx,cx)));
+  if(l>r)return;
+  const t=Math.max(0,Math.ceil(Math.min(ay,by,cy))),b=Math.min(height-1,Math.floor(Math.max(ay,by,cy)));
+  if(t>b)return;
+  const area=(bx-ax)*(cy-ay)-(by-ay)*(cx-ax);
+  if(Math.abs(area)<.02)return;
+  const ux=(cy-ay)/area,uy=(ax-cx)/area,vx=(ay-by)/area,vy=(bx-ax)/area;
+  const dz1=bz-az,dz2=cz-az,c=rgb[i];
+  for(let y=t;y<=b;y++){
+   let u=(l-ax)*ux+(y-ay)*uy,v=(l-ax)*vx+(y-ay)*vy;
+   for(let x=l,ix=y*width+l;x<=r;x++,ix++,u+=ux,v+=vx){
+    if(u<-.0001||v<-.0001||u+v>1.0001)continue;
+    const z=az+u*dz1+v*dz2;
+    if(z>depth[ix]){depth[ix]=z;pixels[ix]=c}
+   }
+  }
+ }
+ function mesh(o){
+  if(!o.isMesh||o===sky||o.material.map||o.material.userData.ground||o.material===mistMat)return;
+  const geo=o.geometry,mat=o.material,arr=geo.attributes.position.array;
+  const norm=geo.attributes.normal?.array,col=geo.attributes.color?.array;
+  if(xy.length<arr.length){xy=new Float32Array(arr.length*2);rgb=new Int32Array(arr.length*2)}
+  mvp.multiplyMatrices(view,o.matrixWorld);mv.multiplyMatrices(camera.matrixWorldInverse,o.matrixWorld);
+  normal.getNormalMatrix(mv);
+  const m=mvp.elements,n=normal.elements,c=mat.color;
+  const lens=mat===lenses[0]||mat===lenses[1],water=mat===lakeSurface;
+  const localWater=water&&basin.value.z>0&&Math.abs(o.position.x-basin.value.x)<.2;
+  if(localWater)return;
+  let red=c?.r??.04,green=c?.g??.28,blue=c?.b??.64;
+  if(lens){red=mat===lenses[0]?1:.02;green=.46;blue=mat===lenses[0]?.03:1}
+  for(let i=0;i<arr.length;i+=3){
+   const x=arr[i],y=arr[i+1],z=arr[i+2],w=m[3]*x+m[7]*y+m[11]*z+m[15];
+   if(w<camera.near||w>camera.far){xy[i+2]=0;continue}
+   xy[i]=(1+(m[0]*x+m[4]*y+m[8]*z+m[12])/w)*width*.5;
+   xy[i+1]=(1-(m[1]*x+m[5]*y+m[9]*z+m[13])/w)*height*.5;xy[i+2]=1/w;
+   let light=1;
+   if(norm){
+    const a=norm[i],b=norm[i+1],d=norm[i+2];
+    const nx=n[0]*a+n[3]*b+n[6]*d,ny=n[1]*a+n[4]*b+n[7]*d,nz=n[2]*a+n[5]*b+n[8]*d;
+    light=.73+.36*(-.45*nx+.7*ny+.55*nz)/Math.sqrt(nx*nx+ny*ny+nz*nz+.000001)
+   }
+   if(col){red=col[i];green=col[i+1];blue=col[i+2]}
+   if(water){
+    const edge=x*x+z*z;
+    rgb[i]=edge>.89?0xffeace56:0xff96551b
+   }else if(lens){
+    const pupil=x*x*3+y*y*1.45<.48;
+    rgb[i]=x<-.13&&y>.24&&y<.52?0xffffffff:pupil?0xff200c08:pack(255*red,134,255*blue)
+   }else rgb[i]=pack(255*light*Math.sqrt(red),255*light*Math.sqrt(green),255*light*Math.sqrt(blue))
+  }
+  const idx=geo.index?.array;
+  if(idx){for(let j=0;j<idx.length;j+=3)triangle(3*idx[j],3*idx[j+1],3*idx[j+2])}
+  else for(let j=0;j<arr.length;j+=9)triangle(j,j+3,j+6)
+ }
+ function render(){
+  camera.updateMatrixWorld();scene.updateMatrixWorld();view.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
+  const skyMix=(1+camera.matrixWorld.elements[8])*.5;
+  for(let y=0;y<height;y++){
+   const f=Math.min(1,y*2/height+.16);
+   pixels.fill(pack(41+f*(181-165*skyMix),32+f*(48+99*skyMix),68+f*(13+120*skyMix)),y*width,(y+1)*width)
+  }
+  depth.fill(0);
+  // Floor layers draw first. Cut out the local lake by ray intersection
+  // to show the swimmer below its surface, matching the WebGL depth rule.
+  const lake=basin.value;
+  {
+   const world=camera.matrixWorld.elements,proj=camera.projectionMatrix.elements;
+   for(let y=0;y<height;y++){
+    const v=(1-2*y/height)/proj[5],dy=v*world[5]-world[9];
+    if(dy>=0)continue;
+    const k=-(camera.position.y+.014)/dy,dx=camera.position.x+k*(v*world[4]-world[8]),dz=camera.position.z+k*(v*world[6]-world[10]);
+    for(let x=0;x<width;x++){
+     const u=k*(2*x/width-1)/proj[0],px=dx+u*world[0],pz=dz+u*world[2];
+     const d=px*px+pz*pz;
+     if(d>65*65)continue;
+     const inPool=(px-lake.x)**2+(pz-lake.y)**2<lake.z;
+     pixels[y*width+x]=inPool?0xff884411:d>324?0xff2c1723:(Math.floor(Math.sqrt(d)*.5)%2===0?0xff493439:0xff534046);
+     depth[y*width+x]=1/(k+(inPool?5:d>324?6:0))
+    }
+   }
+  }
+  scene.traverseVisible(mesh);
+  context.putImageData(image,0,0)
+ }
+ return {software:true,domElement:canvas,getPixelRatio:()=>ratio,setPixelRatio(r){ratio=r;if(width)size(innerWidth,innerHeight)},setSize:size,render}
 }
