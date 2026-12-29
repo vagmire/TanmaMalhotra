@@ -1,0 +1,145 @@
+const session=()=>crypto.randomUUID(),idle=()=>({x:0,z:0,key:-1,held:false});
+let initialized;
+async function prepare(db){
+ if(!initialized)initialized=db.prepare("CREATE TABLE IF NOT EXISTS duels_v5 (code TEXT PRIMARY KEY,rev INTEGER,queue INTEGER,updated INTEGER,body TEXT,box0 TEXT,box1 TEXT)").run().catch(e=>{initialized=null;throw e});
+ await initialized
+}
+function seat(m,now){return {name:String(m.name||"Pilot").trim().slice(0,16)||"Pilot",kind:+(m.kind===1),ready:false,token:session(),seen:now,seq:0,action:0,cmd:idle(),pending:[]}}
+function begin(room,now){
+ room.phase="intro";room.g=duel(room.people.map(p=>p.kind),room.best,now%3);room.start=now+4800;room.last=room.start;
+ for(let p of room.people){p.skip=false;p.pending=[];p.cmd=idle();p.ready=false}
+}
+function advance(r,now){
+ if(!['intro','fight'].includes(r.phase))return;
+ const stale=r.people.findIndex(p=>now-p.seen>8000);
+ if(stale>=0){
+  r.pause??=now;
+  if(now-r.people[stale].seen>30000){r.phase="over";r.g.winner=1-stale;r.reason="Disconnect";r.pause=0}
+  return
+ }
+ if(r.pause){r.last+=now-r.pause;r.start+=now-r.pause;r.pause=0}
+ if(now<r.start)return;
+ r.phase="fight";
+ let steps=Math.min(60,Math.floor((now-r.last)*.03));
+ for(let j=0;j<steps;j++){
+  r.last+=1000/30;
+  let inputs=r.people.map(p=>{
+   let u={...p.cmd,key:-1};
+   if(r.last-p.seen>500)u=idle();
+   while(p.pending.length&&p.pending[0].at<=r.last){
+     let c=p.pending.shift();p.cmd={x:c.x,z:c.z,lift:c.lift,run:c.run,aim:c.aim,held:c.held,key:-1};u={...p.cmd,key:c.key};
+     if(c.key>=0)break
+   }
+   return u
+  });
+  step(r.g,inputs);
+  if(r.g.winner!==null){r.phase='over';break}
+ }
+}
+function view(r,i,now){
+ return {best:r.best,code:r.code,me:i,phase:r.phase,reason:r.reason,remaining:Math.max(0,r.start-now)||0,paused:!!r.pause,people:r.people.map(p=>({name:p.name,kind:p.kind,ready:p.ready})),game:r.g,ack:r.people[i].seq,action:r.people[i].action}
+}
+async function handle(db,m,ping){
+ await prepare(db);
+ let now=Date.now(),code=String(m.code||'').toUpperCase(),queue=m.op==='find';
+ if(queue||m.op==='create'){
+ await db.prepare('DELETE FROM duels_v5 WHERE updated<?').bind(now-3600000).run();
+ for(let attempt=0;attempt<4;attempt++){
+   if(queue){let match=await db.prepare("SELECT code FROM duels_v5 WHERE queue=1 AND json_extract(body,'$.best')=? AND updated>? ORDER BY updated LIMIT 1").bind(+(m.best!==false),now-15000).first();if(match){code=match.code;break}}
+   code=session().replaceAll('-','').slice(0,8).toUpperCase();
+   let p=seat(m,now),r={best:m.best!==false,code,people:[p],phase:'lobby'};
+   let ins=await db.prepare("INSERT OR IGNORE INTO duels_v5(code,rev,queue,updated,body) SELECT ?,1,?,?,? WHERE ?=0 OR NOT EXISTS(SELECT 1 FROM duels_v5 WHERE queue=1 AND json_extract(body,'$.best')=? AND updated>?)").bind(code,+queue,now,JSON.stringify(r),+queue,+r.best,now-15000).run();
+   if(ins.meta.changes)return {...view(r,0,now),token:p.token}
+ }
+ }
+ if(!/^[0-9A-F]{8}$/.test(code))return {error:'Enter an eight-character room code'};
+ if(m.op!=='join'&&!queue){
+  const tok=typeof m.token==='string'?m.token:'';
+  if(!tok)return {error:"Session expired"};
+  const packet=JSON.stringify({op:m.op,key:m.key,kind:m.kind,skip:m.skip===true,lift:clip(m.lift),x:clip(m.x),z:clip(m.z),run:m.run===true,aim:clip(m.aim),held:m.held===true,seq:m.seq,action:m.action,ping});
+  // Each authenticated seat owns a single inbox. Commit simulation snapshots
+  // separately so that a faster writer can also consume its rival's commands.
+  let row=await db.prepare(`UPDATE duels_v5 SET
+    box0=CASE WHEN json_extract(body,'$.people[0].token')=? THEN ? ELSE box0 END,
+    box1=CASE WHEN json_extract(body,'$.people[1].token')=? THEN ? ELSE box1 END
+    WHERE code=? AND (json_extract(body,'$.people[0].token')=? OR json_extract(body,'$.people[1].token')=?)
+    RETURNING rev,body,updated,queue,box0,box1`).bind(tok,packet,tok,packet,code,tok,tok).first();
+  if(!row)return {error:"Session expired"};
+  for(let pass=0;pass<3;pass++){
+   let r=JSON.parse(row.body),i=r.people.findIndex(p=>p.token===tok);
+   if(i<0)return {error:'Session expired'};
+   now=Math.max(Date.now(),row.updated);
+   if(now-row.updated>3600000)return {error:"Room expired"};
+   if(m.op==='leave'&&r.people.length===1){
+     let d=await db.prepare('DELETE FROM duels_v5 WHERE code=? AND rev=?').bind(code,row.rev).run();
+     if(d.meta.changes)return {left:true}
+   }
+   advance(r,now);
+   for(let j=0;j<r.people.length;j++){
+     const p=r.people[j],msg=JSON.parse(row['box'+j]||'null');
+     if(!msg||msg.op!=='leave'&&(!Number.isSafeInteger(msg.seq)||msg.seq<=p.seq))continue;
+     if(msg.op==='leave'){
+       if(r.phase!=='over'){r.g??=duel(r.people.map(t=>t.kind));r.g.winner=1-j}
+       r.phase='over';r.reason='Opponent left';r.pause=0;continue
+     }
+     p.seen=now;p.seq=msg.seq;
+     if(r.phase==='intro'&&msg.skip){p.skip=true;if(r.people.every(v=>v.skip)&&r.start>now+350)r.start=r.last=now+350}
+     if(r.phase==='lobby'&&msg.op==='select'){p.kind=+(msg.kind===1);p.ready=false}
+     if(msg.op==='ready'&&(r.phase==='lobby'||r.phase==='over'&&!r.reason))p.ready=true;
+     if(r.phase==='fight'&&!r.pause&&msg.op==='input'){
+       let key=-1;
+       if(Number.isInteger(msg.key)&&msg.key>=0&&msg.key<=8&&Number.isSafeInteger(msg.action)&&msg.action>p.action){key=msg.key;p.action=msg.action}
+       if(msg.ping)p.ping=msg.ping;
+       const delay=Math.max(0,Math.min(90,((r.people[1-j].ping||0)-(p.ping||0))/2));
+       if(p.pending.length<8)p.pending.push({x:msg.x,z:msg.z,lift:msg.lift,run:msg.run,aim:msg.aim,held:msg.held,key,at:now+40+delay})
+     }
+   }
+   if(!r.reason&&r.people.length===2&&r.people.every(t=>t.ready))begin(r,now);
+   const done=await db.prepare('UPDATE duels_v5 SET rev=rev+1,body=?,updated=? WHERE code=? AND rev=?').bind(JSON.stringify(r),now,code,row.rev).run();
+   if(done.meta.changes)return view(r,i,now);
+   row=await db.prepare('SELECT * FROM duels_v5 WHERE code=?').bind(code).first();
+   if(!row)return {error:'Room expired'};
+   const current=JSON.parse(row.body);
+   if(m.op==='input'||current.people[i].seq>=m.seq||current.reason)return view(current,i,Date.now())
+  }
+  return {retry:true}
+ }
+ for(let attempt=0;attempt<6;attempt++){
+  let row=await db.prepare('SELECT rev,body,updated FROM duels_v5 WHERE code=?').bind(code).first();
+  if(!row||Date.now()-row.updated>3600000)return {error:'Room expired'};
+  let r=JSON.parse(row.body);
+  if(r.people.length!==1||r.phase!=='lobby')return queue?{retry:true}:{error:'Room full or closed'};
+  let p=seat(m,Date.now());r.people.push(p);
+  let result=await db.prepare('UPDATE duels_v5 SET rev=rev+1,body=?,updated=?,queue=0 WHERE code=? AND rev=?').bind(JSON.stringify(r),Date.now(),code,row.rev).run();
+  if(result.meta.changes)return {...view(r,1,Date.now()),token:p.token}
+ }
+ return {retry:true}
+}
+async function rpc(env,m,ping=0){
+ if(!m||typeof m!=='object')return {error:"Invalid request"};
+ try{return await handle(env.DB,m,ping)}catch(e){console.error(String(e));return {error:"Arena service unavailable"}}
+}
+export default {async fetch(req,env){
+ const u=new URL(req.url);
+ if(u.pathname==='/arena'){
+   if(req.headers.get('Origin')&&req.headers.get('Origin')!==u.origin)return new Response('Origin',{status:403});
+   if(req.headers.get('Upgrade')?.toLowerCase()==='websocket'){
+    const [client,server]=Object.values(new WebSocketPair());server.accept();
+    let busy=false,probe="",sent=0,ping=0;
+    server.addEventListener('message',async e=>{
+      if(typeof e.data!=='string'||e.data.length>1024)return;
+      let msg;try{msg=JSON.parse(e.data)}catch{return}
+      if(msg?.pong){if(probe&&msg.pong===probe){let elapsed=Math.max(1,Date.now()-sent);ping=ping?Math.min(elapsed,ping+2):Math.min(elapsed,600);probe=""}return}
+      if(busy)return;
+      busy=true;try{let reply=await rpc(env,msg,ping);reply.echo=msg.seq;if(Date.now()-sent>2500){probe=session();sent=Date.now();reply.probe=probe}server.send(JSON.stringify(reply))}catch{server.close()}finally{busy=false}
+    });
+    return new Response(null,{status:101,webSocket:client})
+   }
+   if(req.method==='POST'){
+    const data=await req.text();if(data.length>1024)return new Response('Oversize',{status:413});
+    try{return Response.json(await rpc(env,JSON.parse(data)),{headers:{'Cache-Control':'no-store'}})}catch{return new Response('Invalid',{status:400})}
+   }
+ }
+ if(u.pathname==='/')return new Response(HTML,{headers:{'content-type':'text/html;charset=UTF-8','cache-control':'no-store','referrer-policy':'no-referrer'}});
+ return new Response('Not found',{status:404})
+}}
