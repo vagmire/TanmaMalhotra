@@ -10,7 +10,7 @@ function cueAlive(t,e){
  return t-e.t<=18||t-e.t<=45&&(e.k===1||e.k===5||e.k===11||e.k===12)
 }
 function fighter(i,kind,offset=0){
- return {kind,x:i?5:-5,z:i?offset:-offset,y:0,vx:0,vz:0,angle:i?-Math.PI/2:Math.PI/2,hp:100,energy:100,stamina:100,flight:false,height:3.7,dive:0,exposed:false,chain:[],inv:0,hit:0,attack:0,cast:0,jet:0,dash:0,lock:0,wind:0,cd:Array(8).fill(0)}
+ return {kind,x:i?5:-5,z:i?offset:-offset,y:0,vx:0,vz:0,angle:i?-Math.PI/2:Math.PI/2,hp:100,energy:100,stamina:100,flight:false,afloat:false,height:3.7,dive:0,exposed:false,chain:[],inv:0,hit:0,attack:0,cast:0,jet:0,dash:0,lock:0,wind:0,cd:Array(8).fill(0)}
 }
 function pools(){return [-1,1].map(i=>({x:5*i,z:7.55*i,type:'lake',r:5.68,life:999999}))}
 function lake(g,p){return g.zones.find(a=>a.type==='lake'&&dist(a,p)<a.r-.7)}
@@ -94,8 +94,27 @@ function step(g,inputs){
    p.chain.length=p.cut=p.wind=p.jet=p.lock=p.buffer=0;event(i,7)
   }
   if(p.flight)p.height=Math.max(1.6,Math.min(7,p.height+clip(u.lift)*.15));
-  p.swim=!!(water&&p.kind);p.y+=((p.flight?p.height:p.dive?-1.6:p.swim?-.55:0)-p.y)*.22;
-  const speed=(p.flight?9:p.dive?11:p.swim?9.7:7.5)*(p.wind?.46:p.jet?.78:1);
+  // Vulkar keeps his head and folded wing tips above water. Resolve
+  // contact on the simulation clock, including knockback and air landings.
+  const floating=!p.kind&&!p.flight&&!!water,wasWet=p.afloat||p.swim;
+  const air=p.y>.11;
+  p.swim=!!(water&&p.kind);
+  const floor=p.dive?-1.6:p.swim?-.55:floating?-1.02:0;
+  if(!p.kind&&!p.flight&&air&&water){
+   // A descending dragon gains momentum then brakes with the wings.
+   p.sink=Math.min(.72,(p.sink||.13)+.065);
+   p.y=Math.max(-.53,p.y-p.sink)
+  }else{
+   p.sink=0;
+   p.y+=((p.flight?p.height:floor)-p.y)*.22
+  }
+  p.afloat=!!(floating&&p.y<=.11);
+  if(!wasWet&&(p.afloat||p.swim)||air&&!p.flight&&p.y<=.11){
+   p.touch=g.t;p.splash=p.afloat||p.swim?air?2:1:0
+  }else if(wasWet&&!p.afloat&&!p.swim){
+   p.touch=g.t;p.splash=3
+  }
+  const speed=(p.flight?9:p.dive?11:p.swim?9.7:p.afloat?5.8:7.5)*(p.wind?.46:p.jet?.78:1);
   p.vx+=(x*speed-p.vx)*.36;p.vz+=(z*speed-p.vz)*.36;
   if(p.dash){p.vx=p.dx*(12+3*p.dash);p.vz=p.dz*(12+3*p.dash);p.dash--}
   p.x+=p.vx/30;p.z+=p.vz/30;
@@ -162,7 +181,13 @@ function step(g,inputs){
  });
  for(let i=0;i<2;i++){
   const p=P[i],q=P[1-i],u=inputs[i],d=dist(p,q);
-  p.swim=!!(p.kind&&lake(g,p));
+  const pool=lake(g,p);
+  const wetBefore=p.swim||p.afloat;
+  p.swim=!!(p.kind&&pool);
+  p.afloat=!!(!p.kind&&!p.flight&&p.y<=.11&&pool);
+  if(wetBefore!==(p.swim||p.afloat)){
+    p.touch=g.t;p.splash=wetBefore?3:1
+  }
   if(!hidden(q)&&!g.zones.some(a=>a.type==='steam'&&dist(a,q)<a.r))p.angle=Math.atan2(q.x-p.x,q.z-p.z);
   p.aim=p.angle+clip(u.aim)*Math.PI;
   if(p.cut&&!--p.cut){event(i,2);if(d<cutReach&&Math.abs(p.y-q.y)<3.6&&coverDistance(g,p,q)>d&&Math.cos(p.dir-Math.atan2(q.x-p.x,q.z-p.z))>.39)hit(i,p.kind?18:20,19)}

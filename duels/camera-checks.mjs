@@ -56,7 +56,7 @@ try{
  for(const size of [{width:844,height:390},{width:390,height:844},{width:1024,height:768},{width:568,height:320},{width:1366,height:768}]){
    await page.setViewportSize(size);await page.evaluate(()=>window.dispatchEvent(new Event('resize')))
    const a=await scene(),b=await scene(1)
-   assert(a.eye.every((v,i)=>Math.abs(v-b.eye[i])<1e-8));assert(a.size===1.21&&b.size===a.size)
+   assert(a.eye.every((v,i)=>Math.abs(v-b.eye[i])<1e-8));assert(a.size===1.03&&b.size===a.size)
    assert(Math.abs(a.me[0]-a.rival[0])>.3)
    for(const full of [false,true]){
      if(full)await page.keyboard.press('v')
@@ -103,6 +103,9 @@ try{
  const move=await tick(5)
  assert(move.free&&Math.abs(move.aim)>.4&&move.marker&&move.rim)
  assert(Math.abs(move.heading)<.001)
+ await page.keyboard.press('v');const carried=await tick(2)
+ assert(Math.abs(carried.aim-move.aim)<.01,'free aim changed on duel camera switch')
+ await page.keyboard.press('v');assert(Math.abs((await tick(2)).aim-move.aim)<.01,'free aim changed on map camera switch')
  await page.mouse.wheel(0,300);await page.waitForTimeout(150)
  const zoomed=await tick(4)
  assert(zoomed.zoom>1.1&&zoomed.rim)

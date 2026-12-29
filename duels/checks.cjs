@@ -141,3 +141,24 @@ run(53);assert.equal(g.left,0);run(1);assert.equal(g.left,2250);assert(!g.timedO
 run(1,1);run(2249);assert.equal(g.winner,0);assert.deepEqual(g.history,[0,0]);
 start(0,false);run(2249);q.hp=4;run(1,0);assert(!g.timedOut);assert.equal(g.winner,0);
 console.log('PASS combat, input queue, dodge vector, beam width, diving attacks, tall wave, clock and scoring')
+// A deep landing is a buoyant contact, never a walk on the lake bed.
+// Mirror seats and both lagoons, including a full height aerial approach.
+for(const seat of [0,1])for(const sign of [1,-1]){
+ g=duel(seat?[1,0]:[0,1],false);
+ p=g.players[seat];q=g.players[1-seat];
+ Object.assign(p,{x:sign*5,z:sign*7.55,height:7,y:7,flight:true});q.x=-p.x;
+ const frame=(k=-1,x=0,z=0)=>{let u=[cmd(),cmd()];u[seat]=cmd(k,{x,z});step(g,u)};
+ frame();assert(!p.afloat&&p.y===7);
+ frame(3);assert(!p.flight&&!p.afloat&&p.y>5);
+ for(let i=0;i<29;i++)frame();
+ assert(p.afloat&&!p.dive&&!p.swim&&p.y<-.95&&p.y>=-1.03&&p.splash===2);
+ const stamp=p.touch;frame(1);assert(g.shots.length===1&&p.touch===stamp);
+ frame(3);for(let i=0;i<24;i++)frame();
+ assert(p.flight&&!p.afloat&&p.y>6.8&&p.splash===3);
+ frame(3);for(let i=0;i<28;i++)frame();
+ for(let i=0;i<58;i++)frame(-1,0,-sign);
+ assert(!p.afloat&&!lake(g,p)&&Math.abs(p.y)<.02);
+}
+start();p.z=-2.5;run(1,7,0,-1);
+assert(p.afloat&&!p.flight&&p.splash===1);run(22);assert(p.y<-.95);
+console.log('PASS high landings, takeoff, firing afloat, banks and directional water entry in both seats')

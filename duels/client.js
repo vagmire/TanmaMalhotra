@@ -111,7 +111,7 @@ function lens(fov,near){
 function arenaShot(now,dt,set){
  const aspect=camera.aspect,vertical=aspect<1.01;
  const fresh=rig.fresh,k=fresh?1:1-Math.exp(-12*dt);
- if(fresh)rig.bearing=set[seatNo].angle;
+ if(fresh&&!manualView())rig.bearing=set[seatNo].angle;
  rig.heading=wrapAngle(rig.heading+k*wrapAngle(orbit-rig.heading));
  const base=clampView(.565+(.32*(1.85-aspect)),.5,.91);
  rig.tilt+=k*(clampView((vertical?1.06:base)+pitch,.47,1.44)-rig.tilt);
@@ -161,7 +161,7 @@ function fightShot(dt,set){
  // obliqueness when one fighter starts crossing the other in depth.
  const before=rig.heading,step=error*smooth(8);
  rig.heading=wrapAngle(rig.heading+(fresh?error:clip(step,dt*3.6)));
- if(fresh)rig.bearing=set[seatNo].angle;
+ if(fresh&&!manualView())rig.bearing=set[seatNo].angle;
  const across=dx*Math.cos(rig.heading)-dz*Math.sin(rig.heading);
  if(gap>2&&Math.abs(across)<gap*.66){
    rig.heading=wrapAngle(axis+Math.round((rig.heading-axis)/pi)*pi+
@@ -182,7 +182,7 @@ function fightShot(dt,set){
  const sn=Math.sin(rig.tilt),cs=Math.cos(rig.tilt);
  const distance=27+Math.max(0,gap-12)*.55;
  const mid=shot.mid;
- mid.lerp(V((a.x+b.x)*.5,(a.y+b.y)*.5+2.55,(a.z+b.z)*.5),smooth(16));
+ mid.lerp(V((a.x+b.x)*.5,(a.y+b.y)*.5+2.26,(a.z+b.z)*.5),smooth(16));
  const top=tall?.175:clampView(56/innerHeight,.096,.197);
  const bottom=tall?.72:aspect<1.54?.79:.858;
  const left=tall?.035:aspect<1.54?.086:.127,right=tall?.965:aspect<1.54?.826:.772;
@@ -209,6 +209,9 @@ function fightShot(dt,set){
 }
 function lineOfSight(){
  for(const sector of sentinels){
+   if(sector.userData.wood&&sector.position.x*Math.sin(rig.heading)+sector.position.z*Math.cos(rig.heading)>(mapView?6:10)){
+     sector.visible=false;continue
+   }
    const x=sector.position.x-camera.position.x,z=sector.position.z-camera.position.z;
    const radius=sector.userData.viewRadius||2.5;
    sector.visible=!actors.some(({pos})=>{
@@ -670,7 +673,7 @@ function motionSound(now){
  }else entry=-1;
  if(playing&&now>footAt&&(p.flight||Math.hypot(p.vx,p.vz)>2)){
    footAt=now+(p.flight?630:365);
-   tone(p.swim?340:p.flight?106:82,p.swim?178:38,p.flight?.31:.115,'triangle',.047);
+   tone(p.swim||p.afloat?340:p.flight?106:82,p.swim||p.afloat?178:38,p.flight?.31:.115,'triangle',.047);
  }
 }
 let hiss;
@@ -717,7 +720,7 @@ function display(){
   fillMeter(hp,p.hp);fillMeter(st,p.stamina);fillMeter(ep,p.energy)
  }
  const b=round.players[seatNo],water=b.kind&&!b.dive&&lake(round,b);
- const mobility=b.kind?(b.dive?'Surface':water?'Dive':'Swim'):b.flight?'Land':'Fly';
+ const mobility=b.kind?(b.dive?'Surface':water?'Dive':'To water'):b.flight?'Land':'Fly';
  for(const action of hudActions){
   const {k,el,name,icon,clock}=action;
   const label=k===3?mobility:hudLabels[b.kind][k];
@@ -744,7 +747,7 @@ for(let j=0;j<2;j++){
 }
 function clearFX(){
  for(const id of ['call0','call1'])$(id).hidden=true;
- for(const b of duo.flat()){b.age=b.impact=10;b.duration=b.sustain=b.roll=b.paddle=b.air=b.stridePhase=b.stroke=0;b.streamCall=-Infinity;b.launches?.clear();}for(let e of effects)scene.remove(e.o);effects.length=0}
+ for(const b of duo.flat()){b.age=b.impact=b.shoreAge=10;b.contactTick=b.shorePoint=null;b.swim=b.afloat=false;b.turn=b.drift=b.grip=b.wade=b.lastFacing=b.wonTime=b.defeatTime=b.launchLift=b.airKick=0;b.duration=b.sustain=b.roll=b.paddle=b.air=b.stridePhase=b.stroke=0;b.streamCall=-Infinity;b.launches?.clear();}for(let e of effects)scene.remove(e.o);effects.length=0}
 // Interpolate both poses first. Resolve collision constraints on the pair
 // together so two simultaneous predictions cannot borrow the same gap.
 function sampleLocations(set,now,dt){
@@ -764,7 +767,7 @@ function sampleLocations(set,now,dt){
      const lag=clampView((now-latest+rtt*.45)/1000,0,.23);
      if(i===seatNo){
        const u=input(),r=Math.max(1,Math.hypot(u.x,u.z));
-       const speed=(p.flight?9:p.swim?9.7:7.5)*(p.wind?.46:p.jet?.78:1);
+       const speed=(p.flight?9:p.swim?9.7:p.afloat?5.8:7.5)*(p.wind?.46:p.jet?.78:1);
        dest.x+=u.x/r*speed*lag;dest.z+=u.z/r*speed*lag
      }else{
        dest.x+=clip(p.vx,10)*lag;dest.z+=clip(p.vz,10)*lag
@@ -856,7 +859,7 @@ function frame(now){
  const closing=state?.phase==='over'&&round&&round.winner<2&&round.t>0&&now-finishAt<950;
  const overview=round&&(state.phase==='fight'||state.phase==='intro'||state.phase==='over'&&round.winner===2||closing);
  // World-space body size stays fixed during a duel. The lens frames the pair.
- const fighterScale=1.21;
+ const fighterScale=1.03;
  const locations=sampleLocations(set,now,delta);
  for(let i=0;i<2;i++){
  let p=set[i],b=actors[i],other=duo[i][1-p.kind];
@@ -868,6 +871,20 @@ function frame(now){
  b.pos.copy(dest);
  const face=round?(p.cut||p.wind?p.dir:p.aim??p.angle):(i?-1:1)*(pick===i?.77:.98);
  const turnAngle=face-b.g.rotation.y;
+ b.turn=snap?0:T.MathUtils.lerp(b.turn||0,clip(wrapAngle(turnAngle)*2.2),1-Math.exp(-delta*10));
+ b.shoreAge=(b.shoreAge??10)+delta;
+ b.afloat=!!p.afloat;
+ if(round&&p.touch!=null&&p.touch!==b.contactTick){
+   b.contactTick=p.touch;
+   const latency=(round.t-p.touch)/30;
+   if(latency<.64&&playing&&!round.rest){
+     b.shoreAge=Math.min(.21,latency);b.shorePoint=V(p.x,.10,p.z);
+     b.splash=p.splash;
+     if(p.splash)textureAudio(true,p.splash===2);
+     else tone(105,41,.2,'triangle',.11);
+     if(p.splash===2&&seatNo===i)feedback('Wing stroke · Fly to lift off')
+   }
+ }
  b.g.rotation.y+=Math.atan2(Math.sin(turnAngle),Math.cos(turnAngle))*(snap||!round?1:1-Math.exp(-delta*25));
  b.v.set(p.vx,0,p.vz);
  Object.assign(b,{hp:p.hp,hit:p.hit/30,attack:p.attack/30,flying:p.flight||state?.phase==="intro"&&!p.kind&&dest.y>.4,cast:p.cast/30,inv:p.inv/10});
@@ -879,8 +896,8 @@ function frame(now){
  if(p.dive)b.halo.visible=b.shade.visible=false;
  if(!round)b.g.rotation.y+=.15*Math.sin(time*.93+i);
 
- let w=ripple[i];w.visible=!!round&&!!p.kind&&!!lake(round,p);w.position.set(b.pos.x,.065,b.pos.z);w.scale.setScalar((p.dive?1.3:1)+.12*Math.sin(time*7));
- if(p.kind&&round&&lake(round,p)&&Math.hypot(p.vx,p.vz)>2)burst(w.position,b.glow,1,1.7)
+ let w=ripple[i];w.visible=!!round&&(p.swim||p.afloat||p.dive)&&!!lake(round,p);w.position.set(b.pos.x,.065,b.pos.z);w.scale.setScalar((p.dive?1.3:1)+.12*Math.sin(time*7));
+ if((p.swim||p.afloat)&&!p.dive&&round&&Math.hypot(p.vx,p.vz)>2&&now>(b.sprayAt||0)){burst(w.position,ice,1,2.1);b.sprayAt=now+83}
  }
  snap=false;
  if(round){
