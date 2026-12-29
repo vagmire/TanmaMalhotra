@@ -71,153 +71,209 @@ catch{const c=document.createElement("canvas");renderer=softwareRenderer(c,c.get
     sun(0xffe0cd, 2, 3, 7, 1.25);
     sun(0xffc29b, -6, 9, 4, 2.1);
     sun(0x94dfff, 5, 4, -4, 3);
-    const sky = obj(
-      scene,
-      new T.SphereGeometry(110, 24, 12),
-      new T.ShaderMaterial({
-        side: T.BackSide,
-        vertexShader:
-          "varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
-        fragmentShader:
-          "varying vec3 v;void main(){vec3 d=normalize(v);float h=smoothstep(-.06,.38,d.y);vec3 col=mix(mix(vec3(.99,.38,.19),vec3(.25,.65,.88),smoothstep(-.6,.6,d.x)),vec3(.055,.047,.17),pow(h,.7));float r=length(d-vec3(0.,.065,-.998));col+=vec3(1.,.66,.37)*(.06/(r+.01));col=mix(vec3(.16,.09,.2),col,smoothstep(.073,.078,r));gl_FragColor=vec4(col,1.);}",
-      }),
-    );
-    const basalt = mat(0x27263b),
-
-      gold = light(0xffcf84),
-      ice = light(0x66eeff),
-      hot = light(0xff6626),
-      dark = mat(0x101326);
-    // A continuous outer contour keeps all camera headings inside the
-    // skyline, even when the player zooms out at the edge of the arena.
-    const sentinels=[];
-    for(let layer=0;layer<2;layer++){
-      const count=113,points=[],colors=[],ids=[];
-      for(let j=0;j<count;j++){
-        const angle=tau*j/count,s=Math.sin(angle),c=Math.cos(angle);
-        const radius=50+layer*21+4*rnd();
-        const h=3+layer*6+Math.pow(rnd(),2)*9+3*Math.cos(7*angle+layer);
-        const tone=new T.Color(layer?0x74638d:0x34304d).lerp(new T.Color(s>0?0x4278a0:0x995363),.12+rnd()*.48);
-        const n=j*3,k=(n+3)%(count*3);
-        points.push(s*radius,-10,c*radius,s*(radius+3),h*.46,c*(radius+3),s*(radius+6),h,c*(radius+6));
-        for(const light of [.26,.63,1])colors.push(tone.r*light,tone.g*light,tone.b*light);
-        ids.push(n,n+1,k,k,n+1,k+1,n+1,n+2,k+1,k+1,n+2,k+2)
-      }
-      const geo=new T.BufferGeometry();
-      geo.setAttribute('position',new T.Float32BufferAttribute(points,3));
-      geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));
-      geo.setIndex(ids);obj(scene,geo,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide}))
-    }
-    const disk = (r, h, y, m) => obj(scene, new T.CylinderGeometry(r, r + 0.1, h, 80), m, 0, y - h / 2, 0);
-    // Cut an opening into every floor layer for the local swimmer. Keeping
-    // the hole and water tied to the same zone avoids fake x-ray overlays.
-    const basin={value:V(0,0,-1)};
-    function floorPaint(color){
-      const m=light(color);m.userData.ground=true;
-      m.onBeforeCompile=shader=>{
-        shader.uniforms.basin=basin;
-        shader.vertexShader='varying vec2 floorXZ;\n'+shader.vertexShader.replace('#include <begin_vertex>',
-          '#include <begin_vertex>\nfloorXZ=(modelMatrix*vec4(position,1.)).xz;');
-        shader.fragmentShader='uniform vec3 basin;varying vec2 floorXZ;\n'+shader.fragmentShader.replace('#include <clipping_planes_fragment>',
-          'vec2 off=floorXZ-basin.xy;if(dot(off,off)<basin.z)discard;');
-      };
-      return m
-    }
-    // Below the ring, the caldera and lagoon meet along the north/south seam.
-    const chasm=new T.ShaderMaterial({
-      uniforms:{clock:{value:0}},
-      vertexShader:'varying vec2 xz;void main(){xz=position.xz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-      fragmentShader:`varying vec2 xz;uniform float clock;
-      void main(){
-        float d=length(xz),s=smoothstep(-11.,11.,xz.x);
-        float wave=sin(2.*d-.7*clock+sin(.62*xz.y+clock*.33))*.5+.5;
-        float band=exp(-abs(d-20.5)*.25);
-        float pulse=pow(wave,10.)*band;
-        vec3 colour=mix(vec3(.18,.069,.132),vec3(.04,.125,.23),s);
-        vec3 element=mix(vec3(.78,.23,.046),vec3(.03,.56,.8),s);
-        colour+=element*(band*.48+pulse*.41)*(.64+.36*sin(xz.x*.7+xz.y));
-        colour=mix(colour,vec3(.088,.069,.159),smoothstep(32.,61.,d));
-        gl_FragColor=vec4(colour,1.);
+    const sky = obj(scene,new T.SphereGeometry(119,24,12),new T.ShaderMaterial({
+      side:T.BackSide,depthWrite:false,
+      vertexShader:'varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+      fragmentShader:`varying vec3 v;void main(){
+       vec3 d=normalize(v);
+       vec3 col=mix(vec3(.97,.96,.77),vec3(.21,.67,.96),smoothstep(-.14,.28,d.y));
+       col+=vec3(.98,.76,.39)*pow(max(0.,dot(d,normalize(vec3(-.45,.23,-.9)))),32.);
+       gl_FragColor=vec4(col,1.);
       }`
-    });
-    chasm.userData.ground=true;
-    disk(110,.4,-4.5,chasm);
-    // The surrounding stepped rocks are below the playable surface.
-    const rimStone=light(0x27253a),rimLight=light(0x44314c),outcrop=new T.OctahedronGeometry();
-    for(let j=0;j<110;j++){
-      const a=tau*j/110,far=j%4===0,r=far?30+rnd()*13:20+rnd()*6;
-      const h=far?2+rnd()*4:.8+2.8*rnd();
-      const o=ell(scene,j%5?rimStone:rimLight,Math.sin(a)*r,-4.35,Math.cos(a)*r,far?5:1.4,h,far?5:1.6,outcrop);
-      o.rotation.y=-a;o.rotation.z=.13*Math.sin(j*17)
+    }));
+    const basalt=mat(0x607470),gold=light(0xffcf84),ice=light(0x66eeff),hot=light(0xff6626),dark=mat(0x101326);
+    const sentinels=[],basin={value:V(0,0,-1)},secondLake={value:V(0,0,-1)};
+    function ring(g,r,w,m,y){
+      const o=obj(g,new T.RingGeometry(r-w,r,64),m,0,y,0);o.rotation.x=-pi/2;return o
     }
-    for(let j=0;j<64;j++){
-      const a=tau*j/64,r=17.84,x=Math.sin(a),z=Math.cos(a);
-      ell(scene,x<0?hot:ice,r*x,-.55,r*z,.77,.072,.24,box).rotation.y=a
-    }
-
-    disk(18,4.5,-.08,floorPaint(0x27263b));
-    function ring(g, r, w, m, y) {
-      let o = obj(g, new T.RingGeometry(r - w, r, 96), m, 0, y, 0);
-      o.rotation.x = -pi / 2;
-      return o;
-    }
-    const stone = [0x393448, 0x433b52, 0x34364e, 0x43384b].map(floorPaint);
-    for (let j = 0; j < 9; j++)
-      for (let i = 0, n = 8 * (j + 1); i < n; i++) {
-        let o = obj(
-          scene,
-          new T.RingGeometry(j * 2 + 0.025, j * 2 + 1.99, 2, 1, (tau * i) / n + 0.003, tau / n - 0.006),
-          stone[Math.floor(rnd() * 4)],
-        );
-        o.rotation.x = -pi / 2;
+    // Paint in world coordinates once. Both rendering paths sample this
+    // same atlas, so shorelines and the playable meadow end in the same place.
+    const meadow=(()=>{
+      const map=document.createElement('canvas'),N=1024,span=64;
+      map.width=map.height=N;
+      const c=map.getContext('2d',{willReadFrequently:true});
+      c.setTransform(N/span,0,0,N/span,N/2,N/2);
+      function oval(x,z,w,d,f,a=0){
+        c.fillStyle=f;c.beginPath();c.ellipse(x,z,w,d,a,0,tau);c.fill()
       }
-    const floorGold=floorPaint(0xffcf84);
-    for (let r of [1.9, 2.04, 7.94, 14.93, 15.06, 17.7]) ring(scene, r, 0.036, floorGold, 0.02);
-    for (let i = 0; i < 48; i++) {
-      let a = (i * tau) / 48,
-        x = Math.sin(a),
-        z = Math.cos(a),
-        m = x < 0 ? hot : ice;
-      ell(scene, m, x * 16.35, 0.025, z * 16.35, 0.055, 0.018, i % 3 ? 0.13 : 0.32, box).rotation.y = a;
-      if (i % 3 === 0 && z < -0.12 && Math.abs(x) > 0.15) {
-        let h = 2 + rnd() * 3;
-        const tower=group(scene,20*x,0,20*z);sentinels.push(tower);
-        ell(tower,basalt,0,h*.5-3,0,.73,h*.5+2,.73,box).rotation.y=a;
-        ell(tower,m,0,h-1,0,.75,.06,.75,box).rotation.y=a;
-        ell(tower,m,0,h,0,.28,.76,.28,new T.OctahedronGeometry());
-        batch(tower)
-      }
-    }
-    // Merge rigid surfaces in local space. Keep every joint independent.
-    function batch(g, staticOnly = false) {
-      const bins = new Map();
-      for (let child of g.children.slice()) {
-        if (!staticOnly && child.isGroup) batch(child);
-        if (!child.isMesh || child === sky) continue;
-        let bin = bins.get(child.material) || [];
-        bin.push(child);
-        bins.set(child.material, bin);
-      }
-      for (let [material, objects] of bins) {
-        if (objects.length < 2) continue;
-        const pos = [],
-          normal = [];
-        for (let o of objects) {
-          o.updateMatrix();
-          let geo = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
-          geo.applyMatrix4(o.matrix);
-          pos.push(...geo.attributes.position.array);
-          normal.push(...geo.attributes.normal.array);
-          g.remove(o);
-          geo.dispose();
+      function blob(x,z,w,d,q,f){
+        c.fillStyle=f;c.beginPath();
+        for(let j=0;j<=80;j++){
+          const a=tau*j/80,r=1+.029*Math.sin(5*a+q)+.04*Math.cos(3*a-q)+.022*Math.cos(9*a+q)+.01*Math.sin(16*a);
+          c.lineTo(x+Math.cos(a)*r*w,z+Math.sin(a)*r*d)
         }
-        const result = new T.BufferGeometry();
-        result.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
-        result.setAttribute("normal", new T.Float32BufferAttribute(normal, 3));
-        obj(g, result, material);
+        c.closePath();c.fill()
       }
+      const base=c.createRadialGradient(-2,-3,1,0,0,23);
+      ['#d7dc79','#c1dc6d','#84bb60','#4c9b60','#287b62','#216657'].forEach((t,j)=>base.addColorStop(j/5,t));
+      c.fillStyle=base;c.fillRect(-32,-32,64,64);
+      for(let j=0;j<470;j++){
+        const x=rnd()*47-23,z=rnd()*47-23,w=.6+2.9*rnd();
+        blob(x,z,w,w*(.43+.53*rnd()),j,j%2?'#f1eb761e':'#175d5219')
+      }
+      // Worn sandstone and sunlit paths through the fighting ground.
+      for(let j=0;j<20;j++){
+        let a=tau*j/20,d=4.5+2*rnd();
+        blob(d*Math.cos(a),.65*d*Math.sin(a),2+rnd(),1+1.8*rnd(),j,'#d5c78674')
+      }
+      blob(.3,0,7.67,4.13,1.61,'#deb879');
+      blob(.2,-.22,7,3.6,2.12,'#e9c787');
+      for(let j=0;j<51;j++){
+        const t=j/51;oval(8*t-4,1.7*Math.sin(t*pi),.3+rnd(),.13+.76*rnd(),'#f8dc9680')
+      }
+      for(let j=0;j<3500;j++){
+        const x=rnd()*39-19.5,z=rnd()*39-19.5;
+        oval(x,z,.055+.39*rnd(),.02+.12*rnd(),j%3?'#2b493315':'#fff39630',rnd()*1.3-.7)
+      }
+      // A broken garland of wildflowers and tufts just outside the 15m limit.
+      for(let j=0;j<300;j++){
+        const a=j*2.4,d=15.3+1.8*rnd(),x=d*Math.cos(a),z=d*Math.sin(a);
+        oval(x,z,.67+rnd(),.31+rnd()*.73,'#0d6c5448',a)
+      }
+      for(let j=0;j<1750;j++){
+        const a=j*2.4,d=j<800?15.15+rnd()*1.52:6+rnd()*11,x=d*Math.cos(a),z=d*Math.sin(a);
+        if(Math.hypot(x,z*1.9)<8.2)continue;
+        const size=.09+rnd()*.2;
+        for(let k=-1;k<=1;k++)oval(x+k*size*.41,z,size*.24,size,k===1?'#a8ce5bbb':k?'#598c46ac':'#d8e96ba5',k*.66)
+        if(j%6===0){
+          const f=['#fff8e7','#ffd452','#fda68a','#fffdf0','#ffce66'][j%5];
+          for(let k=0;k<4;k++)oval(x+rnd()*.6,z+rnd()*.6,.064+rnd()*.071,.08,f)
+        }
+      }
+      for(const side of [-1,1]){
+        const x=5*side,z=7.55*side;
+        // The two cascades lead into coves that match the swimming zones.
+        c.save();c.scale(side,side);
+        const stream=new Path2D('M 5 11 C 2 15 8 15 4 21');
+        for(const [w,f] of [[4,'#427958'],[3.66,'#dbcba0'],[3.1,'#daf9e2'],[2.83,'#4fdace'],[1.97,'#1eafc3']]){
+          c.lineWidth=w;c.strokeStyle=f;c.stroke(stream)
+        }
+        c.restore();
+        for(const [r,f] of [[6.24,'#588f56'],[5.96,'#e2d896'],[5.74,'#fff7cb'],[5.58,'#d9f9db'],[5.41,'#71e4cc'],[5.1,'#3ac9bb'],[4.64,'#14abc0'],[3.97,'#168cba'],[2.98,'#1273a3']]){
+         blob(x,z,r,r,side,f)
+        }
+        for(let j=0;j<145;j++){
+          const a=tau*rnd(),r=Math.sqrt(rnd())*5;
+          oval(x+Math.cos(a)*r,z+Math.sin(a)*r,.08+rnd()*.56,.03+.06*rnd(),j%9?'#a0fffc4c':'#e4fffcc9',rnd()*.32-.16)
+        }
+        for(let j=0;j<28;j++){
+          const a=j*2.4,d=5.7+rnd()*.29,w=rnd()*.33+.13;
+          const px=x+Math.cos(a)*d,pz=z+Math.sin(a)*d;
+          oval(px,pz,w,w*.72,'#617463',a);oval(px-.03,pz-.08,w*.84,w*.59,'#a9b68c',a)
+        }
+      }
+      for(let j=0;j<73;j++){
+        const a=j*2.4,r=17+rnd()*4;oval(Math.cos(a)*r,Math.sin(a)*r,2+rnd(),1.44,'#124e4857',a)
+      }
+      const texture=new T.CanvasTexture(map);texture.flipY=false;
+      const pixels=new Uint32Array(c.getImageData(0,0,N,N).data.buffer);
+      return {texture,pixels}
+    })();
+    const fieldMaterial=new T.ShaderMaterial({
+     uniforms:{atlas:{value:meadow.texture},basin,secondLake,clock:{value:0}},
+     vertexShader:'varying vec2 coord; void main(){coord=vec2(position.x,-position.y);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+     fragmentShader:`uniform sampler2D atlas;uniform vec3 basin,secondLake;uniform float clock;varying vec2 coord;
+       void main(){
+        vec2 off=coord-basin.xy,off2=coord-secondLake.xy;
+        if(dot(off,off)<basin.z||dot(off2,off2)<secondLake.z)discard;
+        vec3 col=texture2D(atlas,.5+coord/64.).rgb;
+        if(col.b>col.r+.16&&col.b>.51){
+          float sparkle=sin(coord.y*12.+clock*2.7+sin(coord.x*2.))+cos(coord.x*4.-clock*1.6);
+          col+=vec3(.65,.56,.34)*smoothstep(1.78,1.96,sparkle);
+        }
+        gl_FragColor=vec4(col,1.);
+       }`
+    });
+    fieldMaterial.userData.ground=true;
+    obj(scene,new T.PlaneGeometry(64,64),fieldMaterial,0,-.015,0).rotation.x=-pi/2;
+    // Build coloured facets into one buffer per sector. A whole foreground
+    // grove can be culled without leaving pieces in front of a fighter.
+    function grove(parent,fn){
+      const xyz=[],rgb=[];
+      function facet(a,b,c,col){
+        xyz.push(...a,...b,...c);
+        for(let i=0;i<3;i++)rgb.push(col.r,col.g,col.b)
+      }
+      function shape(x,y,z,w,h,d,color,form=0){
+        const count=form===2?6:8,rim=[],base=new T.Color(color);
+        const offsets=form===2?[[1,-.52],[.001,1]]:form===1?[[.87,-1],[1,.45],[.68,1]]:[[.64,-.77],[1,-.1],[.81,.5],[.31,.95]];
+        const phase=rnd();
+        for(let r=0;r<offsets.length;r++){
+          const ring=[];
+          for(let j=0;j<count;j++){
+            const a=tau*j/count+phase+.14*r,s=offsets[r][0]*(.83+rnd()*.26);
+            ring.push([x+w*Math.sin(a)*s,y+h*(offsets[r][1]+rnd()*.12),z+d*Math.cos(a)*s])
+          }
+          if(r)for(let j=0;j<count;j++){
+           const k=(j+1)%count,l=.12*Math.cos(tau*j/count+phase)+.13*rnd();
+           const tone=base.clone().multiplyScalar((form===2?.8:.19+r*.243)+l);
+           facet(rim[j],ring[j],rim[k],tone);facet(ring[j],ring[k],rim[k],tone.clone().multiplyScalar(1.15))
+          }
+          rim.splice(0,rim.length,...ring)
+        }
+        if(form!==2)for(let j=0;j<count;j++)facet(rim[j],[x,y+h,z],rim[(j+1)%count],base.clone().multiplyScalar(1.28))
+      }
+      fn(shape,facet);
+      const geo=new T.BufferGeometry();
+      geo.setAttribute('position',new T.Float32BufferAttribute(xyz,3));
+      geo.setAttribute('color',new T.Float32BufferAttribute(rgb,3));
+      const m=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,fog:false});
+      m.userData.elementLight=true;
+      // The static groves have baked vertex colours and no changing lights.
+      geo.userData.landscape=true;return obj(parent,geo,m)
     }
-    batch(scene, true);
+    function wood(x,z,radius,fn){
+      const layer=group(scene,x,0,z);layer.userData.viewRadius=radius;
+      sentinels.push(layer);grove(layer,fn);return layer
+    }
+    grove(scene,(shape,facet)=>{
+      for(let layer=0;layer<3;layer++){
+       const count=116,d=28+layer*12,tint=[0x538579,0x6797af,0x94bfd8][layer];
+       let prev;
+       for(let j=0;j<=count;j++){
+         const a=tau*j/count,x=Math.sin(a)*d,z=Math.cos(a)*d;
+         const h=5+layer*3.4+Math.sin(a*7)*1.8+Math.cos(3*a+layer)*2+rnd()*4,top=[x,h,z],foot=[x,-1,z];
+         if(prev){
+           facet(prev.top,prev.foot,foot,new T.Color(tint).multiplyScalar(.92));
+           facet(prev.top,foot,top,new T.Color(tint).multiplyScalar(.96+rnd()*.33));
+           if(layer>0&&h>12)facet(top,prev.top,[x*.97,h-2.7,z*.97],new T.Color(0xbddbe5))
+         }
+         prev={top,foot}
+       }
+      }
+    });
+    for(let k=0;k<18;k++){
+      const angle=tau*k/18,x=22*Math.sin(angle),z=22*Math.cos(angle);
+      wood(x,z,5.5,(shape)=>{
+        for(let j=0;j<4;j++){
+          const tx=rnd()*8-4,tz=rnd()*6-3,h=4.5+rnd()*5,fir=j%2===0;
+          shape(tx,h*.32,tz,.44,h*.34,.46,0x8f5e35,1);
+          if(fir){
+            for(let n=0;n<3;n++)shape(tx,h*(.42+n*.18),tz,2.4-.49*n,h*.29,2.4-.49*n,n===2?0x60aa68:0x257858,2)
+          }else{
+            const tint=k%6===1?0xf99d94:k%3?0x46994a:0x9ecb49;
+            shape(tx,h*.68,tz,3,h*.32,2.4,tint);
+            shape(tx-1.6,h*.63,tz+1,1.9,h*.19,1.9,tint);
+            shape(tx+.5,h*.86,tz,2,h*.21,1.8,tint)
+          }
+        }
+      })
+    }
+    grove(scene,(shape,facet)=>{
+      for(let j=0;j<80;j++){
+        const a=tau*j/80,r=16.65+rnd()*1.57,x=r*Math.cos(a),z=r*Math.sin(a);
+        if(Math.abs(x)<6&&x*z>0)continue;
+        shape(x,0,z,.5+rnd()*.91,.36+rnd()*.62,.7,j%4?0x56974b:0x82958b,1)
+      }
+      for(let j=0;j<480;j++){
+        const a=j*2.4,r=15.28+rnd()*1.24,x=r*Math.cos(a),z=r*Math.sin(a);
+        for(let n=-1;n<=1;n++){
+          const h=.14+rnd()*.43;
+          facet([x-.08,0,z],[x+n*.21,h,z+.12],[x+.08,0,z],new T.Color(n===0?0xe9ee85:0x91cd54))
+        }
+        if(j%4===0)facet([x-.16,.27,z],[x,.51,z],[x+.16,.24,z],new T.Color(j%3?0xfff8c7:0xffa2a6))
+      }
+    });
     const motes = new T.BufferGeometry(),
       points = [],
       cols = [];
@@ -280,7 +336,7 @@ catch{const c=document.createElement("canvas");renderer=softwareRenderer(c,c.get
       }
       const geo=new T.BufferGeometry();
       geo.setAttribute("position",new T.Float32BufferAttribute(p,3));
-      geo.setIndex(idx);geo.computeVertexNormals();
+      geo.setIndex(idx);geo.computeVertexNormals();geo.userData.patchSize=[n,m];
       return obj(parent,geo,material);
     }
     function sweep(parent,material,s,points,flatten=1){
@@ -351,6 +407,9 @@ const inkLight=new T.ShaderMaterial({
  #include <colorspace_fragment>
  }`
 });
+// Preserve the articulated hierarchy. Keep a second index set with
+// fewer subdivisions for CPU rendering. All seams reuse original vertices.
+const reducedBodies=new WeakMap();
 function consolidate(root){
  const parts=[];
  for(const o of root.children.slice()){
@@ -358,11 +417,12 @@ function consolidate(root){
   if(o.isMesh&&o.material.isMeshStandardMaterial&&!o.material.vertexColors&&!o.material.transparent)parts.push(o)
  }
  if(!parts.length)return;
- const positions=[],normals=[],colors=[],indices=[],seen=new Map();
+ const positions=[],normals=[],colors=[],indices=[],simple=[],seen=new Map();
  for(const o of parts){
   o.updateMatrix();
   const geo=o.geometry.clone().applyMatrix4(o.matrix),pos=geo.attributes.position.array,norm=geo.attributes.normal.array;
   const c=o.material.color.clone().add(o.material.emissive);
+  const base=indices.length,grid=geo.userData.patchSize,remap=grid?[]:null;
   for(let j=0;j<(geo.index?.count??pos.length/3);j++){
    const k=(geo.index?geo.index.array[j]:j)*3;
    const key=[pos[k],pos[k+1],pos[k+2],norm[k],norm[k+1],norm[k+2],o.material.id].join(',');
@@ -371,13 +431,30 @@ function consolidate(root){
     ix=positions.length/3;seen.set(key,ix);
     positions.push(pos[k],pos[k+1],pos[k+2]);normals.push(norm[k],norm[k+1],norm[k+2]);colors.push(c.r,c.g,c.b)
    }
-   indices.push(ix)
+   indices.push(ix);if(remap)remap[k/3]=ix
   }
+  if(grid){
+    const [nx,ny]=grid,dx=nx>=12?2:1,dy=ny>=4&&ny%2===0?2:1;
+    for(let y=0;y<ny;y+=dy)for(let x=0;x<nx;x+=dx){
+      const a=y*(nx+1)+x,b=a+dy*(nx+1),h=Math.min(nx-x,dx);
+      simple.push(remap[a],remap[a+h],remap[b],remap[b],remap[a+h],remap[b+h])
+    }
+  }else for(let i=base;i<indices.length;i++)simple.push(indices[i]);
   root.remove(o);geo.dispose()
  }
  const g=new T.BufferGeometry();
  for(const [attr,data] of [['position',positions],['normal',normals],['color',colors]])g.setAttribute(attr,new T.Float32BufferAttribute(data,3));
- g.setIndex(indices);obj(root,g,inkLight)
+ g.setIndex(indices);obj(root,g,inkLight);
+ if(simple.length<indices.length){
+  const compact=new T.BufferGeometry(),order=new Map();
+  compact.setIndex(simple.map(v=>{if(!order.has(v))order.set(v,order.size);return order.get(v)}));
+  for(const [name,attribute] of Object.entries(g.attributes)){
+   const arr=new Float32Array(order.size*3);
+   for(const [index,target] of order)arr.set(attribute.array.subarray(index*3,index*3+3),target*3);
+   compact.setAttribute(name,new T.BufferAttribute(arr,3))
+  }
+  reducedBodies.set(g,compact)
+ }
 }
     function beast(i) {
       const fire = i === 0,
@@ -394,13 +471,21 @@ function consolidate(root){
         tail = [];
       const carapace=group(body),paws=[],ears=[],eyes=[],sails=[],gold=mat(0xffae42,0x512204),ink=mat(0x070d23),shine=light(0xfffdeb);
       gold.roughness=.29;gold.metalness=.52;
+      // Ring topology keeps a rounded pupil silhouette under flat triangle
+      // shading as well as the full procedural iris on WebGL.
+      const lensDome=patch(new T.Group(),ink,24,8,(a,v)=>{
+        const x=Math.cos(a*tau),y=-Math.sin(a*tau);
+        const pupil=Math.sqrt(.48/(3*x*x+1.45*y*y));
+        const r=[0,.27,pupil*.82,pupil*.999,pupil*1.001,.73,.89,.975,1][Math.round(v*8)];
+        return V(x*r,y*r,Math.sqrt(Math.max(0,1-r*r)))
+      }).geometry;
       let fan;
       const head=group(body,0,fire?1.45:.67,fire?.76:1.23),jaw=group(head,0,fire?-.19:-.28,.22);
       if(fire){
-        const ruby=mat(0xd92c18,0x3c0400),ember=light(0xff8125),sunset=mat(0x842035,0x370412);
-        skin.color.setHex(0xe44624);
-        armor.color.setHex(0x411938);
-        const cream=mat(0xffda92),wine=mat(0x801d39);
+        const ruby=mat(0xd92c18,0x3c0400),ember=light(0xff8125),sunset=mat(0x631837,0x2a011a);
+        skin.color.setHex(0xef5124);
+        armor.color.setHex(0x381737);
+        const cream=mat(0xffe7b1),wine=mat(0x801d39);
         head.scale.set(1.2,1.18,1.075);
         profile(head,skin,[[-.87,.08,.01,.01],[-.52,.115,.638,.598],[0,.107,.816,.74],[.44,.062,.745,.618],[.766,-.011,.57,.376],[1,.002,.484,.284],[1.269,-.04,.398,.213],[1.387,-.083,.013,.01]]);
         profile(jaw,cream,[[-.61,.036,0,0],[-.17,-.07,.637,.266],[.36,-.096,.536,.219],[.86,-.093,.414,.164],[1.103,-.08,0,0]]);
@@ -409,24 +494,25 @@ function consolidate(root){
         sweep(head,ruby,1,[[0,.565,.46,.14],[0,.854,.043,.228],[0,1.035,-.388,.192],[0,1.105,-.88,.112],[0,1.39,-1.092,0]]);
         sweep(head,gold,1,[[0,.378,.803,0],[0,.619,.503,.109],[0,.827,.228,.108],[0,.987,-.055,.057],[0,1.063,-.41,0]]);
         for(const s of [-1,1]){
-          // Paired ram horns curve out and back to a warm gold tip.
-          sweep(head,armor,s,[[.356,.537,-.2,.256],[.68,.797,-.346,.216],[.907,1.04,-.696,.153],[.963,1.25,-.937,.1]]);
-          sweep(head,gold,s,[[.824,.935,-.54,.191],[.938,1.148,-.811,.139],[.965,1.364,-.946,.091],[.932,1.63,-1.009,0]]);
-          sweep(head,gold,s,[[.501,.66,-.285,.249],[.592,.726,-.322,.249],[.63,.749,-.34,.199]]);
+          sweep(head,armor,s,[[.371,.45,-.14,.273],[.67,.763,-.32,.248],[.914,.986,-.704,.165],[1.035,1.156,-1.002,.116]]);
+          sweep(head,gold,s,[[1.035,1.156,-1.002,.116],[1.088,1.31,-1.234,.084],[1.082,1.556,-1.464,0]]);
+          sweep(head,gold,s,[[.711,.803,-.364,.245],[.771,.851,-.444,.232],[.801,.876,-.48,.218]]);
+          sweep(head,wine,s,[[.445,-.139,.864,.025],[.701,-.077,.531,.071],[.841,.051,.191,.101],[.978,.13,-.32,0]],.67);
+          sweep(head,cream,s,[[.544,-.132,.778,.015],[.771,-.114,.403,.04],[.867,-.056,.02,0]]);
           const ear=group(head,s*.64,.115,-.155);ears.push(ear);
           sweep(ear,wine,s,[[0,0,0,.188],[.284,.064,-.188,.258],[.52,.237,-.415,.166],[.758,.53,-.729,0]]);
           sweep(ear,ember,s,[[.058,.021,.156,.095],[.34,.103,-.015,.111],[.61,.343,-.429,0]]);
           sweep(ear,ruby,s,[[0,-.16,0,.186],[.226,-.21,-.25,.179],[.436,-.179,-.474,.112],[.58,-.107,-.75,0]]);
-          const eye=group(head,s*.472,.174,.668);eyes.push(eye);
-          eye.rotation.order="YXZ";eye.rotation.y=s*.716;eye.rotation.z=s*.224;
-          ell(eye,ink,0,.01,0,.325,.303,.131,cornea);
-          ell(eye,lenses[0],0,-.002,.032,.305,.282,.139,cornea);
+          const eye=group(head,s*.488,.181,.666);eyes.push(eye);
+          eye.rotation.order="YXZ";eye.rotation.y=s*.736;eye.rotation.z=s*.243;
+          ell(eye,ink,0,.01,0,.343,.311,.122,cornea);
+          ell(eye,lenses[0],0,-.002,.032,.317,.289,.142,lensDome);
           sweep(head,armor,s,[[.153,.309,.85,.017],[.404,.426,.717,.085],[.662,.535,.419,.115],[.874,.592,-.01,0]]);
           sweep(head,ruby,s,[[.154,.343,.832,.026],[.415,.516,.656,.113],[.64,.639,.325,.118],[.771,.789,-.223,0]]);
           ell(head,wine,s*.226,.115,1.244,.061,.032,.078).rotation.x=.608;
           sweep(head,wine,s,[[0,-.205,1.315,.014],[.356,-.212,1.149,.026],[.543,-.19,.793,.026],[.714,-.131,.445,.023],[.749,-.07,.363,0]]);
-          sweep(head,shine,s,[[.449,-.195,.969,.074],[.469,-.285,.964,.055],[.476,-.398,.925,0]]);
-          for(let j=0;j<2;j++)ell(head,gold,s*(.74+j*.033),-.044+j*.066,.317-j*.17,.049,.047,.092,new T.OctahedronGeometry());
+          sweep(head,shine,s,[[.437,-.177,1.012,.072],[.453,-.294,.998,.061],[.442,-.417,.959,0]]);
+          for(let j=0;j<2;j++)ell(head,gold,s*(.775+j*.031),-.025+j*.058,.34-j*.144,.043,.051,.076,new T.OctahedronGeometry());
           const paw=group(body,s*.373,.646,-.148);paws.push(paw);
           sweep(paw,skin,s,[[0,0,0,.179],[.338,-.189,-.141,.201],[.526,-.304,.066,.166],[.518,-.348,.468,.151]]);
           ell(paw,armor,s*.517,-.369,.477,.205,.176,.236);
@@ -456,9 +542,11 @@ function consolidate(root){
               p.z+=.18*arch*Math.sin(t*pi);
               return p;
             };
-            patch(sail,sunset,12,12,web);
-            patch(sail,ruby,12,2,(u,v)=>web(u,.86+.14*v).add(V(0,0,.009)));
-            patch(sail,ember,12,1,(u,v)=>web(u,.982+.018*v).add(V(0,0,.02)));
+            patch(sail,sunset,8,8,web);
+            patch(sail,wine,8,3,(u,v)=>web(u,.22+v*(.51+.16*Math.cos(pi*u)**4)).add(V(0,0,.009)));
+            patch(sail,gold,8,1,(u,v)=>web(u,.762+.16*Math.cos(pi*u)**6+.029*v).add(V(0,0,.024)));
+            patch(sail,ruby,8,2,(u,v)=>web(u,.84+.16*v).add(V(0,0,.015)));
+            patch(sail,ember,8,1,(u,v)=>web(u,.982+.018*v).add(V(0,0,.02)));
           }
         }
         for(let j=0;j<26;j++){
@@ -466,7 +554,7 @@ function consolidate(root){
           const r=.506*(1-(j/26)**2)+.048;
           if(j>1&&j<25){
             sweep(joint,armor,1,[[0,r*.75,.09,r*.37],[0,r*1.21,-.08,r*.225],[0,r*1.66,-r*.65,0]]);
-            sweep(joint,ember,1,[[0,r,.16,.033],[0,r*1.28,.017,.028],[0,r*1.64,-r*.64,0]]);
+            if(j%2===0)sweep(joint,ember,1,[[0,r,.16,.033],[0,r*1.28,.017,.028],[0,r*1.64,-r*.64,0]]);
           }
           if(j===25){
             sweep(joint,ruby,1,[[0,0,.22,.08],[0,.05,-.33,.24],[0,.24,-.7,.15],[0,.32,-1.18,0]]);
@@ -474,13 +562,13 @@ function consolidate(root){
           }
         }
       }else{
-        const jade=mat(0x20c1ac),sea=mat(0x164189),pearl=mat(0xffebbc),surf=light(0x7bffed);
-        skin.color.setHex(0x36badd);
+        const jade=mat(0x13b9be),sea=mat(0x2146a0),pearl=mat(0xffebbc),surf=light(0x95fff6);
+        skin.color.setHex(0x30b5dc);
         ell(body,pearl,0,-.29,-.21,1.24,.64,1.51);
         const shell=(a,t,h=0)=>V(1.36*Math.cos(a)*Math.sin(t),.01+1.18*Math.cos(t)+h,-.26+1.63*Math.sin(a)*Math.sin(t));
-        patch(body,armor,56,18,(a,u)=>shell(a*tau,u*pi*.55));
+        patch(body,armor,40,14,(a,u)=>shell(a*tau,u*pi*.55));
         for(let [y,r,material] of [[-.094,.101,pearl],[.016,.061,gold],[.09,.033,surf]]){
-          patch(body,material,56,10,(a,u)=>V((1.36+r*Math.cos(u*tau))*Math.cos(a*tau),y+r*Math.sin(u*tau),-.26+(1.63+r*Math.cos(u*tau))*Math.sin(a*tau)));
+          patch(body,material,48,8,(a,u)=>V((1.36+r*Math.cos(u*tau))*Math.cos(a*tau),y+r*Math.sin(u*tau),-.26+(1.63+r*Math.cos(u*tau))*Math.sin(a*tau)));
         }
         for(let row=0;row<3;row++){
           const count=[1,6,12][row],lo=[0,.475,1.02][row],hi=[.441,.98,1.45][row];
@@ -493,7 +581,7 @@ function consolidate(root){
               let p=shell(angle,t);
               return p.addScaledVector(V(p.x,p.y,p.z+.26).normalize(),h);
             }
-            patch(body,row===1?sea:jade,16,9,(u,v)=>tile(u,v,.036+.072*Math.sin(v*pi)*(row?Math.sin(pi*u):1)));
+            patch(body,row===1?sea:jade,row?12:20,8,(u,v)=>tile(u,v,.036+.072*Math.sin(v*pi)*(row?Math.sin(pi*u):1)));
             if(row){
               patch(body,jade,10,4,(u,v)=>tile(.11+.78*u,.48-.265*Math.sin(pi*u)+v*.12,.112));
               const p=tile(.5,.55,.119);
@@ -509,45 +597,72 @@ function consolidate(root){
         ell(jaw,grin,0,.004,.543,.319,.076,.182);
         ell(jaw,coral,0,.026,.58,.211,.041,.103);
         for(let s of [-1,1]){
-          const eye=group(head,s*.449,.126,.764);eyes.push(eye);
-          eye.rotation.order="YXZ";eye.rotation.y=s*.551;eye.rotation.z=-s*.092;
-          ell(eye,ink,0,.019,0,.266,.328,.128,cornea);
-          ell(eye,lenses[1],0,0,.036,.256,.321,.141,cornea);
-          sweep(head,lagoon,s,[[.331,.547,.664,0],[.475,.583,.555,.051],[.616,.559,.421,.038],[.703,.499,.33,0]]);
+          const eye=group(head,s*.524,.125,.729);eyes.push(eye);
+          eye.rotation.order="YXZ";eye.rotation.y=s*.685;eye.rotation.z=s*.11;
+          ell(eye,ink,0,.011,0,.311,.378,.138,cornea);
+          ell(eye,lenses[1],0,0,.035,.286,.351,.151,lensDome);
+          sweep(head,sea,s,[[.259,.407,.798,0],[.48,.501,.685,.066],[.715,.535,.462,.068],[.813,.514,.26,0]]);
+          sweep(head,lagoon,s,[[.265,.521,.704,0],[.487,.637,.481,.078],[.73,.609,.119,.101],[.812,.582,-.214,0]]);
+          sweep(head,sea,s,[[.638,-.119,.764,.037],[.802,-.032,.551,.098],[.922,.139,.249,.112],[.978,.244,-.222,0]],.78);
+          sweep(head,pearl,s,[[.56,-.244,.789,.026],[.764,-.176,.59,.058],[.902,-.065,.303,.054],[.974,.011,-.056,0]]);
+
           ell(head,sea,s*.085,-.114,1.004,.024,.031,.019).rotation.z=s*.48;
           sweep(head,grin,s,[[0,-.297,1.019,.021],[.17,-.293,1,.023],[.353,-.258,.957,.023],[.479,-.189,.881,0]]);
-          ell(head,coral,s*.68,-.196,.712,.128,.064,.047,cornea).rotation.y=s*.799;
-          for(let j=0;j<3;j++)ell(head,surf,s*(.826+.041*j),-.105+.072*j,.534-.163*j,.042,.049,.049);
+          ell(head,coral,s*.732,-.227,.643,.099,.042,.058,cornea).rotation.y=s*.799;
+          for(let j=0;j<3;j++)ell(head,surf,s*(.872+.042*j),.051+.086*j,.501-.137*j,.041,.043,.044);
           sweep(head,jade,s,[[.75,.061,-.061,.14],[.968,.068,-.301,.206],[1.118,.074,-.703,.104],[1.152,.217,-1.032,0]]);
           sweep(head,sea,s,[[.67,-.097,-.092,.135],[.913,-.187,-.397,.162],[1.043,-.177,-.89,0]]);
           for(let j=0;j<2;j++){
             let l=group(body,s*.91,-.295,j?.586:-1.03);legs.push(l);
             l.rotation.y=s*(j?-.44:.71);
-            l.scale.setScalar(j?1:.76);
+            if(!j)continue; // preserve joint indices without hidden paddle meshes
             sweep(l,skin,s,[[0,0,0,.275],[.46,-.074,.035,.475],[.94,-.12,-.182,.33],[1.4,-.11,-.712,0]],.52);
             sweep(l,jade,s,[[.18,.111,.23,.064],[.568,.09,.322,.104],[.948,.019,.063,.082],[1.4,-.11,-.71,0]],.55);
             for(let k=0;k<3;k++)ell(l,surf,s*(.475+.188*k),.169-.026*k,-.047-.047*k,.061,.027,.118-.019*k).rotation.y=s*.39;
           }
         }
-        sweep(head,pearl,1,[[0,.472,.823,0],[0,.773,.521,.132],[0,.96,.098,.187],[0,1.027,-.398,.119],[0,1.164,-.681,0]]);
-        ell(head,surf,0,.57,.747,.103,.141,.089,new T.OctahedronGeometry());
+        sweep(head,sea,1,[[0,.406,.819,.053],[0,.751,.518,.18],[0,1.053,.093,.224],[0,1.172,-.364,.156],[0,1.149,-.928,0]]);
+        sweep(head,pearl,1,[[0,.402,.872,0],[0,.81,.616,.11],[0,1.197,.149,.118],[0,1.296,-.328,.062],[0,1.196,-.82,0]]);
+        ell(head,sea,0,.526,.785,.161,.208,.12,new T.OctahedronGeometry());
+        ell(head,surf,0,.526,.866,.114,.164,.084,new T.OctahedronGeometry());
         // A curling, wave-shaped tail with a pearl inner stripe.
         fan=group(body,0,-.28,-1.31);
         sweep(fan,sea,1,[[0,0,0,.31],[.09,-.01,-.81,.335],[.26,.35,-1.41,.437],[.26,1.14,-1.46,.416],[.22,1.48,-.96,.31],[.18,1.31,-.59,.165],[.15,1.04,-.7,0]]);
         for(const s of [-1,1]){
           sweep(fan,jade,s,[[.15,0,-.18,.12],[.32,.04,-.94,.22],[.47,.52,-1.53,.218],[.55,1.16,-1.47,.175],[.395,1.57,-.95,.11],[.21,1.34,-.6,0]].map(([x,y,z,r])=>[x*.66+s*.19,y,z,r]));
-          const ear=group(head,s*.595,.519,-.208);ears.push(ear);
-          sweep(ear,sea,s,[[0,0,0,.196],[.259,.279,-.103,.268],[.47,.633,-.125,.178],[.53,.887,-.149,0]]);
-          sweep(ear,jade,s,[[.031,.013,.095,.111],[.238,.267,.079,.184],[.429,.598,.014,.103],[.511,.796,-.097,0]]);
-          sweep(ear,pearl,s,[[.065,.122,.203,.035],[.239,.311,.221,.075],[.417,.618,.12,0]]);
+          const ear=group(head,s*.64,.422,-.225);ears.push(ear);
+          const top=[.7,.79,-.69],mid=[.886,.378,-.886],low=[.849,-.06,-.901];
+          for(const tip of [top,mid,low]){
+            const [x,y,z]=tip;
+            sweep(ear,sea,s,[[0,0,0,.14],[x*.48,y*.52,z*.43,.116],[x*.83,y*.82,z*.79,.067],[x,y,z,0]])
+          }
+          for(const [a,b] of [[top,mid],[mid,low]]){
+            function fanWeb(u,v){
+              const d=v*(1-.251*Math.sin(u*pi)*v);
+              return V(s*((1-u)*a[0]+u*b[0])*d,((1-u)*a[1]+u*b[1])*d,((1-u)*a[2]+u*b[2])*d+.068*Math.sin(v*pi));
+            }
+            patch(ear,jade,8,5,fanWeb);
+            patch(ear,pearl,8,1,(u,v)=>fanWeb(u,.89+.11*v).add(V(0,0,.007)))
+          }
+          sweep(ear,surf,s,[[.08,.084,.103,.019],[.336,.405,-.163,.048],[.7,.79,-.69,0]]);
         }
       }
       const stride=[],chest=group(body,0,0,0);
-      // Tapered trunk, segmented breastplate and paired articulated limbs.
+      // Tapered trunk, solid breastplate and paired articulated limbs.
       const trunk=group(chest);trunk.rotation.x=-pi/2;
       profile(trunk,skin,[[-.68,.02,.01,.01],[-.45,.03,.652,.524],[.04,0,.816,.63],[.57,0,.941,.648],[.92,-.09,.718,.521],[1.31,-.283,.43,.331],[1.51,-.39,.13,.12]]);
-      const breast=mat(fire?0xffbb61:0xffdf97);
-      for(let j=0;j<5;j++)ell(chest,breast,0,.824-j*.279,.456-.02*j,.688-.052*j,.29,.257);
+      const breast=mat(fire?0xffcc72:0xffe1a0);
+      const collar=mat(fire?0x8f1834:0x183d8b);
+      const bib=group(chest,0,.043,0);bib.rotation.x=-pi/2;
+      profile(bib,breast,[[-.706,-.236,.133,.061],[-.431,-.441,.476,.237],[.069,-.451,.611,.324],[.48,-.445,.649,.313],[.88,-.41,.541,.258],[1.21,-.321,.292,.164],[1.46,-.274,.07,.061]]);
+      for(const s of [-1,1]){
+        sweep(chest,collar,s,[[0,.473,.698,.115],[.344,.608,.642,.176],[.623,.8,.432,.219],[.726,.992,.071,.163],[.711,1.211,-.381,0]]);
+        sweep(chest,fire?gold:edge,s,[[0,.511,.801,.056],[.344,.65,.784,.067],[.676,.842,.587,.07],[.804,1.072,-.06,0]]);
+        sweep(chest,breast,s,[[0,.443,.831,.052],[.47,.693,.691,.05],[.867,.987,.304,0]]);
+        for(let n=0;n<2;n++)sweep(chest,fire?edge:collar,s,[[.526,.305-.253*n,.563,.014],[.759,.377-.28*n,.42,.109],[.936,.448-.273*n,.135,.079],[.983,.635-.32*n,-.266,0]]);
+      }
+      ell(chest,collar,0,.592,.771,.269,.303,.124,new T.OctahedronGeometry());
+      ell(chest,fire?gold:glow,0,.603,.859,.145,.226,.077,new T.OctahedronGeometry());
       for(const s of [-1,1]){
         const thigh=group(body,s*.531,-.157,0),shin=group(thigh,0,-.54,.285);
         stride.push({thigh,shin});
@@ -556,10 +671,10 @@ function consolidate(root){
         ell(shin,armor,s*.087,-.176,-.058,.312,.259,.301);
         ell(shin,skin,s*.09,-.592,.115,.364,.212,.498);
         for(let j=-1;j<=1;j++)sweep(shin,bone,s,[[.102+j*.196,-.572,.328,.118],[.105+j*.228,-.614,.558,.092],[.114+j*.257,-.703,.78-.1*Math.abs(j),0]]);
-        for(let j=0;j<3;j++)sweep(chest,glow,s,[[.59,.81-j*.236,.536,.038],[.762,.73-j*.231,.391,.043],[.893,.868-j*.241,.149,0]]);
+
       }
-      head.position.y=fire?1.62:1.358;
-      head.scale.multiplyScalar(fire?.865:.895);
+      head.position.y=fire?1.68:1.432;
+      head.scale.multiplyScalar(fire?.935:.932);
       if(fire){
         for(let j=0;j<2;j++){paws[j].position.set((j?1:-1)*.704,.68,0);paws[j].scale.set(1.37,1.98,1.49);wings[j].position.y=.82}
       }else{
@@ -574,31 +689,32 @@ function consolidate(root){
           ell(l,skin,s*1.24,0,-.123,.362,.334,.374);
           for(let n=-1;n<=1;n++)ell(l,bone,s*1.416,.047,n*.18-.108,.184,.129,.116)
         }
-        fan.scale.setScalar(.71);
+        fan.scale.setScalar(.69);
+        const crest=mat(0x1855ad);
+        ell(carapace,crest,0,1.285,-.23,.423,.17,.478,new T.IcosahedronGeometry(0));
+        ell(carapace,edge,0,1.389,-.23,.314,.151,.365,new T.IcosahedronGeometry(0));
+        ell(carapace,glow,0,1.495,-.23,.168,.08,.21,new T.OctahedronGeometry());
       }
-      // Inset fin rays on the shell and warm scale edges on the forearms.
-      for(const side of [-1,1]){
-        if(fire){
+      // Warm scale edges on the forearms.
+      if(fire)for(const side of [-1,1]){
           const arm=paws[side>0?1:0];
+          ell(arm,collar,side*.217,-.006,-.035,.288,.182,.292);
+          sweep(arm,edge,side,[[.051,.132,.032,.078],[.368,.117,-.012,.137],[.614,.182,-.325,0]]);
+          sweep(arm,armor,side,[[.381,-.228,-.018,.135],[.52,-.227,.123,.205],[.484,-.306,.338,.174]]);
+          sweep(arm,gold,side,[[.475,-.26,.249,.192],[.492,-.282,.29,.184]]);
           sweep(arm,gold,side,[[.29,-.125,-.099,.025],[.526,-.158,.114,.042],[.597,-.24,.354,0]]);
-        }else{
-          const ear=ears[side>0?1:0];
-          sweep(ear,glow,side,[[.08,.075,.205,.01],[.234,.299,.31,.034],[.436,.576,.164,0]]);
-          for(let n=0;n<3;n++)sweep(carapace,edge,side,[[.39,.938,-.56+n*.52,.176],[.665,1.122,-.625+n*.52,.137],[.826,1.2,-.819+n*.52,0]])
-        }
       }
       // Give both silhouettes an ink edge, two light bands and a coloured rim.
       for(const side of [-1,1]){
         if(fire){
-          sweep(head,armor,side,[[.28,.53,.31,.17],[.43,.8,-.16,.15],[.65,1,-.63,.085],[.76,1.12,-1.04,0]]);
-          sweep(head,glow,side,[[.32,.61,.3,.02],[.49,.85,-.14,.048],[.71,1,-.62,0]]);
-          for(let n=0;n<3;n++)sweep(paws[side>0?1:0],bone,side,[[n*.14-.14,-.22,.2,.068],[n*.16-.16,-.28,.35,.045],[n*.16-.16,-.39,.43,0]]);
+          sweep(head,armor,side,[[.28,.447,.355,.134],[.406,.773,-.18,.164],[.51,.942,-.64,.093],[.526,1.087,-1.19,0]]);
+          sweep(head,glow,side,[[.32,.574,.32,.02],[.41,.904,-.123,.047],[.516,1.023,-.627,0]]);
         }else{
           for(let j=-1;j<=1;j++){
             sweep(carapace,glow,side,[[0,1.265,j*.49+.26,.026],[.37,1.19,j*.49+.11,.047],[.74,.98,j*.49-.08,.025],[.93,.76,j*.49-.22,0]]);
             ell(carapace,armor,.37*side,1.115,j*.49+.11,.21,.12,.2)
           }
-          sweep(ears[side>0?1:0],edge,side,[[.07,.1,.13,.11],[.32,.35,.1,.12],[.72,.49,-.32,0]])
+
         }
       }
       consolidate(body);
@@ -705,59 +821,94 @@ function consolidate(root){
         t = (round&&state.phase==='over'?performance.now()/1000:time) + b.i * 2,
         m = Math.min(1, b.v.length() / 4),
         fl = b.flying ? 1 : 0;
-      
-      const u=Math.min(1,b.age/(b.duration||1)),k=b.move;
-      const pull=Math.sin(pi*Math.min(1,u*5)),strike=Math.sin(pi*Math.max(0,(u-.2)/.8))**.74;
-      const strength=k===5?1.45:k===6?1.13:k===0?.53:.87;
-      const thrust=(strike-.65*pull)*strength;
-      const twist=(k===1||k===2?Math.sin(u*tau):0);
-      body.position.z=.35*thrust-b.hit*.9;
-      body.rotation.y=.36*twist;
-      body.position.y = 1.475-.125*pull+.095*strike + 0.06 * Math.sin(3 * t) + 0.09 * m * Math.sin(14 * t);
-      b.roll=T.MathUtils.lerp(b.roll||0,b.hp<=0?(b.i?-1.21:1.46):0,1-Math.exp(-dt*6));body.rotation.z=b.roll;
-      body.rotation.x = m * 0.12 - b.hit * 0.68;
-      head.rotation.x = Math.sin(t * 2) * 0.055 + (b.attack > 0 ? -0.15 : 0);
 
-      const blink=Math.max(0,1-Math.abs((t+1.65)%4.8-2.4)*9);
-      b.eyes.forEach(eye=>eye.scale.y=b.hp<=0?.04:1-.955*blink);
-      b.sails.forEach((s,j)=>s.rotation.z=(j?1:-1)*(-.194+(fl?.41:.06)*Math.sin(t*(fl?9:3)-1.1)));
-      head.rotation.y=.109*Math.sin(1.7*t);
-      wings.forEach(
-        (w, j) => (w.rotation.z = (j ? 1 : -1) * ((fl?.04:.59)+ Math.sin(t * (fl ? 9 : 3)) * (fl ? 0.73 : 0.08))),
-      );
-      legs.forEach(
-        (l, j) => (l.rotation.x = 0.68 * m * Math.sin(t * 11 + (j === 1 || j === 2 ? pi : 0)) - 0.74 * fl),
-      );
-      if (!b.i) {
-        // A raised neck flows into a travelling S-curve along the ground.
-        const path=b.spine;
-
-        path.forEach((p, j) => {
-          p.copy(restSpine[j]);
-          p.x += Math.sin(t * (2.6 + 2 * m) - j * 0.2) * j * 0.013;
-          p.y += fl * 0.38 * Math.sin(j * 0.28 - t * 4) + 0.05 * Math.cos(j * 0.23 - t * 3);
-        });
-        const spineFrame=new T.Matrix4();b.flex(path);tail.forEach((joint, j) => {
-          joint.position.copy(path[j * 2]);
-          joint.quaternion.setFromRotationMatrix(spineFrame.lookAt(path[j*2],path[j*2+2],joint.up));
-        });
-        head.rotation.y = 0.09 * Math.sin(t * 2);
-        body.rotation.x = -b.hit * 0.46;
-      } else {
-        head.position.z = 1.23;
-        legs.forEach((l, j) => {
-          l.rotation.z =
-            (j < 2 ? 1 : -1) * (0.39 + Math.sin(t * (4+4*m) + j * pi) * (0.075 + 0.25 * m));
-        });
+      // Attacks are evaluated from authoritative phase and elapsed time. No
+      // joint integrates a rotation, so a skipped frame cannot accumulate drift.
+      const swim=!!b.swim,water=!!b.i;
+      const injured=b.hp<=0,alive=!!round&&!round.rest&&!injured&&state.phase==='fight';
+      const k=b.move;let u=Math.min(1,b.age/(b.duration||1));
+      const curve=(v,a,b)=>T.MathUtils.smoothstep(v,a,b);
+      const windowed=(a,peak,end)=>curve(u,a,peak)*(1-curve(u,peak,end));
+      const seat=actors.indexOf(b),fighter=round?.players[seat];
+      // Only event 2 confirms that a pending cut made it to contact. Dodge,
+      // dive and a heavy hit can cancel the windup without emitting that event.
+      if(k===2&&u<1&&fighter){
+        const resolved=round.events.some(e=>e.i===seat&&e.k===2&&round.t-e.t<=12);
+        if(!alive||(!fighter.cut&&!resolved))b.duration=0;
+        else if(!resolved)b.age=Math.min(b.age,.099);
+        else b.age=Math.max(.1,b.age);
+        u=b.duration?Math.min(1,b.age/b.duration):1
       }
-      head.rotation.x+=.245*thrust-.12*pull;
-      head.rotation.y-=.27*twist;
-      head.position.z=b.i?head.position.z+.27*thrust:.76+.23*thrust;
-      jaw.rotation.x=.024+.045*Math.sin(3*t)+.53*strike+.21*pull;
-      body.rotation.x+=.135*thrust;
-      wings.forEach((w,j)=>w.rotation.z+=(j?1:-1)*(.35*pull-.48*strike));
+      const free=alive&&!b.evade&&!fighter?.dive;
+      const cut=free&&k===2&&b.age<b.duration,heavy=free&&k===5&&u<1,quick=free&&k===1&&u<1;
+      if(b.launches)for(const id of b.launches.keys()){
+        if(!round||!round.shots.some(s=>s.id===id))b.launches.delete(id)
+      }
+      if(!round||!alive)b.sustain=0;
+      const charge=alive&&b.wind?curve(1-b.wind/(water?15:17),0,.93):0;
+      // A cut connects at 3/30 seconds. Wind the shoulder back, pass contact
+      // at u=.233, then let the arm and spine finish their arc.
+      const reach=cut?windowed(.07,.246,.65):0,windBack=cut?windowed(0,.108,.234):0;
+      const cross=cut?windowed(.19,.433,.99):0;
+      const release=heavy?windowed(0,.18,.72):0;
+      const settle=heavy?windowed(.26,.53,1):0;
+      const spit=quick?windowed(0,.135,.49):0,returnHead=quick?windowed(.077,.386,.93):0;
+      const channel=alive&&b.jet?1:0;
+      b.sustain=T.MathUtils.lerp(b.sustain||0,channel,1-Math.exp(-dt*(channel?31:19)));
+      const jet=b.sustain,jetPulse=jet*Math.cos(12*pi*time);
+      const pull=.9*windBack+(heavy?1-curve(u,0,.2):charge)+.27*returnHead;
+      const strike=Math.min(1,.82*release+.64*reach+.75*spit+.93*jet);
+      const twist=(water?-1:1)*(.87*cross+.22*reach-.62*windBack);
+      const thrust=.43*reach-.36*windBack+.17*cross+.52*release-.43*pull+.43*spit-.24*returnHead;
+      const hurt=injured?0:Math.min(1,b.hit*5);
+      const recoil=injured?0:hurt*.68+(b.impact<.28&&!b.blocked?Math.sin(b.impact*pi/.28)*.37:0);
+      const brace=Math.min(1,charge+settle*.32+.66*jet+windBack);
+      const stepping=m*(1-.6*brace);
+      const breath=Math.sin(t*(b.hp<28?5.2:2.7));
+      body.position.z=.29*thrust-.29*recoil-(water?.18:.05)*jet-.051*jetPulse;
+      body.rotation.y=twist+stepping*.062*Math.sin(t*10)+recoil*.21;
+      body.position.y=1.475+.054*breath+stepping*.085*Math.sin(20*t)+.29*release-.285*pull-.13*settle-.093*jet;
+      b.roll=T.MathUtils.lerp(b.roll||0,injured?(water?-1.21:1.46):0,1-Math.exp(-dt*6));
+      body.rotation.z=b.roll+.17*twist+.12*recoil;
+      body.rotation.x=stepping*.105-.216*recoil;
+      head.rotation.x=.049*Math.sin(2*t)-.12*recoil;
+      const blink=Math.max(0,1-Math.abs((t+1.65)%4.8-2.4)*9);
+      b.eyes.forEach(eye=>eye.scale.y=injured?.055:Math.max(.045,1-.955*blink-.62*recoil-.18*strike-.25*charge));
+      b.sails.forEach((s,j)=>s.rotation.z=(j?1:-1)*(-.194+(fl?.41:.06)*Math.sin(t*(fl?9:3)-1.1)+.22*charge-.29*release));
+      head.rotation.y=.09*Math.sin(1.7*t);
+      wings.forEach((wing,j)=>{
+        const side=j?1:-1;
+        wing.rotation.z=side*((fl?.04:.48)+Math.sin(t*(fl?9:3))*(fl?.68:.076)+.21*recoil+.39*charge-.34*release+.16*jet);
+        wing.rotation.y=side*((fl?.23:.49)+.27*windBack-.23*release+.44*recoil);
+        wing.scale.x=fl?.94:.84
+      });
+      legs.forEach((l,j)=>l.rotation.x=.61*stepping*Math.sin(t*10+(j===1||j===2?pi:0))-.74*fl);
+      if (!b.i) {
+        const path=b.spine;
+        path.forEach((p,j)=>{
+          p.copy(restSpine[j]);
+          p.x+=Math.sin(t*(2.6+2*m)-j*.2)*j*.013+j*.023*twist;
+          p.y+=fl*.38*Math.sin(j*.28-t*4)+.05*Math.cos(j*.23-t*3)+.33*pull*(j/52)
+        });
+        const spineFrame=b.spineFrame??(b.spineFrame=new T.Matrix4());
+        b.flex(path);tail.forEach((joint,j)=>{
+          joint.position.copy(path[j*2]);
+          joint.quaternion.setFromRotationMatrix(spineFrame.lookAt(path[j*2],path[j*2+2],joint.up))
+        })
+      }
+      const enemy=b.foe?.pos;
+      const elevation=alive&&enemy?Math.atan2(enemy.y-pos.y-1.16,Math.max(2.3,Math.hypot(enemy.x-pos.x,enemy.z-pos.z))):0;
+      const aimWeight=alive?Math.max(.47,spit,jet):0;
+      // Vulkar lifts the muzzle as both wings open, Aquoro draws its forefins
+      // inward before shoving an advancing wave away from its chest.
+      const lift=water?.08*pull:-.31*pull;
+      body.rotation.x+=lift+(water?.21:.36)*release+.16*reach-.076*jet+.05*settle;
+      head.rotation.x+=-.48*aimWeight*elevation-.124*pull+.13*release+.084*spit-.079*returnHead+.031*jetPulse;
+      head.rotation.y-=.68*twist;
+      head.position.z=(water?1.23:.76)+.191*thrust+.06*jet-.1*recoil;
+      jaw.rotation.x=.032+.026*breath+.32*strike+.08*pull+.25*release+.16*spit+.064*recoil;
       legs.forEach((l,j)=>l.rotation.y=(j<2?-1:1)*((j%2?-.44:.71)+.66*thrust));
-      if(b.fan)b.fan.rotation.set(.075*Math.sin(t*4)+thrust*.33,.23*Math.sin(t*3.3),0);
+      if(b.fan)b.fan.rotation.set(.075*Math.sin(t*4)+thrust*.33,.23*Math.sin(t*3.3)-twist*.64,0);
       const champion=round&&state.phase==='over'&&round.winner!==2&&actors[round.winner]===b;
       if(b.hp<=0&&b.i){head.position.z=.47;head.rotation.x=.61;body.rotation.x=.33}
       const preview=!round||champion;
@@ -775,19 +926,28 @@ function consolidate(root){
         ear.rotation.z=side*(.073*Math.sin(t*3+j*.54)+.31*bounce*Math.sin(hello*11)-.26*strike);
       });
       b.paws.forEach((paw,j)=>{
-        paw.rotation.x=.087*Math.sin(t*3+j)+.46*fl-.345*strike-.35*bounce;
-        paw.rotation.z=(j?1:-1)*(.155*Math.sin(t*2)+.49*bounce);
+        const side=j?1:-1,lead=j===0;
+        paw.rotation.x=.09*Math.sin(t*3+j)+.43*fl-.18*strike-.35*bounce-.55*pull+.46*release-.29*jet-(lead?.66*reach:0);
+        paw.rotation.y=-side*(.31*charge-.4*release)+(lead?-1.17*reach-.54*cross+.61*windBack:.35*reach);
+        paw.rotation.z=side*(.16*Math.sin(t*2)+.49*bounce+.52*charge+.21*jet+(lead?.45*windBack-.21*cross:0))
       });
-      if(b.i&&bounce)legs[1].rotation.z-=.97*bounce*(.79+.21*Math.cos(hello*19));
       wings.forEach((wing,j)=>wing.rotation.z+=(j?1:-1)*bounce*.24);
-      const swim=b.swim||false;
       b.stride.forEach(({thigh,shin},j)=>{
-        const cycle=Math.sin(t*10+j*pi),step=m*cycle;
-        thigh.rotation.x=fl||swim?.91:.59*step-(b.jump?.56:0);
-        shin.rotation.x=fl?.48:Math.max(0,step)*.73;
-        b.paws[j]&&(b.paws[j].rotation.x-=.48*step);
+        const cycle=Math.sin(t*10+j*pi),step=stepping*cycle;
+        thigh.rotation.x=fl||swim?.91:.59*step-(b.jump?.56:0)-.49*brace-.19*reach;
+        shin.rotation.x=fl?.48:Math.max(0,step)*.73+.95*brace+.39*reach;
+        if(b.paws[j])b.paws[j].rotation.x-=.48*step
       });
-      if(b.i)legs.forEach((l,j)=>{if(j%2){l.rotation.z=(j===1?1:-1)*(swim?.19+.42*Math.sin(t*9):.97-.38*thrust);l.rotation.y=(j===1?1:-1)*(.62+.41*m*Math.sin(t*10+j*1.57)+.47*strike);if(j===1)l.rotation.z-=1.3*bounce}});
+      if(water)legs.forEach((l,j)=>{
+        if(!(j%2))return;
+        const side=j===1?1:-1;
+        l.rotation.z=side*(swim?.19+.42*Math.sin(t*9):.97-.54*pull-.81*release-.39*jet-.5*spit);
+        l.rotation.y=side*(.62+.41*stepping*Math.sin(t*10+j*1.57)+.51*charge+.77*release-.19*jet);
+        if(j===1){
+          l.rotation.z-=1.3*bounce+1.27*windBack+.97*reach;
+          l.rotation.y+=.91*reach+.82*cross-.85*windBack
+        }
+      });
       if(b.i){
         b.paddle=T.MathUtils.lerp(b.paddle??0,swim?1:0,1-Math.exp(-dt*13));
         const swimPhase=b.paddle,wave=Math.sin(t*(5+4*m));
@@ -802,13 +962,7 @@ function consolidate(root){
         end.scale.set(pulse,pulse,1+.14*Math.cos(t*13))
       }
 
-      if(b.jet){jaw.rotation.x=b.i?.34:.56;body.position.z-=b.i?.18+.12*Math.sin(t*29):.06*Math.sin(t*17);head.rotation.x+=.05*Math.sin(t*17)}
-      if(b.move===2&&b.age<b.duration){
-        const slice=Math.sin(pi*b.age/b.duration);
-        body.rotation.y+=(b.i?-1:1)*slice*.87;head.rotation.y-=(b.i?-1:1)*slice*.51;
-        body.position.z+=.43*slice;body.rotation.z+=.23*slice
-      }
-      if(b.wind){body.position.y-=.29;head.rotation.x-=.26;body.rotation.x+=.21}
+      if(jet>.02)jaw.rotation.x=(water?.31:.49)+.03*jetPulse;
       if(b.i){b.ears.forEach((ear,j)=>ear.rotation.x=.22*Math.sin(t*4+j));if(b.swim)b.fan.rotation.y=.55*Math.sin(t*7)}
       else if(fl)body.rotation.z+=.08*Math.sin(t*7);
       if(b.evade){
@@ -816,11 +970,8 @@ function consolidate(root){
         body.rotation.z+=(b.bank||1)*lean*(fl?1.18:swim?.91:.63);
         body.position.y-=.25*lean;head.rotation.z-=.19*lean
       }
-      if(b.hit>0)head.rotation.x-=b.hit*.85;
-      if(b.hp<28)body.position.y+=.105*Math.sin(t*6);
-      if(round&&state.phase==='fight'&&actors[seatNo]===b){
-        wings.forEach((wing,j)=>{wing.rotation.y=(j?1:-1)*(fl?.24:.66);wing.scale.x=fl?.93:.78})
-      }else wings.forEach(w=>{w.rotation.y=0;w.scale.x=1});
+      if(injured){head.rotation.x+=.47;body.position.y-=.43*Math.abs(b.roll)}
+      if(champion){head.rotation.x-=.14*bounce;body.rotation.y+=.18*Math.sin(t*3)}
       b.shade.position.set(pos.x, 0.04, pos.z);
       b.halo.position.set(pos.x, 0.055, pos.z);
       b.halo.visible = active;
@@ -915,6 +1066,9 @@ function consolidate(root){
     }
     function missile(s,actor,extra){
       const c=palette[actor.i],dir=V(Math.sin(s.a),0,Math.cos(s.a)),q=aim(dir);
+      // Do not extrapolate the first visible release past the jaw on a
+      // slow frame. Later snapshots start at their actual simulation tick.
+      if(!s.k&&s.life===31&&!actor.launches?.has(s.id))extra=0;
       let p=V(s.x,s.y,s.z).addScaledVector(dir,extra);
       const mouth=actor.jaw.localToWorld(V(0,.08,actor.i?.76:1.13));
       // A travelling front at ground level should not snap back to the jaw.
@@ -932,9 +1086,23 @@ function consolidate(root){
         }
         return
       }
-      const distance=p.distanceTo(actor.pos);
-      if(distance<4.5)p.lerp(mouth,Math.max(0,Math.min(1,(4.5-distance)/2.3)));
-      const trail=Math.min(3.8,Math.max(.1,p.distanceTo(mouth))),back=p.clone().addScaledVector(dir,-trail);
+      // A shot spawns at the simulation center. Start its image at the jaw,
+      // then merge into the real trajectory before the collision envelope.
+      // Cache the release point so a dodge cannot drag the projectile along.
+      const speed=actor.i?1.18:1.02,travelled=(32-s.life)*speed;
+      const launches=actor.launches??(actor.launches=new Map());
+      if(!launches.has(s.id)){
+        const origin=V(s.x,s.y,s.z).addScaledVector(dir,-travelled);
+        const target=round.players[1-s.i];
+        const span=Math.max(.2,Math.min(8,dist(origin,target)-1.52)-speed);
+        launches.set(s.id,{mouth,span,offset:mouth.clone().sub(origin).addScaledVector(dir,-speed)})
+      }
+      const launch=launches.get(s.id);
+      const headStart=Math.max(0,1-(travelled+extra-speed)/launch.span);
+      p.addScaledVector(launch.offset,headStart);
+      const trail=Math.min(3.8,Math.max(.1,p.distanceTo(launch.mouth)));
+      const back=p.clone().addScaledVector(dir,-trail);
+      if(headStart>0&&p.distanceTo(launch.mouth)<3.8)back.copy(launch.mouth);
       flare(p,actor.i,3.85);
       if(actor.i){
         // Pressure slug with a white nose and a series of breaking rings.
@@ -1023,22 +1191,26 @@ function consolidate(root){
         }
       }
       if(k===2){
-        const yaw=b.g.rotation.y,scale=b.g.scale.x;
+        const yaw=round.players[actors.indexOf(b)].dir??b.g.rotation.y,scale=b.g.scale.x;
         const at=b.pos.clone().add(V(2.62*Math.sin(yaw),2.42*scale,2.62*Math.cos(yaw)));
         // Lead edge reaches the opponent first, followed by tapered claw marks.
-        const span=Math.sin(pi*Math.min(1,u**.71))**.62;
+        const contact=.1/b.duration;
+        const span=T.MathUtils.smoothstep(u,.04,contact)*(1-T.MathUtils.smoothstep(u,contact,.89));
+        if(!span)return;
         flare(at,b.i,4.9*span);
         for(let j=0;j<3;j++){
           let arc=stamp(blade,c[2-j],at,(4.52-.31*j)*span,1.82,(4.2-.37*j)*span);
-          arc.rotation.order='YXZ';arc.rotation.y=yaw+(u-.44)*(b.i?-2.45:2.19);arc.rotation.z=b.i?(u-.5)*1.81+.18*j:.23+.09*j;
+          arc.rotation.order='YXZ';arc.rotation.y=yaw+(u-contact)*(b.i?-2.45:2.19);arc.rotation.z=b.i?(u-.5)*1.81+.18*j:.23+.09*j;
           arc.position.y+=b.i?.17*j:(j-1)*.68;
           arc.rotation.y+=b.i?-.37*j:.17*j;
           const a=arc.rotation.y;
           stamp(b.i?fxBall:drop,c[1],at.clone().add(V(3.7*span*Math.cos(a),.37*j,-3.7*span*Math.sin(a))),.25*span,.25*span,.52*span)
         }
       }
-      if(k<=1||k===6||k===5){
-        const size=(k>=5?.71:k?.54:.39)*r;
+      // A short-lived muzzle flash ends when the projectile separates.
+      // Releasing a beam must clear both its stream and its charging ring.
+      if(!b.evade&&((k===0&&b.jet)||(k===1&&u<.34)||k===5)){
+        const size=k===1?.48*(1-u/.34):k===5?.71*r:.39*r;
         flare(mouth,b.i,size*6);
         stamp(fxBall,c[0],mouth,size,size,size);
         stamp(jetPulse,c[1],mouth,size*1.65,size*1.65,size,q);
@@ -1080,59 +1252,72 @@ function consolidate(root){
           }
         }
       }
-      if(round)terrain();if(round)for(const s of round.shots)missile(s,actors[s.i],playing?Math.min(.08,(performance.now()-latest)/1000)*(s.k?18.3:actors[s.i].i?35.4:30.6):0);
+      if(round)terrain();
+      if(round&&!round.rest&&state.phase==='fight')for(const s of round.shots)missile(s,actors[s.i],playing?Math.max(0,Math.min(solo?1/30:.08,(performance.now()-latest)/1000))*(s.k?18.3:actors[s.i].i?35.4:30.6):0);
       for(let i=drawn;i<fxCache.length;i++)fxCache[i].visible=false;
     }
-const falls=mat(0x4ebfe8,0x06385c),melt=mat(0xf04112,0xca2900);
-for(const side of [-1,1]){
- const cliffFace=group(scene,side*17,-1,0);
- for(let n=-5;n<=5;n++){
-   const h=2.4+2.2*Math.cos(n*.7);
-   ell(cliffFace,basalt,side*(4+Math.cos(n)),h*.4,n*1.65,2,h,2,rock);
-   if(Math.abs(n)<3)ell(cliffFace,side===1?falls:melt,side*2.07,h*.53,n*1.58,.57,h*.78,1.08,rock)
- }
- batch(cliffFace)
+const falls=light(0xbafaff),melt=light(0xff951c);
+const cascades=[];
+for(const sign of [-1,1]){
+ const x=4*sign,z=20*sign,tier=sign<0?7.4:6.1;
+ const layer=wood(x,z,5,(shape,facet)=>{
+   for(let n=-4;n<=4;n++){
+     const h=tier*(1-.064*Math.abs(n))+.65*rnd(),dx=n*1.6,dz=sign*(1.78+rnd()*.53);
+     shape(dx,h*.43,dz,2.1,h*.56,2.1,n%2?0x81918a:0x6b7979,1);
+     shape(dx,h-.27,dz,1.96,.72,2.27,n%2?0x92c74e:0x78b854,1);
+     if(Math.abs(n)>1){
+       shape(dx,h*.17,-sign*1.1,1.58,h*.21,1.81,0x74857a,1);
+       shape(dx,h*.37,-sign*1.1,1.52,.71,1.59,0x70ad49);
+     }
+   }
+   for(let n=0;n<13;n++){
+     const left=-1.84+n*.28,right=left+.3;
+     const lip=sign*(-.67-rnd()*.54),stone=-sign*(1.74+rnd()*.58);
+     const c=new T.Color([0x5be3ec,0xe1fffc,0x75dbf8,0xa4f7fb][n%4]);
+     const deck=[left,tier+.7,lip],edge=[right,tier+.7,lip],foot=[left*1.18,.04,stone],tail=[right*1.18,.04,stone];
+     facet(deck,edge,foot,c);facet(edge,tail,foot,c);
+     facet(deck,edge,[left,tier+.5,sign*2],c);facet(edge,[right,tier+.5,sign*2],[left,tier+.5,sign*2],c)
+   }
+   for(let j=0;j<13;j++){
+     shape(rnd()*4.66-2.33,.25,-sign*(1.65+rnd()*.86),.81,.24+rnd()*.62,.75,j%2?0xffffff:0xadf3ec);
+   }
+ });
+ cascades.push({layer,sign,tier,x,z})
 }
 const poolMat=new T.MeshStandardMaterial({color:0x089cda,emissive:0x063965,transparent:true,opacity:.82,roughness:.16});
-const lavaMat=mat(0xff6213,0xdd2700),floorDisk=new T.CylinderGeometry(1,1,.055,42),boulder=mat(0x374057);
+const lavaMat=mat(0xff6213,0xdd2700),floorDisk=new T.CylinderGeometry(1,1,.055,42),boulder=mat(0x536575);
+const moss23=light(0x8abd54);
 const mistMat=new T.MeshBasicMaterial({color:0xe8faff,transparent:true,opacity:.24,depthWrite:false});
-const lakeSurface=new T.ShaderMaterial({
- transparent:true,depthWrite:false,uniforms:{clock:{value:0},basin},
- vertexShader:'varying vec2 coord;varying float wet;uniform vec3 basin;void main(){wet=basin.z>0.&&length(modelMatrix[3].xz-basin.xy)<.1?1.:0.;coord=position.xz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
- fragmentShader:`varying vec2 coord;varying float wet;uniform float clock;
- void main(){
- float r=length(coord);vec2 p=coord*13.;
- float s=sin(p.x+clock*2.+sin(p.y*1.2))+cos(p.y-clock*1.8+sin(p.x*.9));
- float coast=smoothstep(.56,1.,r+.024*s);
- vec3 col=mix(vec3(.004,.068,.234),vec3(.02,.81,.83),coast);
- col+=vec3(.01,.21,.31)*smoothstep(1.25,1.99,s);
- col+=vec3(.64,.94,1.)*smoothstep(.945,.97,r+.027*s);
- gl_FragColor=vec4(col,1.-wet*(1.-coast)*(.76-.059*s));
- #include <colorspace_fragment>
- }`
-});
-const seabed=light(0x063257);
+const lakeSurface=new T.MeshBasicMaterial({color:0x26deeb,transparent:true,opacity:.26,depthWrite:false});
+const seabed=light(0x075575);
 function terrain(){
- lakeSurface.uniforms.clock.value=chasm.uniforms.clock.value=time;
-
- for(const side of [-1,1]){
-   if(Math.abs(camera.position.x-side*17)<9)continue;
-   for(let j=0;j<8;j+=2){
-     let phase=(time*(side>0?1.3:.4)+j*.27)%1;
-     stamp(fxBall,side>0?ice:hot,V(side*18.52,4.42*(1-phase),Math.sin(j*8)*3),.086,.36,.09)
+ fieldMaterial.uniforms.clock.value=time;
+ secondLake.value.z=-1;
+ for(const {layer,sign,tier,x,z} of cascades){
+   if(!layer.visible)continue;
+   for(let j=0;j<6;j++){
+     const phase=(time*1.16+j*.36)%1;
+     stamp(fxBall,falls,V(x+.61*(j-2.5),.47+tier*(1-phase),z-sign*(1.31+phase*1.27)),.058,.46,.07);
    }
  }
- for(const [x,z] of round.pillars||[])stamp(rock,boulder,V(x,.69,z),.91,1.35,1);
+ for(const [x,z] of round.pillars||[]){
+   stamp(rock,boulder,V(x,.69,z),.95,1.26,1).rotation.z=.24;
+   stamp(rock,moss23,V(x-.16,1.57,z),.78,.37,.83).rotation.z=.19;
+   stamp(rock,boulder,V(x+.59,.28,z+.14),.54,.52,.71);
+ }
  for(const a of round.zones||[]){
   const p=V(a.x,.084,a.z),r=a.r*Math.min(1,a.life/9),wet=['water','vortex'].includes(a.type);
   if(a.type==='lake'){
-    const local=actors[seatNo];
-    if(state.phase!=='over'&&local.i&&local.swim&&Math.hypot(local.pos.x-p.x,local.pos.z-p.z)<r){
-      basin.value.set(p.x,p.z,(r-.04)**2);
-      stamp(floorDisk,seabed,V(a.x,-3.95,a.z),r+3,1,r+3)
+    // An independent aperture for each lagoon lets two Aquoros dive at once.
+    if(state.phase!=='over'&&actors.some(local=>local.i&&local.swim&&Math.hypot(local.pos.x-p.x,local.pos.z-p.z)<r)){
+      (basin.value.z<0?basin:secondLake).value.set(p.x,p.z,(r-.21)**2);
+      stamp(floorDisk,seabed,V(a.x,-3.9,a.z),r+3,1,r+3);
+      stamp(floorDisk,lakeSurface,p,r-.13,1,r-.13);
     }
-    stamp(floorDisk,lakeSurface,p,r,1,r);
-    for(let j=0;j<3;j++)haloAt(V(p.x,.14,p.z),r*(.78+j*.056+.02*Math.sin(time*2+j)),ice);
+    for(let n=0;n<5;n++){
+     const f=.7+.3*Math.sin(3*time+5*n);
+     stamp(fxBall,falls,V(p.x+Math.cos(n*4)*3.41,.042,p.z+Math.sin(n*4)*3.41+Math.sin(time+4*n)*.4),.54*f,.017,.052)
+    }
     continue
   }
   if(a.type==='steam'){
@@ -1147,6 +1332,7 @@ function terrain(){
  for(let i=0;i<2;i++){
   const p=round.players[i],b=actors[i],q=actors[1-i];
   if(p.wind){
+   if(round.rest||state.phase!=='fight')continue;
    const charge=1-p.wind/(p.kind?14:16),c=palette[p.kind];
    if(!p.kind){
     const focus=V(p.tx,.25,p.tz);
@@ -1173,7 +1359,7 @@ function terrain(){
 
    for(let j=0;j<3;j++)haloAt(V(p.x+Math.sin(time+j*2)*2,.23,p.z+Math.cos(time+j*2)*2),.74+.28*Math.sin(time*7+j),ice);
   }
-  if(!p.jet||p.dive)continue;
+  if(!p.jet||p.dive||round.rest||state.phase!=='fight')continue;
   const opponent=round.players[1-i];
   const distance=Math.hypot(p.x-opponent.x,p.z-opponent.z),reach=p.jetRange??14;
   const d=Math.min(distance,reach)*(round.clash?.5:1);
@@ -1181,8 +1367,15 @@ function terrain(){
   const end=V(p.x+Math.sin(p.aim)*d,q.pos.y+1.64,p.z+Math.cos(p.aim)*d);
   if(opponent.dive)end.y=.19;
   if(reach<distance)end.y=T.MathUtils.lerp(p.y+2.4,end.y,reach/distance);
-  if(distance>0&&d<Math.hypot(start.x-p.x,start.z-p.z))start.lerp(V(p.x,start.y,p.z),.76);
+  if(round.clash){
+    // Beams share one collision point, even at different altitudes or when
+    // the combatants are closer than the combined length of both snouts.
+    const other=q.jaw.localToWorld(V(0,.042,q.i?.78:1.137));
+    end.copy(start).lerp(other,.5);
+    if((end.x-start.x)*Math.sin(p.aim)+(end.z-start.z)*Math.cos(p.aim)<0)start.copy(end)
+  }else if(distance>0&&d<Math.hypot(start.x-p.x,start.z-p.z))start.lerp(V(p.x,start.y,p.z),.76);
   const v=end.clone().sub(start),axis=aim(v),len=v.length();
+  if(len<.05){flare(end,b.i,4);continue}
   const c=palette[b.i];
   if(b.i){
    const rot=new T.Quaternion().setFromUnitVectors(upAxis,v.clone().normalize());
@@ -1215,6 +1408,7 @@ function terrain(){
 function softwareRenderer(canvas,context){
  let ratio=1,width=0,height=0,image,pixels,depth;
  const mvp=new T.Matrix4(),view=new T.Matrix4(),mv=new T.Matrix4(),normal=new T.Matrix3();
+ const visibleRegion=new T.Frustum(),swatches=new WeakMap();
  let xy=new Float32Array(4096),rgb=new Int32Array(4096);
  function size(w,h){
   const s=Math.min(ratio,Math.sqrt(440000/(w*h)));
@@ -1237,6 +1431,22 @@ function softwareRenderer(canvas,context){
   if(Math.abs(area)<.02)return;
   const ux=(cy-ay)/area,uy=(ax-cx)/area,vx=(ay-by)/area,vy=(bx-ax)/area;
   const dz1=bz-az,dz2=cz-az,c=rgb[i];
+  // Broad or oblique faces spend most of their bounding box outside
+  // the triangle. Clip each scanline to its three barycentric half-planes.
+  if((r-l)*(b-t)>256){
+   const du=-ux-vx,dz=ux*dz1+vx*dz2;
+   for(let y=t;y<=b;y++){
+    const u=(l-ax)*ux+(y-ay)*uy,v=(l-ax)*vx+(y-ay)*vy,w=1-u-v;
+    let lo=0,hi=r-l;
+    if(ux>0)lo=Math.max(lo,(-.0001-u)/ux);else if(ux<0)hi=Math.min(hi,(-.0001-u)/ux);else if(u<-.0001)continue;
+    if(vx>0)lo=Math.max(lo,(-.0001-v)/vx);else if(vx<0)hi=Math.min(hi,(-.0001-v)/vx);else if(v<-.0001)continue;
+    if(du>0)lo=Math.max(lo,(-.0001-w)/du);else if(du<0)hi=Math.min(hi,(-.0001-w)/du);else if(w<-.0001)continue;
+    lo=Math.ceil(lo);hi=Math.floor(hi);
+    let z=az+u*dz1+v*dz2+lo*dz;
+    for(let x=lo,ix=y*width+l+lo;x<=hi;x++,ix++,z+=dz)if(z>depth[ix]){depth[ix]=z;pixels[ix]=c}
+   }
+   return
+  }
   for(let y=t;y<=b;y++){
    let u=(l-ax)*ux+(y-ay)*uy,v=(l-ax)*vx+(y-ay)*vy;
    for(let x=l,ix=y*width+l;x<=r;x++,ix++,u+=ux,v+=vx){
@@ -1248,7 +1458,8 @@ function softwareRenderer(canvas,context){
  }
  function mesh(o){
   if(!o.isMesh||o===sky||o.material.map||o.material.userData.ground||o.material===mistMat)return;
-  const geo=o.geometry,mat=o.material,arr=geo.attributes.position.array;
+  const geo=reducedBodies.get(o.geometry)||o.geometry,mat=o.material,arr=geo.attributes.position.array;
+  if(geo.userData.landscape&&!visibleRegion.intersectsObject(o))return;
   const norm=geo.attributes.normal?.array,col=geo.attributes.color?.array;
   if(xy.length<arr.length){xy=new Float32Array(arr.length*2);rgb=new Int32Array(arr.length*2)}
   mvp.multiplyMatrices(view,o.matrixWorld);mv.multiplyMatrices(camera.matrixWorldInverse,o.matrixWorld);
@@ -1256,6 +1467,25 @@ function softwareRenderer(canvas,context){
   const m=mvp.elements,n=normal.elements,c=mat.color;
   const lens=mat===lenses[0]||mat===lenses[1],water=mat===lakeSurface;
   if(water)return;
+  if(geo.userData.landscape){
+   // All three corners of each terrain face have the same tint. Reuse
+   // converted colours and only project the geometry inside the frustum.
+   let colors=swatches.get(geo);
+   if(!colors){
+    colors=new Int32Array(arr.length/9);
+    for(let i=0;i<arr.length;i+=9)colors[i/9]=pack(255*Math.sqrt(col[i]),255*Math.sqrt(col[i+1]),255*Math.sqrt(col[i+2]));
+    swatches.set(geo,colors)
+   }
+   for(let i=0;i<arr.length;i+=3){
+    const x=arr[i],y=arr[i+1],z=arr[i+2],w=m[3]*x+m[7]*y+m[11]*z+m[15];
+    if(w<camera.near||w>camera.far){xy[i+2]=0;continue}
+    const inv=1/w;
+    xy[i]=(1+(m[0]*x+m[4]*y+m[8]*z+m[12])*inv)*width*.5;
+    xy[i+1]=(1-(m[1]*x+m[5]*y+m[9]*z+m[13])*inv)*height*.5;xy[i+2]=inv
+   }
+   for(let j=0;j<arr.length;j+=9){rgb[j]=colors[j/9];triangle(j,j+3,j+6)}
+   return
+  }
   let red=c?.r??.04,green=c?.g??.28,blue=c?.b??.64;
   if(lens){red=mat===lenses[0]?1:.02;green=.46;blue=mat===lenses[0]?.03:1}
   for(let i=0;i<arr.length;i+=3){
@@ -1280,44 +1510,30 @@ function softwareRenderer(canvas,context){
   else for(let j=0;j<arr.length;j+=9)triangle(j,j+3,j+6)
  }
  function render(){
-  camera.updateMatrixWorld();scene.updateMatrixWorld();view.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
-  const skyMix=(1+camera.matrixWorld.elements[8])*.5;
+  camera.updateMatrixWorld();scene.updateMatrixWorld();view.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);visibleRegion.setFromProjectionMatrix(view);
+
   for(let y=0;y<height;y++){
-   const f=Math.min(1,y*2/height+.16);
-   pixels.fill(pack(41+f*(181-165*skyMix),32+f*(48+99*skyMix),68+f*(13+120*skyMix)),y*width,(y+1)*width)
+   const f=Math.min(1,y*2.8/height+.16);
+   pixels.fill(pack(86+f*162,183+f*65,241-f*26),y*width,(y+1)*width)
   }
   depth.fill(0);
   // Floor layers draw first. Cut out the local lake by ray intersection
   // to show the swimmer below its surface, matching the WebGL depth rule.
-  const lake=basin.value,pools=round?.zones?.filter(zone=>zone.type==="lake")||[];
+  const lake=basin.value,lake2=secondLake.value,land=meadow.pixels;
   {
    const world=camera.matrixWorld.elements,proj=camera.projectionMatrix.elements;
    for(let y=0;y<height;y++){
     const v=(1-2*y/height)/proj[5],dy=v*world[5]-world[9];
     if(dy>=0)continue;
     const k=-(camera.position.y+.014)/dy,dx=camera.position.x+k*(v*world[4]-world[8]),dz=camera.position.z+k*(v*world[6]-world[10]);
-    for(let x=0;x<width;x++){
-     const u=k*(2*x/width-1)/proj[0],px=dx+u*world[0],pz=dz+u*world[2];
-     const d=px*px+pz*pz;
-     if(d>110*110)continue;
-     if(d>324){
-       const tint=clampView(px*.045+.5,0,1),rim=Math.max(0,1-Math.abs(d-420)*.0035);
-       pixels[y*width+x]=pack(44-31*tint+rim*76*(1-tint),21+13*tint+rim*(17+34*tint),34+22*tint+rim*68*tint);
-       depth[y*width+x]=1/(k+4.5/-dy);continue
-     }
-     const inPool=(px-lake.x)**2+(pz-lake.y)**2<lake.z;
-     if(!inPool&&pools.length){
-       const water=px<0?pools[0]:pools[1];
-       if(water){
-        const edge=((px-water.x)**2+(pz-water.z)**2)/(water.r*water.r);
-        if(edge<1){
-          pixels[y*width+x]=edge>.91?0xffeace56:edge>.66?0xffb59515:0xff8e4411;
-          depth[y*width+x]=1/(k-.11/-dy);continue
-        }
-       }
-     }
-     pixels[y*width+x]=inPool?0xff884411:(Math.floor(Math.sqrt(d)*.5)%2===0?0xff493439:0xff534046);
-     depth[y*width+x]=1/(k+(inPool?5:0))
+    const stride=2*k/(width*proj[0]),xs=stride*world[0],zs=stride*world[2];
+    const groundDepth=1/k,poolDepth=1/(k+5);
+    let px=dx-k*world[0]/proj[0],pz=dz-k*world[2]/proj[0];
+    for(let x=0,at=y*width;x<width;x++,at++,px+=xs,pz+=zs){
+     if(px< -32||px>=32||pz< -32||pz>=32)continue;
+     const inPool=(lake.z>0&&(px-lake.x)**2+(pz-lake.y)**2<lake.z)||(lake2.z>0&&(px-lake2.x)**2+(pz-lake2.y)**2<lake2.z);
+     pixels[at]=inPool?0xff995713:land[(((pz+32)*16|0)<<10)+((px+32)*16|0)];
+     depth[at]=inPool?poolDepth:groundDepth
     }
    }
   }
