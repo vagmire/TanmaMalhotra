@@ -30,7 +30,7 @@ function begin(room,now){
  room.phase='intro';room.matchId=session();room.g=duel(room.people.map(p=>p.kind),room.best,now%3);room.start=now+4800;room.last=room.start;
  for(let p of room.people){p.skip=false;stopInput(p);p.ready=false}
 }
-function advance(r,now){
+function advance(r,now,inbox){
  if(r.reason||r.people.length<2)return;
  // If both clients go offline the room may receive no ticks until they
  // return. Don't choose the winner by array order or fabricate a lobby win.
@@ -59,9 +59,17 @@ function advance(r,now){
  let steps=Math.min(60,Math.floor((now-r.last)*.03));
  for(let j=0;j<steps;j++){
   r.last+=1000/30;
-  let inputs=r.people.map(p=>{
+  let inputs=r.people.map((p,i)=>{
    let u={...p.cmd,key:-1};
-   if(r.last-p.seen>500){stopInput(p);return idle()}
+   if(r.last-p.seen>500){
+     // Bridge a late channel only when a newer authenticated command
+     // confirms the hold. Never extend movement or infer a new press.
+     const msg=inbox?.[i];
+     if(now-p.seen<=900&&p.cmd.held&&msg?.op==='input'&&msg.held&&
+        Number.isSafeInteger(msg.seq)&&msg.seq>p.seq&&
+        msg.matchId===r.matchId&&msg.roundNo===r.g.number)return {...idle(),aim:p.cmd.aim,held:true};
+     stopInput(p);return idle()
+   }
    while(p.pending.length&&p.pending[0].at<=r.last){
      let c=p.pending.shift();p.cmd={x:c.x,z:c.z,lift:c.lift,run:c.run,aim:c.aim,held:c.held,key:-1};u={...p.cmd,key:c.key};
      if(c.key===7&&Number.isFinite(c.dx)&&Number.isFinite(c.dz)){u.dx=c.dx;u.dz=c.dz}
@@ -77,12 +85,10 @@ function advance(r,now){
 }
 function view(r,i,now){
  if(r.phase==='closed')return {error:'Opponent left the lobby. Join another room.',requeue:r.requeue===i&&now-freshAt(r.people[i])<=pauseGrace};
- // The renderer deliberately ignores effects more than 18 ticks old.
- // Keep recent IDs for duplicate suppression, without retransmitting the
- // full event archive on every frame, or modifying authoritative history.
+ // Filter visual cues without changing authoritative history.
  let game=r.g;
  if(game?.events.length&&game.t-game.events[0].t>18)
-   game={...game,events:game.events.filter(e=>game.t-e.t<=18)};
+   game={...game,events:game.events.filter(e=>cueAlive(game.t,e))};
  return {best:r.best,code:r.code,me:i,matchId:r.matchId,cancelled:!!r.cancelled,phase:r.phase,reason:r.reason,remaining:Math.max(0,r.start-(r.pause||now))||0,paused:!!r.pause,people:r.people.map(p=>({name:p.name,kind:p.kind,ready:p.ready,waiting:now-freshAt(p)>pauseGrace})),game,ack:r.people[i].seq,action:r.people[i].action}
 }
 function readAction(a){
@@ -117,7 +123,7 @@ function queueInput(r,j,msg,now){
  }
  if(!added&&roomForInput())p.pending.push({...command,key:-1})
 }
-async function handle(db,m,ping){
+async function handle(db,m,ping,stream){
  await prepare(db);
  let now=Date.now(),code=String(m.code||'').toUpperCase(),queue=m.op==='find';
  if(queue||m.op==='create'){
@@ -139,7 +145,15 @@ async function handle(db,m,ping){
     aim:clip(m.aim),held:m.held===true,seq:m.seq,receipt:m.receipt,matchId:m.matchId,roundNo:m.roundNo,actions,ping});
   // Each authenticated seat owns a single inbox. Commit simulation snapshots
   // separately so that a faster writer can also consume its rival's commands.
-  let row=await db.prepare(`UPDATE duels_v5 SET
+  // A live socket can calculate the next step from the last *committed*
+  // revision, then mail the newest command and CAS in one round trip.
+  // Both seats use the inbox returned by the previous transaction. No
+  // connection owns a room, and no uncommitted state is ever sent.
+  const cached=stream?.row;
+  if(stream)stream.row=null;
+  const fast=m.op==='input'&&cached&&stream.token===tok&&stream.code===code&&
+    now-cached.updated<900&&m.matchId===stream.match&&m.roundNo===stream.number;
+  let row=fast?cached:await db.prepare(`UPDATE duels_v5 SET
     box0=CASE WHEN json_extract(body,'$.people[0].token')=? THEN ? ELSE box0 END,
     box1=CASE WHEN json_extract(body,'$.people[1].token')=? THEN ? ELSE box1 END
     WHERE code=? AND (json_extract(body,'$.people[0].token')=? OR json_extract(body,'$.people[1].token')=?)
@@ -154,9 +168,10 @@ async function handle(db,m,ping){
      let d=await db.prepare('DELETE FROM duels_v5 WHERE code=? AND rev=?').bind(code,row.rev).run();
      if(d.meta.changes)return {left:true}
    }
-   advance(r,now);
+   const inbox=r.people.map((_,j)=>JSON.parse(row['box'+j]||'null'));
+   advance(r,now,inbox);
    for(let j=0;j<r.people.length;j++){
-     const p=r.people[j],msg=JSON.parse(row['box'+j]||'null');
+     const p=r.people[j],msg=inbox[j];
      if(!msg||msg.op!=='leave'&&(!Number.isSafeInteger(msg.seq)||msg.seq<=p.seq))continue;
      if(msg.op==='leave'){
        closeRoom(r,'Opponent left',1-j);continue
@@ -182,12 +197,31 @@ async function handle(db,m,ping){
    // the inbox. Resume on that response, never replaying paused inputs.
    if(r.pause&&r.people.every(p=>now-freshAt(p)<=pauseGrace))advance(r,now);
    if(!r.reason&&r.people.length===2&&r.people.every(t=>t.ready)&&(!r.public||r.people.every(p=>now-freshAt(p)<=pauseGrace)))begin(r,now);
+   if(m.op==='input'){
+     // Return the winning revision in the same database round trip, also
+     // when the other socket just won. Its inbox remains available for the
+     // next step. A conflict must not overwrite the winner or its timestamp.
+     const sn=fast&&Number.isSafeInteger(m.seq)?m.seq:-1;
+     const result=await db.prepare(`UPDATE duels_v5 SET
+       box0=CASE WHEN ?=0 AND ?>COALESCE(json_extract(box0,'$.seq'),-1) AND COALESCE(json_extract(box0,'$.op'),'')!='leave' THEN ? ELSE box0 END,
+       box1=CASE WHEN ?=1 AND ?>COALESCE(json_extract(box1,'$.seq'),-1) AND COALESCE(json_extract(box1,'$.op'),'')!='leave' THEN ? ELSE box1 END,
+       body=CASE WHEN rev=? THEN ? ELSE body END,
+       updated=CASE WHEN rev=? THEN ? ELSE updated END,
+       rev=CASE WHEN rev=? THEN rev+1 ELSE rev END
+       WHERE code=? AND (json_extract(body,'$.people[0].token')=? OR json_extract(body,'$.people[1].token')=?)
+       RETURNING rev,body,updated,queue,box0,box1`).bind(i,sn,packet,i,sn,packet,row.rev,JSON.stringify(r),row.rev,now,row.rev,code,tok,tok).first();
+     if(!result)return {error:'Room expired'};
+     const current=JSON.parse(result.body);
+     if(stream&&current.phase==='fight'&&!current.pause&&!current.g.rest)
+       Object.assign(stream,{row:result,code,token:tok,match:current.matchId,number:current.g.number});
+     return view(current,i,Date.now())
+   }
    const done=await db.prepare('UPDATE duels_v5 SET rev=rev+1,body=?,updated=? WHERE code=? AND rev=?').bind(JSON.stringify(r),now,code,row.rev).run();
    if(done.meta.changes)return view(r,i,now);
    row=await db.prepare('SELECT * FROM duels_v5 WHERE code=?').bind(code).first();
    if(!row)return {error:'Room expired'};
    const current=JSON.parse(row.body);
-   if(m.op==='input'||current.people[i].seq>=m.seq||current.reason)return view(current,i,Date.now())
+   if(current.people[i].seq>=m.seq||current.reason)return view(current,i,Date.now())
   }
   return {retry:true}
  }
@@ -204,9 +238,9 @@ async function handle(db,m,ping){
  }
  return {retry:true}
 }
-async function rpc(env,m,ping=0){
+async function rpc(env,m,ping=0,stream){
  if(!m||typeof m!=='object')return {error:"Invalid request"};
- try{return await handle(env.DB,m,ping)}catch(e){console.error(String(e));return {error:"Arena service unavailable"}}
+ try{return await handle(env.DB,m,ping,stream)}catch(e){console.error(String(e));return {error:"Arena service unavailable"}}
 }
 export default {async fetch(req,env){
  const u=new URL(req.url);
@@ -214,6 +248,7 @@ export default {async fetch(req,env){
    if(req.headers.get('Origin')&&req.headers.get('Origin')!==u.origin)return new Response('Origin',{status:403});
    if(req.headers.get('Upgrade')?.toLowerCase()==='websocket'){
     const [client,server]=Object.values(new WebSocketPair());server.accept();
+    const stream={};
     let queued=null,busy=false,probe="",sent=0,ping=0;
     server.addEventListener('message',async e=>{
       if(typeof e.data!=='string'||e.data.length>1024)return;
@@ -225,7 +260,7 @@ export default {async fetch(req,env){
         if(!queued||queued.op==='input'||msg.op!=='input')queued=msg;
         return
       }
-      busy=true;try{do{let reply=await rpc(env,msg,ping);reply.echo=msg.seq;if(Date.now()-sent>2500){probe=session();sent=Date.now();reply.probe=probe}server.send(JSON.stringify(reply));msg=queued;queued=null}while(msg&&server.readyState===1)}catch{server.close()}finally{busy=false}
+      busy=true;try{do{let reply=await rpc(env,msg,ping,stream);reply.echo=msg.seq;if(Date.now()-sent>2500){probe=session();sent=Date.now();reply.probe=probe}server.send(JSON.stringify(reply));msg=queued;queued=null}while(msg&&server.readyState===1)}catch{server.close()}finally{busy=false}
     });
     return new Response(null,{status:101,webSocket:client})
    }

@@ -797,6 +797,25 @@ function sampleLocations(set,now,dt){
  }
  return points
 }
+// The animation clock may run between packets. Simulation, collision,
+// cooldowns and damage always use the server tick. Never advance through
+// a pause, result, disconnection or round boundary.
+let animClock=0,animRound=0;
+function poseTime(now,dt){
+ if(!round||solo||!playing||disconnected||round.rest){
+   animRound=0;
+   if(state?.phase==='intro')return (4800-state.remaining)/1000;
+   return round?round.t/30+(solo&&playing?Math.max(0,Math.min(1/30,(now-latest)/1000)):0):now/1000
+ }
+ const base=round.t/30,target=base+clampView((now-latest)/1000,0,.9);
+ if(snap||animRound!==round.number||Math.abs(target-animClock)>1){
+   animClock=target;animRound=round.number
+ }else{
+   const step=dt+clip(target-animClock-dt,dt*.18);
+   animClock=Math.min(base+.9,animClock+step)
+ }
+ return animClock
+}
 let fpsAt=0,frameCount=0,lastRound=0;
 function frame(now){
  if(now+1<renderAt){requestAnimationFrame(frame);return}
@@ -816,7 +835,7 @@ function frame(now){
  if(solo){acc+=Math.min(.5,elapsed/1000);while(acc>1/30){soloTick();acc-=1/30}}
  for(const id of ['call0','call1']){const el=$(id);if(!el.hidden&&(now>=el.expire||!playing||round?.rest))el.hidden=true}
  if(notice>0&&(notice-=delta)<=0)$('feedback').textContent='';
- time=state?.phase==='intro'?(4800-state.remaining)/1000:round?round.t/30+(playing?Math.min(.13,(now-latest)/1000):0):now/1000;
+ time=poseTime(now,delta);
  dust.position.y=Math.sin(time*.5)*.7;
  const set=round?round.players:[fighter(0,0),fighter(1,1)];
  actors=set.map((p,i)=>duo[i][p.kind]);
@@ -855,7 +874,7 @@ function frame(now){
  if(!closing&&round&&state.phase==='over'&&round.winner===i){b.hp=100;
    b.v.set(0,0,0);b.flying=false;b.hit=b.attack=0;b.age=10;
  }
- b.bank=Math.sign((p.dx||0)*Math.cos(p.angle)-(p.dz||0)*Math.sin(p.angle));b.wind=p.wind;b.swim=!!(p.swim||p.dive||p.kind&&state?.phase==='intro'&&lake(round,dest));b.evade=p.dash;b.jet=p.jet;b.jump=p.leap;
+ b.bank=Math.sign((p.dx||0)*Math.cos(p.angle)-(p.dz||0)*Math.sin(p.angle));b.wind=p.wind&&!solo&&playing?Math.max(1,p.wind-Math.max(0,time*30-round.t)):p.wind;b.swim=!!(p.swim||p.dive||p.kind&&state?.phase==='intro'&&lake(round,dest));b.evade=p.dash;b.jet=p.jet;b.jump=p.leap;
  animate(b,delta);
  if(p.dive)b.halo.visible=b.shade.visible=false;
  if(!round)b.g.rotation.y+=.15*Math.sin(time*.93+i);
@@ -866,7 +885,10 @@ function frame(now){
  snap=false;
  if(round){
  for(let e of round.events)if(e.id>seen){
- seen=e.id;let b=actors[e.i];if(round.t-e.t>18)continue;
+ seen=e.id;let b=actors[e.i];if(!cueAlive(round.t,e))continue;
+ const late=round.t-e.t>18;
+ // Late launches get a brief label, not a second projectile, sound or hit.
+ if(late&&(!playing||round.rest||round.events.some(n=>n.i===e.i&&n.id>e.id&&[0,1,11,12].includes(n.k))))continue;
  if([1,11,12].includes(e.k)||e.k===0&&now-(b.streamCall??-Infinity)>1150){
    if(e.k===0)b.streamCall=now;
    const title=(b.i?['Hydro Cannon','Water Gun','Aqua Cut','Tsunami']:['Flamethrower','Ember','Fire Cut','Volcanic Hit'])[[0,1,12,11].indexOf(e.k)];
@@ -876,6 +898,7 @@ function frame(now){
    card.getAnimations().forEach(a=>a.cancel());
    card.animate([{opacity:0,transform:'translateY(5px)'},{opacity:1,transform:'translateY(0)',offset:.16},{opacity:1,offset:.79},{opacity:0}],{duration:card.expire-now,fill:'forwards'})
  }
+ if(late)continue;
  if(e.k===13){textureAudio(true,true);burst(V(e.x,.68,e.z),fxIce,10,6)}
  if(e.k===1)tone(b.i?1240:382,b.i?510:71,.115,b.i?"sine":"triangle",.1);
  if(e.k===12)tone(b.i?290:108,b.i?1270:480,.125,"triangle",.1);

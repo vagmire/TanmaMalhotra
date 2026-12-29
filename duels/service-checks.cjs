@@ -40,6 +40,63 @@ async function battle(){
 }
 (async()=>{
  {
+  const host=await send({op:'create',kind:0,best:false,receipts:true});
+  const guest=await send({op:'join',code:host.code,kind:1,receipts:true});
+  let calls=0;
+  const streams=[{},{}],measured={DB:{prepare(sql){calls++;return DB.prepare(sql)}}};
+  const play=[host,guest].map(({token,code},i)=>{
+    let d,seq=0;
+    return async(fields={})=>{
+     const req={op:'input',seq:++seq,receipt:d?.ack||0,token,code,matchId:d?.matchId,roundNo:d?.game?.number,...fields};
+     d=await rpc(measured,req,0,streams[i]);assert(!d.error);return d
+    }
+  });
+  const [a,b]=play;
+  await a({op:'ready'});await b({op:'ready'});await a({skip:true});await b({skip:true});
+  now+=400;await a();await b();
+  // Race identical revision numbers. Losing a commit must never drop a
+  // queued command or expose predicted damage. Retry the same actions.
+  const tap={actions:[{key:1,action:1}]};
+  for(let k=0;k<23;k++){
+   now+=90;
+   const prior=calls;
+   const before=JSON.parse(db.prepare('SELECT body FROM duels_v5 WHERE code=?').get(host.code).body);
+   const [x,y]=await Promise.all(play.map(c=>c(k<6?tap:{})));
+   assert.equal(calls-prior,2);
+   assert(!x.paused&&!y.paused);
+   const stored=JSON.parse(db.prepare('SELECT body FROM duels_v5 WHERE code=?').get(host.code).body);
+   // The first returning query can observe the previous revision if its
+   // local base is stale. Compare each response at its own tick.
+   for(const d of [x,y]){
+    const expected=d.game.t===stored.g.t?stored.g:before.g;
+    assert.equal(d.game.t,expected.t);assert.deepEqual(d.game.players,expected.players)
+   }
+   assert.equal(Math.max(x.game.t,y.game.t),stored.g.t);
+   if(k===12)assert(x.game.events.filter(e=>e.k===1&&x.game.t-e.t>18).length>=1);
+   if(k===22){
+    assert.equal(x.action,1);assert.equal(y.action,1);
+    assert.deepEqual(x.game.stats.map(s=>s.uses),[1,1]);
+    assert.equal(x.game.events.filter(e=>e.k===1).length,0)
+   }
+  }
+  assert.equal((await rpc(measured,{code:host.code,token:'invalid',op:'input',seq:900},0,streams[0])).error,'Session expired');
+  const end=await a({op:'leave'});assert.equal(end.reason,'Opponent left');
+  const other=await b();assert.equal(other.phase,'over');assert.equal(other.game.winner,1);
+  console.log('PASS 46 streamed requests in 46 queries, CAS, delayed cues, expiry, replay, token isolation and leave')
+ }
+ {
+  for(const keep of [true,false]){
+   const [a,b]=await battle(),d=await b(),cmd={matchId:d.matchId,roundNo:d.game.number,held:true};
+   await a('input',cmd);now+=120;assert((await b()).game.players[0].jet);
+   now+=580;
+   const result=keep?await a('input',cmd):await b();
+   assert.equal(!!result.game.players[0].jet,keep);
+   now+=1000;assert.equal((await b()).game.players[0].jet,0)
+  }
+  console.log('PASS 700 ms confirmed hold, silent peer and hard timeout')
+ }
+
+ {
   const [a,b]=await pair();
   await b('leave');
   const response=await a();
@@ -257,7 +314,7 @@ async function battle(){
     await Promise.all([attack('input',{held:true,x:n%2?-.6:.6}),defend()]);
     finish=await defend();
     const g=finish.game;
-    assert(g.events.every(e=>g.t-e.t<=18));
+    assert(g.events.every(e=>g.t-e.t<=18||[1,5,11,12].includes(e.k)&&g.t-e.t<=45));
     assert.equal(new Set(g.events.map(e=>e.id)).size,g.events.length);
     if(finish.phase==='over')break
    }

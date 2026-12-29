@@ -10,8 +10,10 @@ let srv=http.createServer(async(req,res)=>{
 let body='';for await(let chunk of req)body+=chunk;
 let r=await mod.default.fetch(new Request('http://127.0.0.1:4599'+req.url,{method:req.method,body:body||undefined,headers:req.headers}),{DB});
 res.writeHead(r.status,Object.fromEntries(r.headers));res.end(await r.text())
-});new WebSocketServer({server:srv}).on('connection',ws=>ws.on('message',async data=>{
- const message=JSON.parse(data),reply=await mod.rpc({DB},message);
+});new WebSocketServer({server:srv}).on('connection',ws=>{
+ const stream={};
+ ws.on('message',async data=>{
+ const message=JSON.parse(data),reply=await mod.rpc({DB},message,0,stream);
  if(ws.readyState===1)ws.send(JSON.stringify({...reply,echo:message.seq}))
-}));
+})});
 srv.listen(4599,'127.0.0.1',()=>console.log('Ready for online tests at http://127.0.0.1:4599'));

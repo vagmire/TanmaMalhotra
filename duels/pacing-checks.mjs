@@ -6,6 +6,20 @@ import {chromium} from 'playwright'
 import {buildSync} from 'esbuild'
 const read=n=>fs.readFileSync(n,'utf8')
 const hooks=`
+window.poseProbe=()=>{
+ const out=[];
+ state={phase:'fight'};round=duel([0,1]);playing=true;solo=false;latest=0;
+ round.t=300;snap=true;out.push(poseTime(0,0));snap=false;
+ for(let i=1;i<=20;i++)out.push(poseTime(i*33, .033));
+ round.t+=18;latest=670;out.push(poseTime(690,.03));
+ const unchanged=round.t===318;
+ for(let i=1;i<=40;i++)poseTime(690+i*33,.033);
+ const limit=poseTime(2100,.033);
+ playing=false;const pause=poseTime(2250,.15);
+ round.number++;round.t=350;latest=2300;playing=true;const resume=poseTime(2300,.05);
+ playing=false;round=state=null;
+ return {out,limit,pause,resume,unchanged}
+}
 window.runBudget=()=>{
  const tier=$('quality');
  tier.selectedIndex=1;tier.onchange();playing=true;
@@ -52,6 +66,10 @@ try{
  const url='http://localhost:4566/'
  await p.route(url,r=>r.fulfill({contentType:'text/html',body:read('page.html').replace('/*GAME*/',()=>js)}))
  await p.goto(url)
+ const clock=await p.evaluate(()=>window.poseProbe())
+ assert(clock.unchanged&&clock.out.every((v,i)=>!i||v>clock.out[i-1]&&v-clock.out[i-1]<.036))
+ assert.equal(clock.pause,318/30);assert.equal(clock.limit,318/30+.9);assert.equal(clock.resume,350/30)
+ console.log('PASS independent animation timing through a packet gap, jitter, silence cap, pause and new round')
  const a=await p.evaluate(()=>window.runBudget())
  assert.equal(a.initial,a.afterSingle);assert.equal(a.held,1);assert.equal(a.fallback,3)
  assert.equal(a.low,a.floor);assert.equal(a.first,a.low);assert(a.recovered>a.low);assert.equal(a.pinned,1)

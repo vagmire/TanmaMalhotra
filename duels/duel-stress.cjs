@@ -45,7 +45,7 @@ function periods(s,start,end,test){
 }
 async function prepare(b,i,expected){
  const p=await b.newPage({viewport:{width,height},ignoreHTTPSErrors:!local,isMobile:!!i,hasTouch:!!i})
- const s={p,i,snaps:[],events:new Map(),socketCount:0,closures:0,forcedWebGLDiagnostics:0}
+ const s={p,i,snaps:[],sent:[],events:new Map(),socketCount:0,closures:0,forcedWebGLDiagnostics:0}
  seats[i]=s
  p.setDefaultTimeout(35000)
  p.on('pageerror',e=>errors.push([i,'pageerror',e.message.slice(0,200)]))
@@ -67,6 +67,11 @@ async function prepare(b,i,expected){
  await cdp.send('Performance.enable')
  const arena=new Set()
  cdp.on('Network.webSocketCreated',e=>{if(new URL(e.url).pathname==='/arena')arena.add(e.requestId)})
+ cdp.on('Network.webSocketFrameSent',({requestId,response,timestamp})=>{
+   if(!arena.has(requestId)||response.opcode!==1)return
+   const {seq,held,op}=JSON.parse(response.payloadData)
+   if(op==='input')s.sent.push({at:(timestamp-s.origin)*1000,seq,held})
+ })
  cdp.on('Network.webSocketFrameReceived',({requestId,response,timestamp})=>{
    if(!arena.has(requestId)||response.opcode!==1)return
    const data=JSON.parse(response.payloadData)
@@ -74,7 +79,7 @@ async function prepare(b,i,expected){
    const g=data.game
    if(!g)return
    const at=(timestamp-s.origin)*1000
-   const v={at,t:g.t,n:g.number,seat:data.me,phase:data.phase,paused:data.paused,
+   const v={at,echo:data.echo,ack:data.ack,action:data.action,uses:g.stats.map(r=>r.uses),t:g.t,n:g.number,seat:data.me,phase:data.phase,paused:data.paused,
      fight:data.phase==='fight'&&!data.paused&&!g.rest,
      jets:g.players.map(a=>a.jet),both:g.players.every(a=>a.jet>0),clash:!!g.clash,
      kind:g.players.map(a=>a.kind),energy:g.players.map(a=>round(a.energy)),
@@ -131,19 +136,43 @@ async function report(s){
  if(start==null||end==null)return
  const hold=s.snaps.filter(v=>v.at>=start&&v.at<=end)
  const both=periods(s.snaps,start,end,x=>x.both),clash=periods(s.snaps,start,end,x=>x.clash&&x.both)
+ // Distinct from strict overlap: a slow connection can leave an old jet pose onscreen.
+ // Measure the last reported state up to the next snapshot or connection warning.
+ const latest=[]
+ s.snaps.forEach((v,i)=>{
+   if(!v.fight||!v.both)return
+   const lo=Math.max(start,v.at),hi=Math.min(end,v.at+1800,s.snaps[i+1]?.at??end)
+   if(hi<=lo)return
+   if(latest.length&&latest.at(-1)[1]===lo)latest.at(-1)[1]=hi
+   else latest.push([lo,hi])
+ })
+ const sent=s.sent.filter(v=>v.at>=start&&v.at<=end)
+ const gaps=a=>a.slice(1).map((v,i)=>v.at-a[i].at)
+ const describe=a=>{
+   a=a.filter(Number.isFinite).sort((a,b)=>a-b)
+   return a.length?[.5,.95,1].map(q=>round(a[Math.ceil(a.length*q)-1])):[]
+ }
+ const hz=a=>round(1000*a.length/(end-start))
+ const net={sent:sent.length,sentHeld:sent.filter(v=>v.held).length,sentHz:hz(sent),receivedHz:hz(hold),
+   ackRange:[hold[0]?.ack,hold.at(-1)?.ack],sendGapMs:describe(gaps(sent)),receiveGapMs:describe(gaps(hold)),
+   receiveOver500ms:gaps(hold).filter(x=>x>500).length,
+   echoedMs:describe(hold.map(v=>v.at-s.sent.find(y=>y.seq===v.echo)?.at)),
+   ackStep:describe(hold.slice(1).map((v,i)=>v.ack-hold[i].ack)),
+   serverTickStep:describe(hold.slice(1).map((v,i)=>v.t-hold[i].t))}
  const sizes=d.sizes.sort((a,b)=>a[0]-b[0])
  const m={seat:s.i,link:d.link,canvasMin:sizes[0],canvasMax:sizes.at(-1),visibilityChanges:d.visibility.length,
    forcedWebGLDiagnostics:s.forcedWebGLDiagnostics,
    sockets:s.socketCount,closed:s.closures,holdMs:round(end-start),
    snapshots:hold.length,pairedSnapshots:hold.filter(v=>v.both).length,clashSnapshots:hold.filter(v=>v.clash).length,
    paused:hold.filter(v=>v.paused).length,
+   net,latestBothJets:stats(d.frames,latest),
    hold:stats(d.frames,[[start,end]]),bothJets:stats(d.frames,both),clashing:stats(d.frames,clash),
    windowsMsFromPress:both.map(x=>x.map(t=>round(t-start))),
    energyAfterHold:hold.at(-1)?.energy,hpAfterHold:hold.at(-1)?.hp,
    projectiles:key(3)&&stats(d.frames,[[key(3),key(1)||d.end]]),
    heavy:key(1)&&stats(d.frames,[[key(1),d.end]]),
    actions:[...s.events.values()].map(({seat,kind,t})=>[seat,({1:'projectile',11:'windup',5:'heavy'})[kind],t]),
-   endHP:s.snaps.at(-1)?.hp}
+   uses:[hold.at(-1)?.uses,s.snaps.at(-1)?.uses],endHP:s.snaps.at(-1)?.hp}
  console.log(JSON.stringify(m))
  if(!m.hold.intervals||m.bothJets.intervals<10||m.visibilityChanges||m.paused||m.closed||
    hold.some(v=>!v.fight||v.n!==1)||!m.link.includes('WS'))errors.push([s.i,'insufficient overlap, interrupted combat, hidden view or WS failure'])
@@ -176,11 +205,11 @@ async function run(){
    await until((s,x)=>x.fight&&x.free&&Math.min(...x.energy)>39,'release and recharge')
    console.log('Both streams ended, casting paired projectiles')
    await both(p=>p.keyboard.press('3'))
-   await until((s,x)=>x.fight&&seen(s,1)&&x.free,'both projectiles acknowledged')
+   await until((s,x)=>x.fight&&seen(s,1)&&x.free,'both projectiles acknowledged',3400).catch(e=>errors.push(e.message))
    await delay(650)
    console.log('Casting paired heavy attacks')
    await both(p=>p.keyboard.press('1'))
-   await until((s,x)=>x.fight&&seen(s,11)&&seen(s,5),'both heavy attacks fired')
+   await until((s,x)=>x.fight&&seen(s,11)&&seen(s,5),'both heavy attacks fired',3400).catch(e=>errors.push(e.message))
    await delay(1800)
  }finally{
    try{

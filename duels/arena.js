@@ -4,6 +4,11 @@ const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const timers=[5,14,29,8,0,115,0,10],costs=[4,7,11,0,0,27,0,0];
 // Keep the enlarged fighters clear of one another while leaving room for a melee approach.
 const bodyGap=4.7,cutReach=6.15,roundTicks=75*30;
+// Short-lived particles and channel pulses expire in 600 ms. Retain a
+// discrete launch cue across one delayed snapshot, never another hit.
+function cueAlive(t,e){
+ return t-e.t<=18||t-e.t<=45&&(e.k===1||e.k===5||e.k===11||e.k===12)
+}
 function fighter(i,kind,offset=0){
  return {kind,x:i?5:-5,z:i?offset:-offset,y:0,vx:0,vz:0,angle:i?-Math.PI/2:Math.PI/2,hp:100,energy:100,stamina:100,flight:false,height:3.7,dive:0,exposed:false,chain:[],inv:0,hit:0,attack:0,cast:0,jet:0,dash:0,lock:0,wind:0,cd:Array(8).fill(0)}
 }
