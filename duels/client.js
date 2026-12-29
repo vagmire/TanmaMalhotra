@@ -40,6 +40,12 @@ function privateView(v){show('choose',!v);show('privateBox',v);note('')}
 $('private').onclick=()=>privateView(true);$('cancel').onclick=()=>privateView(false);
 if(code){$('code').value=code;privateView(true);note('Join the room or go back to set your name')}
 function controls(){
+ let aimX=null;
+ renderer.domElement.addEventListener('mousemove',e=>{
+  if(!playing||!free||e.buttons){aimX=null;return}
+  if(aimX!==null)turn(e.clientX-aimX,0);aimX=e.clientX
+ });
+
  $('meters').innerHTML=[0,1].map(j=>'<article><b id="tag'+j+'"></b><div class="bar"><i id="hp'+j+'"></i></div><div class="bar en"><i id="ep'+j+'"></i></div><div class="bar st"><i id="st'+j+'"></i></div></article>').join('');
  actions.forEach(k=>{
  const b=document.createElement('button');b.id=buttons[k];$('skills').append(b);
@@ -75,7 +81,7 @@ function release(){held=false;lift=0;keys.clear();pending=[];stick=[0,0];$('knob
 function press(k){
  if(!playing||disconnected||round.rest)return;
  let p=round.players[seatNo],why=k===3&&p.kind&&!p.dive&&!lake(round,p)?'Enter a blue lagoon':p.cd[k]&&!(k===7&&p.cd[7]<=4)?'Recharging':p.dive&&k!==7&&k!==3?'Surface first':k===7&&p.stamina<24?'Low stamina':p.energy<costs[k]?'Low energy':'';
- if(why){feedback(why);return}
+ if(why){feedback(why);return}if(k===7&&navigator.vibrate)navigator.vibrate(12);
  if(k===7&&!pending.some(a=>a.key===7))pending=[];if(pending.length<3&&!pending.some(a=>a.key===k)){pending.push({key:k,action:++serial});feedback('Casting '+$(buttons[k]).textContent.split('\n')[0]);}lastInput=0;expedite?.()
 }
 function feedback(s){$('feedback').textContent=s;notice=1}
@@ -255,6 +261,19 @@ function soloTick(){
  if(round.zones.some(z=>z.type==='lava'&&dist(z,b)<z.r)){ai.z=b.z>0?-1:1;ai.x=side}
  let u=input();if(u.key>=0)pending.shift();step(round,[u,ai]);apply({...state,phase:round.winner===null?'fight':'over',remaining:0})
 }
+let footAt=0,entry=-1;
+function motionSound(now){
+ if(!round||!audio||!sound)return;
+ const p=round.players[seatNo];
+ if(state.phase==='intro'){
+   const j=state.remaining>3880?0:1;
+   if(entry!==j){entry=j;const water=round.players[j].kind;textureAudio(water,true);tone(water?283:137,water?84:39,.72,'sawtooth',.062)}
+ }else entry=-1;
+ if(playing&&now>footAt&&(p.flight||Math.hypot(p.vx,p.vz)>2)){
+   footAt=now+(p.flight?630:365);
+   tone(p.swim?340:p.flight?106:82,p.swim?178:38,p.flight?.31:.115,'triangle',.047);
+ }
+}
 let hiss;
 function textureAudio(water,heavy){
  if(!audio||!sound)return;
@@ -273,7 +292,7 @@ function display(){
  $('skills').style.setProperty('--tone',tones[b.kind]);
  let labels=b.kind?['Hydro Cannon','Water Gun','Aqua Cut',b.dive?'Surface':lake(round,b)?'Dive':'Swim',null,'Tsunami',null,'Dodge']:['Flamethrower','Ember','Fire Cut',b.flight?'Land':'Fly',null,'Volcanic Hit',null,'Dodge'];
  for(const k of actions){
-  const el=$(buttons[k]),left=b.cd[k],cold=left>0,dim=cold||b.energy<costs[k]||k===7&&b.stamina<24||b.dive&&k!==7&&k!==3||k===3&&b.kind&&!b.dive&&!lake(round,b);
+  const el=$(buttons[k]),left=b.cd[k],cold=left>0,dim=cold||b.wind&&k!==7||b.energy<costs[k]||k===7&&b.stamina<24||b.dive&&k!==7&&k!==3||k===3&&b.kind&&!b.dive&&!lake(round,b);
   if(el.dataset.name!==labels[k]){el.dataset.name=labels[k];el.setAttribute('aria-label',labels[k]);el.querySelector('span').textContent=labels[k]==='Flamethrower'?'Flame':labels[k];el.querySelector('path').setAttribute('d',icons[k][b.kind]||icons[k][0])}
   el.style.setProperty('--cd',360*left/timers[k]+'deg');el.classList.toggle('cold',!!dim);el.querySelector('strong').textContent=cold?(left/30).toFixed(1):''
  }
@@ -334,7 +353,9 @@ function frame(now){
    let scale=Math.max(1,Math.hypot(dest.x,dest.z)/15);dest.x/=scale;dest.z/=scale;
  }
  b.pos.lerp(dest,snap||!round?1:1-Math.exp(-delta*(i===seatNo?24:16)));
- b.g.rotation.y=round?(p.aim??p.angle):(i?-1:1)*(pick===i?.77:.98);
+ const face=round?(p.aim??p.angle):(i?-1:1)*(pick===i?.77:.98);
+ const turnAngle=face-b.g.rotation.y;
+ b.g.rotation.y+=Math.atan2(Math.sin(turnAngle),Math.cos(turnAngle))*(snap||!round?1:1-Math.exp(-delta*25));
  b.v.set(p.vx,0,p.vz);
  Object.assign(b,{hp:p.hp,hit:p.hit/30,attack:p.attack/30,flying:p.flight||state?.phase==="intro"&&!p.kind&&dest.y>.4,cast:p.cast/30,inv:p.inv/10});
  if(round&&state.phase==='over'&&round.winner===i){b.hp=100;
@@ -354,11 +375,11 @@ function frame(now){
  seen=e.id;let b=actors[e.i];if(round.t-e.t>18)continue;
  if(e.k>=8||e.k===7)burst(b.pos.clone().add(V(0,1,0)),e.k===8?b.foe.glow:b.glow,9,6);
  if(e.k===5)tone(b.i?160:105,b.i?825:42,e.k===5?.78:.46,'triangle',.15);
- if(e.k===10)burst(b.pos.clone().add(V(0,1.24,0)),ice,20,6);if(e.k<=3||e.k===5||e.k===11)textureAudio(b.i,e.k===2||e.k===5);
+ if(e.k===10||e.k===3&&b.i)burst(b.pos.clone().add(V(0,1.24,0)),ice,20,6);if(e.k<=3||e.k===5||e.k===11)textureAudio(b.i,e.k===2||e.k===5);
  tone(([185,730,362,278,0,98,0,483,95,810,340,140][e.k]||220)*(b.i?1.62:1),e.k===9?820:b.i?99:39,e.k===5?.56:.2,e.k===8||e.k===2?'triangle':'sine',.12)
  }
  }
- paintCombat();
+ motionSound(now);paintCombat();
  tickFlames(delta);
  let aspect=camera.aspect;
  if(round&&state.phase==='over'&&round.winner!==null&&round.winner<2&&!ctx){
@@ -394,10 +415,11 @@ function frame(now){
   goal.copy(me).addScaledVector(dir,-back).addScaledVector(right,aspect>1?8.4:5.1);
   goal.y=Math.max(4.9,me.y+6.7+Math.min(3,d*.14)+pitch*4);
   if(set[seatNo].dive)goal.y=5.1;
-  for(const rock of scene.children)if(rock.isGroup&&Math.abs(rock.position.x)===17)rock.visible=Math.abs(goal.x-rock.position.x)>7;
+  for(const rock of scene.children)if(rock.isGroup&&Math.abs(rock.position.x)===17)rock.visible=Math.abs(goal.x-rock.position.x)>9;
+  const screen=enemy.clone().add(V(0,1.5,0)).project(camera);
 
   if(!free&&performance.now()>manualUntil){orbit*=Math.exp(-delta*5);pitch*=Math.exp(-delta*5)}
-  $('arrow').textContent=Math.cos(orbit)<.38?(Math.sin(orbit)>0?'Rival →':'← Rival'):'';
+  $('arrow').textContent=Math.abs(screen.x)>.98||Math.cos(orbit)<.38?(Math.sin(orbit)>0?'Rival →':'← Rival'):'';
  }
  let k=1-Math.exp(-delta*8);camera.position.lerp(goal,k);focus.lerp(center.add(V(0,.5,0)),k)
  }

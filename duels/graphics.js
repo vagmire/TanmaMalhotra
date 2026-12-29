@@ -641,6 +641,7 @@ catch{const c=document.createElement("canvas");ctx=c.getContext("2d");renderer={
       legs.forEach((l,j)=>l.rotation.y=(j<2?-1:1)*((j%2?-.44:.71)+.66*thrust));
       if(b.fan)b.fan.rotation.set(.075*Math.sin(t*4)+thrust*.33,.23*Math.sin(t*3.3),0);
       const champion=round&&state.phase==='over'&&round.winner!==2&&actors[round.winner]===b;
+      if(b.hp<=0&&b.i){head.position.z=.47;head.rotation.x=.61;body.rotation.x=.33}
       const preview=!round||champion;
       const selected=champion||preview&&pick===b.i;
       const hello=selected?Math.max(0,1-(performance.now()-b.chosenAt)/1120):0;
@@ -927,6 +928,13 @@ const lakeSurface=new T.ShaderMaterial({
 function terrain(){
  lakeSurface.uniforms.clock.value=time;
 
+ for(const side of [-1,1]){
+   if(Math.abs(camera.position.x-side*17)<9)continue;
+   for(let j=0;j<8;j++){
+     let phase=(time*(side>0?1.3:.4)+j*.27)%1;
+     stamp(fxBall,side>0?ice:hot,V(side*18.52,4.42*(1-phase),Math.sin(j*8)*3),.086,.36,.09)
+   }
+ }
  for(const [x,z] of round.pillars||[])stamp(rock,boulder,V(x,.69,z),.91,1.35,1);
  for(const a of round.zones||[]){
   const p=V(a.x,.084,a.z),r=a.r*Math.min(1,a.life/9),wet=['water','vortex'].includes(a.type);
