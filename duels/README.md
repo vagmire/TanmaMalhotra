@@ -1,6 +1,6 @@
-# Aetherborn 2.4
+# Aetherborn 2.5
 
-[Play Aetherborn Duels](https://aetherborn-duels.cutebead8192.chatgpt.site/?v=2.4)
+[Play Aetherborn Duels](https://aetherborn-duels.cutebead8192.chatgpt.site/?v=2.5&build=17)
 
 The duels directory contains the 3D game, its shared 30 Hz simulation and its authoritative two-player Worker. The standalone prototype at the repository root is a separate build.
 
@@ -27,7 +27,7 @@ Tracking aims attacks at the rival independently of the camera. Diving or steam 
 
 A round lasts up to 75 seconds. A knockout on the last tick counts before the clock decision. Otherwise the fighter with more health wins and equal health draws. Best of three ends after two wins or three rounds. The final score can be tied. Each new round resets transient combat state. Heavy attacks have a visible preparation window. Tsunami against a high flyer becomes a narrower, taller wave that does 24 damage instead of 30. Aim Volcanic Hit away from water to avoid extinguishing the eruption.
 
-The graphics menu offers Low (20 FPS), Mid (30), High (60) and Fast 3D (30). Fast 3D draws the same articulated models with CPU depth testing and simpler shading. It is the automatic fallback when WebGL fails at startup or the browser reports a recognized software GPU driver. The FPS readout measures rendered frames on this device. These rates are targets and depend on hardware.
+The graphics menu offers Low (20 FPS), Mid (30), High (60) and Fast 3D (30). Fast 3D draws the same articulated models with CPU depth testing and simpler shading. It is the automatic fallback when WebGL fails at startup or the browser reports a recognized software GPU driver. With the default graphics setting the game can switch to Fast 3D if WebGL repeatedly misses its frame budget. Choosing a graphics mode manually pins the renderer. Both adapt internal drawing resolution. Fast 3D uses more angular details on the claws and tail. The FPS readout measures rendered frames on this device. These rates are targets and depend on hardware.
 
 ## Development
 
@@ -41,5 +41,11 @@ Run these checks from the duels directory. [Audit findings and results](AUDIT.md
 - Install Chromium with `npx playwright install chromium` or set `CHROMIUM` to an installed executable. Run `npm run test:browser` for cameras, controls, rig deformation, attack timing, aim and visible feedback. Probes are inserted into an in-memory build only.
 - Run `npm run build`, then `npm run qa:host`. In another terminal, run `npm run test:online`. The adapter uses an isolated in-memory database and the compiled Worker RPC. The suite matches two real browser contexts in an empty public queue and also plays a private match.
 - Run `SECONDS_TEST=10 TIER=-1 node performance.mjs` to time the default renderer on virtual Chromium. Use `TIER=1` for WebGL Mid and `TIER=3` for Fast 3D. Set `WIDTH`, `HEIGHT` and `KIND` to change the viewport and fighter. Use NO_GPU=1 for CPU-only Chromium without a WebGL context. Run these benchmarks one at a time.
+
+## Measuring simultaneous attacks
+
+- Run `npm run test:stress` for a real-time local match with scripted inputs for both fighters. Use `DURATION=22` to repeat the sequence. This runs the production simulation and rendering loop with deterministic input. It measures completed canvas drawing or WebGL submissions, independent of the simulation tick count.
+- To use the accelerated browser path set `GPU=1`. To force a tier set `TIER=1` for Mid or `TIER=3` for Fast 3D. Use `WEBKIT=1 TIER=3` for WebKit and optionally set `WEBKIT_BIN` to an executable. Headless software GPU results do not predict physical device performance.
+- With the compiled Worker and isolated QA host running, run `npm run test:duel-stress` from duels. It uses two independent private browser sessions with WebGL disabled. Both hold the streaming attack, recharge, fire projectiles and cast heavies. The complete hold includes time waiting for energy. The overlap estimate uses active consecutive server snapshots no more than 500 ms apart. The separate latestBothJets field counts the last reported state until another snapshot or a connection warning. It does not establish continuous server overlap. The game URL can be set explicitly with `BENCH_URL` for an authorized private test. Use `REQUIRE_BUILD=1` to verify the version. The script creates a temporary private room and leaves at the end.
 
 Both players must request an intro skip. Returning to the same tab uses sessionStorage to reconnect. The server checks two-way snapshot receipts and pauses on the first request after 1.8 seconds without confirmation during a duel and resolves timeouts after 30 seconds. Cosmetic records are stored locally.

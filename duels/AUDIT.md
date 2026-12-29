@@ -1,3 +1,97 @@
+# Aetherborn 2.5 performance report
+
+29 December 2026. Baseline [published 2.4 source](https://github.com/vagmire/TanmaMalhotra/tree/a8293fca11735fe08db31dc2d4def9cffad5ccc2/duels). The 30 Hz combat tick is independent of the frame rate. A 30 FPS target allows 33.3 ms per frame.
+
+## Diagnosis and changes
+
+- In one 2.4 Chromium CPU trace triangle drawing accounted for 1,283 samples out of 2,774 non-idle samples. The software renderer redrew stationary scenery and projected small faces with no covered pixels. The new path reuses the terrain colour and depth buffers when view, visible sectors and open lagoons match. It rejects subpixel faces with no sample row or column. Moving water, hazards, attacks and fighters redraw every frame.
+- Standard CPU models used 18,796 combined triangles. Fast 3D now draws 4,597 for Vulkar and 4,970 for Aquoro, retaining joint motion and eye contours. This trades some detail in claws, tails and trim for drawing time. The full meshes remain available on WebGL. The rig checks sampled 768 poses and compared compact deformed vertices with the original geometry.
+- Small attack meshes used separate GPU submissions. In the controlled clash test WebGL grouped 47 pieces into five instanced draws. Twenty-five other effect pieces retained separate handling. The test checked that meshes were restored at the end of the pass. Transparent effects retain their ordering.
+- The game resized its drawing buffers up to six times within an 11-second baseline test. It now reduces resolution after repeated misses in 24-frame windows and waits five comfortable windows before raising resolution. Slow default WebGL can switch to Fast 3D after two severely overloaded windows, deferring until camera gestures end. A manual graphics choice prevents the automatic switch. Synthetic clock tests checked a single slow frame, the minimum resolution, recovery delay, a held gesture and manual overrides.
+- Repeated HUD writes and full-screen compositing increased browser work. In an isolated 30-update moving HUD fixture the revised display logic reduced DOM mutations from 331 to 31. A diagnostic Chromium run hiding the HUD improved throughput, but removing the controls is unacceptable. The shipped version retains the DOM controls, changes labels and bars only when needed, and separates small HUD elements from the Fast 3D surface. A separate prototype that drew the controls into the scene slowed CPU-only play and was discarded.
+- The 2.4 emulation test recorded 17.06 FPS overall, 19.75 during simultaneous stream clashes and 14.58 in heavy windows. CPU-only 2.4 measured 29.87 overall, 29.26 in clashes and 29.94 in heavy windows. Absolute timings vary substantially on the shared test host. Timing changes across separate runs cannot all be attributed to the code changes.
+
+## Local release tests
+
+`stress.mjs` drives both combatants through the real combat engine with scripted input. The camera moves during part of the stream, then both attempt the heavy, projectile and dodge actions. The test measures completed render intervals in real time at 844×390. A clash sample requires both active jets and the simulation clash flag. The heavy window includes preparation and travel. It is possible for the two effects to finish at different times. A frame is attributed to its ending sample. No slow frames are discarded from the whole-run number.
+
+
+| Browser and build | Whole run | Both streams clashing | Heavy window | Median draw | 95th interval | Worst interval |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Chromium CPU, 2.4, 11.1 s | 27.65 | 28.72 | 24.61 | 11.5 ms | 57.8 ms | 195.9 ms |
+| Chromium CPU, 2.5, 11.1 s | 27.94 | 29.1 | 27.85 | 7.3 ms | 53.5 ms | 201.1 ms |
+| Chromium CPU, 2.5, 22.5 s | 27.24 | 27.54 | 24.73 | 8.3 ms | 67.9 ms | 185.9 ms |
+| Chromium Fast 3D, SwiftShader enabled, 2.5, 11 s | 19.09 | 17.16 | 15.64 | 19.8 ms | 130.2 ms | 293.3 ms |
+| Linux WebKit Fast 3D, 2.5, 10 s | 9.56 | 11.09 | 5.7 | 14 ms | 218 ms | 406 ms |
+
+The first two runs used the same script, viewport, duration and CPU configuration back to back. FPS includes scheduling overhead. Draw time is measured inside the renderer and excludes HUD changes and browser presentation. Median drawing time decreased about 37%, but whole-run FPS rose by only 0.29. Heavy windows showed a larger improvement of 3.24 FPS. The duplicate CPU test was longer, with two sequences. The fastest run cannot be used as a floor. None of these tests verifies sustained 30 FPS. Linux WebKit is a different environment from Safari on an iPhone. Neither physical phone hardware nor hardware GPU performance was measured.
+
+## Regression checks
+
+- Input tests covered eight viewport sizes, three concurrent touches, beam release, cooldowns, flight, landing, dive, submerged dodge, Water Gun and paused camera controls. All passed.
+- The camera suite passed 55 duel and 55 map layouts and 750 moving projection samples. The motion suite passed 24 scenarios with 316 sampled poses. Tests also covered aim at three target altitudes, prediction clearance, intro and KO, extinguished lava and visible steam.
+- The first 2.5 build passed the seeded 726-match balance suite, timeout decisions, six consecutive matches in one room, 720 ms virtual snapshot delay and result reload checks. These scripted tests are separate from online measurements.
+- Two independent Chromium sessions using the local WebSocket adapter completed a private match, a rematch and public pairing in an isolated queue. Different views, two Aquoros, swimming, diving, attack release, a socket close, stalled inbound snapshots and synchronized damage after recovery all passed.
+
+
+## Published game investigation
+
+The first 2.5 build deployed the rendering changes above. One of two sessions still returned 2.4 during rollout, so the test stopped before opening a room. With both clients on 2.5, the private room test recorded 27.55 and 28.72 FPS during a 12-second hold but only 21 snapshots per seat. Both players observed the correct HP changes. The host missed one projectile launch event. There were no intervals satisfying the strict overlap check. In a second private room both clients sent 132 held inputs each and received 22 and 20 snapshots. The 95th percentile gap between server ticks was 28 ticks, or 933 ms. That run also failed the strict overlap check and a heavy attack was interrupted before both releases could be verified.
+
+An early published solo test measured 13.88 FPS over 5.48 seconds. The harness timed out trying to leave when the result screen had taken over. After waiting explicitly for the result screen, a repeat loaded the expected build, completed two quick solo games, rematched and returned to the menu. Samples from those games measured 28.02 and 29.71 FPS over about 5.5 seconds each. No run here establishes device-specific performance.
+
+## Follow-up changes
+
+- While a WebSocket was busy, two database requests and an additional read on a conflicting write delayed the next state update. Busy sockets combined waiting input packets. During steady play the revised service sends a seat’s inbox update and a conditional revision write in one transaction. The room stays authoritative in shared storage. The server always returns a committed state and checks the token. A stale writer may receive the previous tick before the other player commits. The fast path consumes the previous transaction's inbox, which can add a packet interval. First reads, new button presses and releases, control actions, stale caches and paused rooms take the full route. Network transit and database cost cannot be separated from the browser trace.
+- A 500 ms cutoff could cancel a stream even when the next input confirmed the same hold. The server now bridges up to 900 ms only with a newer matching held command in the same match and round. Movement still stops at the original timeout. If the other player's packet already advanced the game through a silent interval, the server never retroactively changes hits.
+- The renderer froze its animation clock 130 ms after a snapshot. The new clock runs independently with bounded correction through up to 900 ms of delay, including during sustained attacks and wing motion. It does not calculate authoritative movement, spawn attacks, advance cooldowns or assign damage. Movement prediction is still capped at 230 ms and projectile extrapolation at 80 ms. Slow connections can still show jumps in player positions or miss the path of a short-lived projectile.
+- The 600 ms event window dropped discrete attack notifications. A launch or windup cue now survives up to 1.5 seconds within the existing bounded event archive. Older cues may show a move label only. They never respawn expired attacks or apply damage.
+- An intermediate build used 46 queries for 46 streamed requests after setup with competing revisions. It also delayed new presses. In two separate local rooms, the same simultaneous heavy input gave Vulkar a three-tick lead. Volcanic Hit interrupted Tsunami one tick before its release. Both strict checks failed. The final patch immediately submits new commands through the full database path and keeps one query per steady input. A new test verifies the query counts, both heavy windups on the same tick and both releases. They checked event retention and expiry, retries, no duplicate casts, bad tokens, leaving the room, confirmed holds, disconnection and timeouts. Browser tests also exercised the clock with a simulated 660 ms gap, packet jitter, a pause and a new round. All listed gameplay, layout, rig and online suites passed again after these changes.
+
+## Final performance checks
+
+A frame here is a completed renderer call or a visible Fast 3D canvas submission. The two-browser benchmark measures each client independently at 810×395. For a strict overlap sample, neighbouring fight snapshots must both show active streams and be at most 500 ms and 15 ticks apart. Stream energy can run out before the 12-second hold ends. The latest-snapshot metric is less strict and may include a lingering pose between packets. It is reported separately when relevant. Whole-hold rates include all stalls during that period.
+
+
+The final client completed 492 measured intervals over a 16.9-second stress test. Results were 29.25 FPS overall, 29.50 during simultaneous clashing streams (180 intervals) and 29.11 in heavy windows (81 intervals). The 95th percentile frame interval was 43.6 ms overall. The worst frame interval was 153.9 ms.
+
+The final local two-client test passed without hiding slow frames or changing the timing assertions. The two projectiles launched at tick 452, windups began at 483, and both clients observed Tsunami at 497 and Volcanic Hit at 499. Both reported the same remaining health of 70 and 100. During the complete 12-second hold, host and guest measured 27.96 and 27.78 FPS. Strict overlap covered 5.35 and 5.53 seconds at 28.95 and 29.10 FPS. The heavy windows measured 25.93 and 28.72 FPS.
+
+## Verification on the public server
+
+[Play build 17](https://aetherborn-duels.cutebead8192.chatgpt.site/?v=2.5&build=17) · [Game code](https://github.com/vagmire/TanmaMalhotra/tree/0f294dfe466f5c19e6b31ba2ab65df4c1700d9aa/duels)
+
+Publication succeeded. Two new Chromium contexts, one desktop and one emulating mobile input, loaded the current compiled page. They joined a real private room through the deployed WebSocket service. No public players or bots took part. Both sockets stayed connected throughout. These browsers ran on the same shared host with WebGL disabled and used the CPU renderer. The route included the test environment's network proxy.
+
+| Measurement | Host | Guest |
+| --- | ---: | ---: |
+| Whole hold | 27.24 FPS | 26.78 FPS |
+| Simultaneous beam clash | 27.81 FPS | 28.15 FPS |
+| Strict clash sample | 4.13 s | 4.19 s |
+| Clash frame time, 95th percentile | 46.4 ms | 44.8 ms |
+| Worst interval during clash | 275.9 ms | 264.4 ms |
+| Paired projectile window | 30.00 FPS | 29.89 FPS |
+| Paired heavy window | 27.23 FPS | 22.70 FPS |
+| Heavy frame time, 95th percentile | 69.2 ms | 95.1 ms |
+| Received updates in 12 s | 47 | 45 |
+| Median echoed packet time | 306.73 ms | 325.70 ms |
+
+Both clients saw 18 simultaneous clash snapshots and the same six discrete events. Projectile launches were at ticks 493 and 501. Windups began at 550 and 558 and released at 564 and 574. Both saw 52/48 HP after the held attacks and 22/48 HP at the end of the sample. The pressure test ends by leaving the private room. The match and rematch regression tests ran separately on the isolated service. No unexpected browser, socket or service errors were reported. The overlap criterion passed. The performance target did not.
+
+Updates more than doubled compared with the earlier 21 per client, but 3.91 and 3.74 received updates per second are still slow for precise online play. Packet timing still separated nearly simultaneous inputs by eight ticks in this test. The server simulation continues at 30 ticks per simulated second, independently of how often snapshots arrive. The test cannot guarantee equal latency on different devices.
+
+The final live single-player check used an 844×390 touch viewport with Aquoro against Easy AI. It verified the compiled game, two full quick matches including the result screen, an instant rematch and a return to the menu. The character was stationary during this lifecycle check. Two 5.5-second gameplay samples yielded 22.86 and 29.24 FPS, with 95th percentile intervals of 86.5 and 50.4 ms.
+
+In the earlier 22.5-second local CPU trace, 57 of 611 intervals exceeded 50 ms. In 42 of those 57 intervals the measured frame work itself took more than 33.3 ms. Fifteen slow intervals occurred despite finishing the frame work inside that budget. Timing includes preemption on the shared machine. Reducing geometry alone cannot eliminate all these stalls.
+
+## Longer repeated-load check
+
+A 45-second Fast 3D run on the final client completed 1,352 game ticks with 19 uses per creature, five buffer size changes and no page errors. There were 1,281 measured intervals. Whole-run FPS was 28.70, simultaneous beam clashes averaged 28.94 FPS and heavy windows averaged 27.82 FPS. The 95th percentile interval was 53.5 ms and the worst was 141.9 ms. Across four successive 330-tick blocks, the averages were 29.63, 28.66, 29.91 and 26.55 FPS. In the fourth block the heavy window dropped to 23.72 FPS. There is no consistent downward trend across the first three blocks, but repeated play still has stalls.
+
+**The release is playable and does not sustain a locked 30 FPS in these tests.** The remaining gaps are render and scheduling spikes, infrequent online updates and unverified hardware performance. A physical iPhone and accelerated device profiling are necessary to establish the mobile bottleneck. The next online improvement to evaluate is a dedicated per-room server loop that can push snapshots independently of shared storage latency.
+
+---
+
 # Aetherborn 2.4 release checks
 
 29 December 2026 · Rechecked the 2.3 duels build and changed the same game and room service. The original audit is preserved below.

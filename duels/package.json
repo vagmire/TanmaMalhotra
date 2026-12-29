@@ -6,9 +6,11 @@
     "build": "node compile.mjs",
     "test": "node checks.cjs && node service-checks.cjs && node balance.cjs && node latency-checks.cjs && node result-checks.cjs",
     "test:camera": "node camera-checks.mjs",
-    "test:browser": "node camera-checks.mjs && node input-checks.mjs && node motion-checks.mjs && node rig-checks.mjs && node regression-checks.mjs",
+    "test:browser": "node camera-checks.mjs && node input-checks.mjs && node motion-checks.mjs && node rig-checks.mjs && node regression-checks.mjs && node pacing-checks.mjs",
     "qa:host": "node qa-server.mjs",
-    "test:online": "node online-checks.mjs"
+    "test:online": "node online-checks.mjs",
+    "test:stress": "node stress.mjs",
+    "test:duel-stress": "node duel-stress.cjs"
   },
   "devDependencies": {
     "esbuild": "0.28.2",
