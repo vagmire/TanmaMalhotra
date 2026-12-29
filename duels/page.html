@@ -1,0 +1,59 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Aetherborn 2.0</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101425;color:#f6f3ed;font:600 14px system-ui;text-align:center;overflow:hidden;user-select:none;touch-action:none}canvas,section{position:fixed;inset:0;width:100%;height:100%}canvas{z-index:-2}section{background:linear-gradient(#080a1ab0,transparent 30%,transparent 48%,#060916db 78%,#050814)}[hidden]{display:none!important}
+button,input{font:700 13px system-ui;color:inherit;border-radius:9px;padding:12px 16px;background:#0d1428ec;border:1px solid #fff4;min-height:42px;cursor:pointer;touch-action:none}
+input{user-select:text;touch-action:auto;font-size:16px;width:150px;cursor:text;text-align:center}button:hover,button:focus{border-color:#ffe7aa}button:active,button.down{filter:brightness(1.6);transform:scale(.96)}button[disabled]{opacity:.6}
+.gold{color:#231823;background:linear-gradient(120deg,#ffeba7,#ecac69)}.a{color:#ff9c64}.b{color:#70ecff}.pick{font:700 clamp(15px,2vw,25px) Georgia;min-width:135px;letter-spacing:1px;border-bottom:3px solid}.pick[aria-pressed=true]{background:#242338;box-shadow:inset 0 -20px 35px -30px currentColor;border-color:currentColor}.pick[aria-pressed=false]{border-color:#ffffff30}
+small{font:700 10px system-ui;display:block;letter-spacing:2px;margin:4px 0;color:#f6d297}h1{font:700 clamp(29px,7vmin,85px)/1 Georgia;margin:4vh 0 0;letter-spacing:.04em;text-shadow:0 3px 16px #080512}
+#panel{position:absolute;bottom:max(3vh,env(safe-area-inset-bottom));width:100%}.row{display:flex;justify-content:center;align-items:center;gap:7px;margin:7px auto;flex-wrap:wrap}
+#note,#status,#feedback{font-size:12px;min-height:16px;text-shadow:0 1px 6px black}#note{color:#ffdb98}
+#sound{position:fixed;z-index:5;right:max(7px,env(safe-area-inset-right));top:8px;font-size:10px;padding:7px;min-height:32px}
+#hud{background:linear-gradient(#060817bb,transparent 23%,transparent 75%,#06081780);pointer-events:none}
+#hud button,#stick{pointer-events:auto}#meters{margin:8px auto;display:flex;width:min(74%,960px);gap:6%;text-shadow:0 1px 4px black}article{width:47%;text-align:left;font-size:13px}article+article{text-align:right}article+article i{float:right}.bar{height:10px;background:#0b0b17c9;border-radius:8px;overflow:hidden;margin:3px 0}.bar i{display:block;height:100%;background:currentColor}.en{height:5px;color:#ffe193}
+#link{font-size:10px;color:#fff;opacity:.8}#stick{display:grid;place-items:center;border-radius:50%;position:absolute;bottom:9%;left:5%;width:clamp(80px,20vmin,148px);aspect-ratio:1;background:#10274266;border:2px solid #fff6}
+#knob{background:#d4f6ff80;width:44%;height:44%;border-radius:100%}
+#skills{position:absolute;right:max(3%,env(safe-area-inset-right));bottom:max(5%,env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(4,1fr);gap:5px;width:min(48%,465px)}
+#skills button{padding:4px 1px;min-height:46px;height:clamp(45px,9vmin,78px);font-size:clamp(10px,1.55vmin,15px);border-color:var(--tone);white-space:pre-line;background:linear-gradient(135deg,#1c2842ef,#0a0e21ed)}
+#skills .lit{background:var(--tone);color:#11162b}#skills .wait{opacity:.65}#skills #special{border-color:#d5a9ff;background:#472e62}
+#leave{position:absolute;left:max(8px,env(safe-area-inset-left));top:8px;padding:7px;font-size:10px;min-height:32px}
+#banner{position:absolute;top:32%;width:100%;font:700 clamp(28px,6vw,70px) Georgia;text-shadow:0 2px 15px #110321}
+#out{display:grid;place-content:center;background:#06081bba;backdrop-filter:blur(5px)}#detail{margin:13px}
+@media(max-height:540px){h1{margin:2vh auto}#panel{bottom:1%}.row{margin:3px auto}button,input{padding:5px 10px;min-height:34px}.pick{min-width:122px}.pick small{font-size:8px}#panel input{width:140px}#skills{width:42%;bottom:3%}#meters{margin:4px auto}article{font-size:11px}}
+@media(max-width:590px){h1{margin-top:10vh}.row{gap:5px}button{padding:9px 8px;font-size:12px}#skills{width:66%;right:2%}#stick{left:2%;width:25vw}article{font-size:10px}#meters{width:69%}#feedback{max-width:85%;margin:auto}#sound{font-size:9px}#panel{bottom:5%}}
+@media(pointer:fine) and (min-width:800px){#skills:before{content:"WASD move   ·   J K L U   /   I O P Space";grid-column:1/-1;font-size:11px;text-shadow:0 2px 4px #000}}
+#status{white-space:pre-wrap}
+#out.portrait{place-content:end center;padding-bottom:max(3vh,env(safe-area-inset-bottom));backdrop-filter:none;background:linear-gradient(transparent 40%,#0a0a20a9 66%,#070919 100%);text-shadow:0 2px 6px #06071d}
+#out.portrait h1{margin:0 0 4px}
+@media(max-height:480px){#out.portrait small{display:none}#out.portrait{padding-bottom:3px}#out.portrait button{padding:5px 14px;min-height:35px}}
+#aux{position:absolute;left:3%;bottom:34%;display:flex;gap:4px;flex-wrap:wrap;width:37%}#aux button,#skip,#level,#quality{padding:6px;font-size:10px;min-height:31px}#skip{position:absolute;left:4%;top:24%}.st{color:#6beea3;height:4px}#options{position:absolute;left:6px;top:7px;display:grid;gap:4px}#traits{font-size:11px;color:#ffe3ba;text-shadow:0 1px 3px black}#level,#quality{background:#12223a;color:white;border-radius:6px}#sound{max-width:85px}
+@media(orientation:portrait){#aux{bottom:26%}#skills{width:55%;grid-template-columns:repeat(3,1fr)}#skills button{min-height:39px;height:41px}#traits{font-size:10px}#options{top:13%}}
+@media(max-height:490px){#aux{bottom:40%}#panel{bottom:0}#traits{font-size:10px}#note:empty{display:none}#panel .row{margin:3px auto}#panel button,#panel input{min-height:31px;padding:5px}#skills{width:52%}#skills button{min-height:36px;height:37px}#banner{font-size:19px}}
+#skills:before{display:none}
+#skills{--s:clamp(47px,min(14.4vh,13vw),78px);display:block;position:absolute;width:calc(2.68 * var(--s));height:calc(2.68 * var(--s));bottom:max(3vh,env(safe-area-inset-bottom));right:max(3vw,env(safe-area-inset-right));pointer-events:none}
+#skills button{--cd:0deg;width:var(--s);height:var(--s);min-height:0;position:absolute;padding:0;display:grid;place-content:center;justify-items:center;color:var(--tone);font-size:clamp(8px,1.8vmin,11px);border-radius:50%;box-shadow:0 0 12px color-mix(in srgb,currentColor 36%,transparent);background:radial-gradient(circle,#273552,#080e22 73%);border:1.6px solid currentColor;touch-action:none;transition:scale .08s}
+#skills button svg{width:calc(var(--s)*.4);height:calc(var(--s)*.4);fill:currentColor}
+#skills button span{color:white;font-weight:650;line-height:1;max-width:calc(var(--s)*.91);white-space:normal}
+#skills button strong{position:absolute;inset:0;display:grid;place-items:center;color:white;z-index:2;font-size:15px;text-shadow:0 2px 4px black}
+#skills button:after{content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(#01051ed9 var(--cd),transparent 0)}
+#skills .cold{box-shadow:none;filter:saturate(.23);opacity:.75}
+#skills button.down{scale:.88;filter:brightness(1.65)}
+#ult{left:31.34%;top:0}#fire{left:0;top:31.34%}#wave{right:0;top:31.34%}#burst{bottom:0;left:31.34%}
+#skills #dodge,#skills #fly{right:103%;color:#c7e6ff}#dodge{bottom:0}#fly{bottom:45%}
+#hud #aux{top:9%;height:34px;left:auto;right:2%;width:auto;bottom:auto}
+#arrow{position:absolute;top:21%;width:100%;color:#ffdd88}#record,#stats{font-size:12px;text-shadow:0 1px 3px black}
+#options{max-width:108px}#format{font-size:11px;background:#111c30;color:#fff;border-radius:6px;padding:6px}
+#options input{width:68px;min-height:10px;padding:0}#stick{left:max(5%,env(safe-area-inset-left))}
+@media(max-height:480px){#options{gap:2px}#options select{padding:3px;min-height:24px}#hud #aux{top:12%}}
+@media(orientation:portrait){#options{top:12%}#skills{--s:clamp(44px,13vw,65px)}#stick{bottom:6%}#traits{max-width:95%;margin:auto}}
+</style>
+<button id=sound>SFX ON</button>
+<section id=home><h1>AETHERBORN</h1><small>2.0 &nbsp; / &nbsp; 1 VS 1</small>
+<div id=options><select aria-label="Match" id=format><option value=best>Best of 3</option><option value=quick>Quick play</option></select><select id=level aria-label="Difficulty"><option>Easy</option><option selected>Normal</option><option>Hard</option></select><select id=quality aria-label="Graphics"><option>Low · 20</option><option selected>Mid · 30</option><option>High · 60</option></select><label style="font-size:10px">Music<br><input type=range style="padding:0;width:70px;min-height:12px" id=music min=0 max=100 value=24></label><label style="font-size:10px">Effects<br><input type=range id=effectsVol min=0 max=100 value=75></label></div><div id=panel><div id=traits></div><div class=row><button class="pick a" id=lava>Vulkar<small>FIRE · FLIGHT</small></button><button class="pick b" id=tide>Aquoro<small>WATER · DIVE</small></button></div>
+<div id=choose><div class=row><input maxlength=16 id=name placeholder="Player name" aria-label="Player name"><button class=gold id=solo>Single Player</button></div>
+<div class=row><button id=find>Online Multiplayer</button><button id=private>Private Battle</button></div></div>
+<div hidden id=privateBox><div class=row><button id=create>Create room</button><input id=code maxlength=8 placeholder="Room code" aria-label="Room code"><button class=gold id=join>Join</button></div><button id=cancel>Back</button></div>
+<div hidden id=lobby><div class=row><strong id=room></strong><button id=copy>Copy invite</button><button class=gold id=ready>Ready</button><button id=back>Leave</button></div><div id=status></div></div>
+<div id=note></div></div></section>
+<section id=hud hidden><button id=leave>Exit</button><div id=meters></div><div id=link></div><div id=feedback></div><div id=banner></div><div id=stick><div id=knob></div></div><button id=skip>Skip intro</button><div id=arrow></div><div id=aux><button id=lock>Tracking</button></div><div id=skills></div></section>
+<section hidden id=out><small id=label></small><h1 id=result></h1><div id=stats></div><div id=record></div><div id=detail></div><div class=row><button id=again class=gold>Rematch</button><button id=return>Return to lobby</button></div></section>
+<script>/*GAME*/</script></html>

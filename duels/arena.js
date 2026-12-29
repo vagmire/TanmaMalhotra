@@ -41,7 +41,7 @@ function step(g,inputs){
   if(!p.jet)p.energy=Math.min(100,p.energy+.47);
   const water=lake(g,p);
   if(k===3&&!p.cd[3]){
-   if(!p.kind){p.flight=!p.flight;p.cd[3]=8;event(i,3)}
+   if(!p.kind){p.flight=!p.flight;p.cd[3]=4;event(i,3)}
    else if(p.dive){p.dive=0;p.cd[3]=46;event(i,10)}
    else if(water&&p.energy>=15){p.energy-=15;p.dive=75;p.cd[3]=8;p.jet=p.wind=0;event(i,3)}
   }

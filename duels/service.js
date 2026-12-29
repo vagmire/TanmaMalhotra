@@ -88,7 +88,7 @@ async function handle(db,m,ping){
      if(msg.op==='ready'&&(r.phase==='lobby'||r.phase==='over'&&!r.reason))p.ready=true;
      if(r.phase==='fight'&&!r.pause&&msg.op==='input'){
        let key=-1;
-       if(Number.isInteger(msg.key)&&msg.key>=0&&msg.key<=8&&Number.isSafeInteger(msg.action)&&msg.action>p.action){key=msg.key;p.action=msg.action}
+       if(Number.isInteger(msg.key)&&[0,1,2,3,5,7].includes(msg.key)&&Number.isSafeInteger(msg.action)&&msg.action>p.action){key=msg.key;p.action=msg.action}
        if(msg.ping)p.ping=msg.ping;
        const delay=Math.max(0,Math.min(90,((r.people[1-j].ping||0)-(p.ping||0))/2));
        if(p.pending.length<8)p.pending.push({x:msg.x,z:msg.z,lift:msg.lift,run:msg.run,aim:msg.aim,held:msg.held,key,at:now+40+delay})
