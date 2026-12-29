@@ -1,4 +1,7 @@
 const session=()=>crypto.randomUUID(),idle=()=>({x:0,z:0,key:-1,held:false});
+// Allow jitter and a few missed heartbeats, but stop before a sustained
+// attack alone can drain a full health bar from an unattended player.
+const pauseGrace=1800;
 let initialized;
 async function prepare(db){
  if(!initialized)initialized=db.prepare("CREATE TABLE IF NOT EXISTS duels_v5 (code TEXT PRIMARY KEY,rev INTEGER,queue INTEGER,updated INTEGER,body TEXT,box0 TEXT,box1 TEXT)").run().catch(e=>{initialized=null;throw e});
@@ -30,9 +33,14 @@ function advance(r,now){
   return
  }
  if(!['intro','fight'].includes(r.phase))return;
- if(r.people.some(p=>now-p.seen>8000)){
+ const lastShared=Math.min(...r.people.map(p=>p.seen));
+ if(now-lastShared>pauseGrace){
   if(!r.pause){
-   r.pause=Math.min(now,Math.max(r.last,Math.min(...r.people.map(p=>p.seen))+1000/30));
+   // In an intro last is the *future* start time. Freeze the countdown
+   // instead of treating an offline gap as elapsed preparation time.
+   // A player may already have stopped sending while waiting in the
+   // lobby. Never charge that earlier absence to the intro.
+   r.pause=r.phase==='intro'?Math.max(r.start-4800,lastShared+pauseGrace):Math.min(now,Math.max(r.last,lastShared+1000/30));
    r.people.forEach(stopInput)
   }
   return
@@ -60,7 +68,13 @@ function advance(r,now){
 }
 function view(r,i,now){
  if(r.phase==='closed')return {error:'Opponent left the lobby. Join another room.'};
- return {best:r.best,code:r.code,me:i,phase:r.phase,reason:r.reason,remaining:Math.max(0,r.start-now)||0,paused:!!r.pause,people:r.people.map(p=>({name:p.name,kind:p.kind,ready:p.ready})),game:r.g,ack:r.people[i].seq,action:r.people[i].action}
+ // The renderer deliberately ignores effects more than 18 ticks old.
+ // Keep recent IDs for duplicate suppression, without retransmitting the
+ // full event archive on every frame, or modifying authoritative history.
+ let game=r.g;
+ if(game?.events.length&&game.t-game.events[0].t>18)
+   game={...game,events:game.events.filter(e=>game.t-e.t<=18)};
+ return {best:r.best,code:r.code,me:i,phase:r.phase,reason:r.reason,remaining:Math.max(0,r.start-(r.pause||now))||0,paused:!!r.pause,people:r.people.map(p=>({name:p.name,kind:p.kind,ready:p.ready})),game,ack:r.people[i].seq,action:r.people[i].action}
 }
 async function handle(db,m,ping){
  await prepare(db);
@@ -105,7 +119,11 @@ async function handle(db,m,ping){
        closeRoom(r,'Opponent left',1-j);continue
      }
      p.seen=now;p.seq=msg.seq;
-     if(r.phase==='intro'&&msg.skip){p.skip=true;if(r.people.every(v=>v.skip)&&r.start>now+350)r.start=r.last=now+350}
+     if(r.phase==='intro'&&msg.skip){
+       p.skip=true;
+       const end=(r.pause||now)+350;
+       if(r.people.every(v=>v.skip)&&r.start>end)r.start=r.last=end
+     }
      if(r.phase==='lobby'&&(msg.op==='select'||msg.op==='ready')){
        // The client can choose and immediately ready within one network tick.
        if(msg.kind===0||msg.kind===1)p.kind=msg.kind;
@@ -125,6 +143,9 @@ async function handle(db,m,ping){
        if(p.pending.length<8)p.pending.push({x:msg.x,z:msg.z,lift:msg.lift,run:msg.run,aim:msg.aim,held:msg.held,key,at:now+40+delay})
      }
    }
+   // A returning peer's heartbeat becomes visible only after processing
+   // the inbox. Resume on that response, never replaying paused inputs.
+   if(r.pause&&r.people.every(p=>now-p.seen<=pauseGrace))advance(r,now);
    if(!r.reason&&r.people.length===2&&r.people.every(t=>t.ready))begin(r,now);
    const done=await db.prepare('UPDATE duels_v5 SET rev=rev+1,body=?,updated=? WHERE code=? AND rev=?').bind(JSON.stringify(r),now,code,row.rev).run();
    if(done.meta.changes)return view(r,i,now);
