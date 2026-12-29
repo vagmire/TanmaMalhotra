@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import {buildSync} from 'esbuild'
 const read=f=>fs.readFileSync(f,'utf8')
 const mode=+(process.env.TIER??3),seconds=+(process.env.SECONDS_TEST??15)
-const launch={executablePath:process.env.CHROMIUM||undefined,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']}
+const launch={executablePath:process.env.CHROMIUM||undefined,args:process.env.NO_GPU==='1'?['--disable-webgl','--disable-gpu']:['--use-angle=swiftshader','--enable-unsafe-swiftshader']}
 const b=await chromium.launch(launch)
 try{
 const width=+(process.env.WIDTH||760),height=+(process.env.HEIGHT||390)
