@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict'),fs=require('fs')
-const {duel,step,lake}=Function(fs.readFileSync(__dirname+'/arena.js','utf8')+';return {duel,step,lake}')()
+const {duel,step,lake,mobilityCooldown}=Function(fs.readFileSync(__dirname+'/arena.js','utf8')+';return {duel,step,lake,mobilityCooldown}')()
 let g,p,q;
 function start(i=0,best=true){g=duel([i,1-i],best);[p,q]=g.players}
 function run(count,k=-1,x=0,z=0,held=false,k2=-1,lift=0){
@@ -19,4 +19,35 @@ for(let kind of [0,1]){
  start(kind);p.x=1;run(1,2);assert.equal(q.hp,100);run(1,-1,0,0,false,7);run(3);assert.equal(q.hp,100);
  start(kind);run(1,5);run(1,7);run(34);assert.equal(q.hp,100);assert.equal(p.wind,0);
 }
+// Ground cover blocks low attacks from either creature. Flight can shoot
+// over the pillar and either heavy can destroy it for the rest of the round.
+for(const kind of [0,1])for(const k of [0,1,2,5]){
+ start(kind);p.z=q.z=4;p.x=-10;q.x=-5;
+ run(1,k);if(k===0)assert(Math.abs(p.jetRange-1.02)<.01);
+ run(22);assert.equal(g.pillars.length,k===5?3:4);
+ if(k===5)assert(q.hp<100);else assert.equal(q.hp,100)
+}
+for(const k of [0,1]){
+ start();p.z=q.z=4;p.x=-10;q.x=-5;p.y=3.7;p.flight=true;
+ run(10,k);assert(q.hp<100)
+}
+// Crossing the shoreline, pounding against a wall and surfacing.
+start(1);p.z=-2.5;run(1,7,0,-1);assert(p.swim&&lake(g,p));
+start();p.x=-15;run(1,7,-1,0);assert.equal(p.x,-15);assert.equal(p.vx,0)
+start();run(1,3);assert.equal(p.cd[3],mobilityCooldown(p));
+for(const manual of [true,false]){
+ start(1);p.z=-7;run(1,3);assert.equal(p.cd[3],mobilityCooldown(p));
+ if(manual){run(8);run(1,3)}else while(p.dive&&g.t<80)run(1)
+ assert(!p.dive);assert.equal(p.cd[3],mobilityCooldown(p));run(1,3);assert(!p.dive)
+}
+// Equal burn timing regardless of seat, and no second lava pulse on the
+// tick immediately following the eruption.
+const burns=[];
+for(let seat=0;seat<2;seat++){
+ g=duel([0,0]);let timeline=[];
+ for(let i=0;i<26;i++){run(1,!i&&!seat?0:-1,0,0,false,!i&&seat?0:-1);timeline.push(g.players[1-seat].hp)}
+ burns.push(timeline)
+}
+assert.equal(burns[0].at(-1),94);assert.deepEqual(burns[0],burns[1])
+start();run(17,5);const initial=q.hp;run(14);assert.equal(q.hp,initial);run(1);assert.equal(q.hp,initial-2)
 console.log('PASS')

@@ -7,6 +7,25 @@ function fighter(i,kind,offset=0){
 }
 function pools(){return [-1,1].map(i=>({x:5*i,z:7.55*i,type:'lake',r:5.68,life:999999}))}
 function lake(g,p){return g.zones.find(a=>a.type==='lake'&&dist(a,p)<a.r-.7)}
+function mobilityCooldown(p){return p.kind?(p.dive?8:46):4}
+// A ray against the arena's short stone columns. Low strikes stop at the
+// near face. Attacking over the top and breaking cover remain viable.
+function coverDistance(g,p,q){
+ const d=dist(p,q);
+ if(!d)return Infinity;
+ let stop=Infinity;
+ const dx=(q.x-p.x)/d,dz=(q.z-p.z)/d;
+ for(const [x,z] of g.pillars){
+  const along=(x-p.x)*dx+(z-p.z)*dz,across=(x-p.x)*dz-(z-p.z)*dx;
+  if(Math.abs(across)>.98)continue;
+  const half=Math.sqrt(Math.max(0,.98*.98-across*across));
+  const from=Math.max(0,along-half),to=Math.min(d,along+half);
+  if(from>to)continue;
+  const base=p.y+(q.y-p.y)*(p.y>q.y?to:from)/d;
+  if(base<.56)stop=Math.min(stop,from)
+ }
+ return stop
+}
 function duel(types,best=true,seed=0){
  const offset=[0,1.8,-1.8][seed%3];
  return {best,seed,history:[],stats:types.map(()=>({hits:0,uses:0,damage:0,dodges:0,heavy:0})),number:1,score:[0,0],rest:0,t:0,serial:0,players:types.map((k,i)=>fighter(i,k,offset)),zones:pools(),pillars:[[-8,4],[8,-4],[0,10],[0,-10]],events:[],shots:[],winner:null}
@@ -40,12 +59,14 @@ function step(g,inputs){
   if(!u.held&&k!==0)p.jet=0;
   if(!p.jet)p.energy=Math.min(100,p.energy+.47);
   const water=lake(g,p);
+  // Expire the dive before accepting fresh input. The same lockout applies
+  // to manual and automatic resurfacing.
+  if(p.dive===1){p.dive=0;p.cd[3]=mobilityCooldown(p);event(i,10)}
   if(k===3&&!p.cd[3]){
-   if(!p.kind){p.flight=!p.flight;p.cd[3]=4;event(i,3)}
-   else if(p.dive){p.dive=0;p.cd[3]=46;event(i,10)}
-   else if(water&&p.energy>=15){p.energy-=15;p.dive=75;p.cd[3]=8;p.cut=p.jet=p.wind=0;event(i,3)}
+   if(!p.kind){p.flight=!p.flight;p.cd[3]=mobilityCooldown(p);event(i,3)}
+   else if(p.dive){p.dive=0;p.cd[3]=mobilityCooldown(p);event(i,10)}
+   else if(water&&p.energy>=15){p.energy-=15;p.dive=75;p.cd[3]=mobilityCooldown(p);p.cut=p.jet=p.wind=0;event(i,3)}
   }
-  if(p.dive===1){p.cd[3]=46;event(i,10)}
   if(k===7&&p.cd[7]<=4)p.buffer=g.t+4;
   if(p.buffer>=g.t&&!p.cd[7]&&p.stamina>=24){
    let s=p.x*Math.cos(p.angle)-p.z*Math.sin(p.angle)>0?-1:1;
@@ -58,12 +79,25 @@ function step(g,inputs){
   p.vx+=(x*speed-p.vx)*.36;p.vz+=(z*speed-p.vz)*.36;
   if(p.dash){p.vx=p.dx*(12+3*p.dash);p.vz=p.dz*(12+3*p.dash);p.dash--}
   p.x+=p.vx/30;p.z+=p.vz/30;
-  if(p.dive&&water){let f=Math.min(1,(water.r-.86)/Math.max(.01,dist(p,water)));p.x=water.x+(p.x-water.x)*f;p.z=water.z+(p.z-water.z)*f}
+  if(p.dive&&water){
+   const d=dist(p,water),r=water.r-.86;
+   if(d>r){
+    const nx=(water.x-p.x)/d,nz=(water.z-p.z)/d;
+    p.x=water.x-nx*r;p.z=water.z-nz*r;slide(p,nx,nz)
+   }
+  }
   else if(p.dive)p.dive=0;
+ }
+ // Remove blocked inward velocity, retaining the tangent so movement can
+ // slide along obstacles without extrapolating a dash through solid ground.
+ function slide(p,x,z){
+  const inward=p.vx*x+p.vz*z;
+  if(inward<0){p.vx-=inward*x;p.vz-=inward*z}
  }
  function separate(a,b,r,m){
   let d=dist(a,b);if(d>=r)return;
   let x=d?(a.x-b.x)/d:1,z=d?(a.z-b.z)/d:0;
+  if(m===1)slide(a,x,z);
   a.x+=x*(r-d)*m;a.z+=z*(r-d)*m;
   if(m===.5){b.x-=x*(r-d)*m;b.z-=z*(r-d)*m}
  }
@@ -71,14 +105,15 @@ function step(g,inputs){
   if(!P.some(p=>p.dive)&&Math.abs(P[0].y-P[1].y)<2.6)separate(P[0],P[1],3.55,.5);
   for(const p of P){
    if(p.y<1.6&&!p.dive)for(const [x,z] of g.pillars)separate(p,{x,z},1.82,1);
-   let r=Math.max(1,Math.hypot(p.x,p.z)/15);p.x/=r;p.z/=r
+   let r=Math.hypot(p.x,p.z);if(r>15){slide(p,-p.x/r,-p.z/r);p.x*=15/r;p.z*=15/r}
   }
  }
  for(let i=0;i<2;i++){
   const p=P[i],q=P[1-i],u=inputs[i],d=dist(p,q);
+  p.swim=!!(p.kind&&lake(g,p));
   if(!q.dive&&!g.zones.some(a=>a.type==='steam'&&dist(a,q)<a.r))p.angle=Math.atan2(q.x-p.x,q.z-p.z);
   p.aim=p.angle+clip(u.aim)*Math.PI;
-  if(p.cut&&!--p.cut){event(i,2);if(d<5.7&&Math.abs(p.y-q.y)<3.6&&Math.cos(p.dir-Math.atan2(q.x-p.x,q.z-p.z))>.39)hit(i,p.kind?18:20,19)}
+  if(p.cut&&!--p.cut){event(i,2);if(d<5.7&&Math.abs(p.y-q.y)<3.6&&coverDistance(g,p,q)>d&&Math.cos(p.dir-Math.atan2(q.x-p.x,q.z-p.z))>.39)hit(i,p.kind?18:20,19)}
   if(p.wind&&!--p.wind){
    event(i,5,p.tx,p.tz);p.cast=18;p.lock=6;
    if(p.kind)g.shots.push({id:++g.serial,k:1,i,x:p.x,z:p.z,y:1,a:p.dir,life:49});
@@ -96,7 +131,13 @@ function step(g,inputs){
   }else if(k===2){event(i,12);p.cut=3;p.dir=p.aim;p.vx+=Math.sin(p.aim)*10;p.vz+=Math.cos(p.aim)*10}
   else{p.jet=5;p.pulse=true;event(i,0)}
  }
- const on=P.map((p,i)=>{let q=P[1-i];return p.jet&&dist(p,q)<14&&Math.cos(p.aim-Math.atan2(q.x-p.x,q.z-p.z))>.965});
+ const on=P.map((p,i)=>{
+  if(!p.jet){delete p.jetRange;return false}
+  const q=P[1-i],d=dist(p,q);
+  const range=Math.min(14,d),end={x:p.x+Math.sin(p.aim)*range,z:p.z+Math.cos(p.aim)*range,y:q.y};
+  p.jetRange=Math.min(range,coverDistance(g,p,end));
+  return p.jetRange>=d&&Math.cos(p.aim-Math.atan2(q.x-p.x,q.z-p.z))>.965
+ });
  g.clash=!!(on[0]&&on[1]&&P[0].kind!==P[1].kind);
  function steam(x,z){if(!g.zones.some(a=>a.type==='steam'&&dist(a,{x,z})<2))zone('steam',x,z,2.15,34)}
  if(g.clash)steam((P[0].x+P[1].x)/2,(P[0].z+P[1].z)/2);
@@ -108,6 +149,10 @@ function step(g,inputs){
     if(!p.kind&&!wet&&!q.dive&&!q.inv)q.burn=22;
     p.pulse=false;
   }
+ }
+ // Resolve a newly applied burn on the same tick for either seat.
+ for(let i=0;i<2;i++){
+  const p=P[i];
   if(p.burn){
     if(p.dive||lake(g,p)&&p.y<1)p.burn=0;
     else if(!--p.burn)hit(1-i,2,0,false)
@@ -115,7 +160,9 @@ function step(g,inputs){
  }
  for(let s of g.shots){
   const q=P[1-s.i],v=s.k?.61:P[s.i].kind?1.18:1.02;
+  const prev={x:s.x,z:s.z,y:s.y-1.8};
   s.y+=(q.y+1.8-s.y)*Math.min(1,v/Math.max(.01,dist(q,s)));s.x+=Math.sin(s.a)*v;s.z+=Math.cos(s.a)*v;s.life--;
+  if(!s.k&&Number.isFinite(coverDistance(g,prev,{x:s.x,z:s.z,y:s.y-1.8}))){s.life=0;continue}
   if(s.k)g.pillars=g.pillars.filter(([x,z])=>Math.hypot(x-s.x,z-s.z)>2.8);
   if(s.k&&s.life%6===0)zone('water',s.x,s.z,2,68,s.i)
  }
@@ -128,7 +175,7 @@ function step(g,inputs){
  });
  for(const a of g.zones.slice())if(a.type==='lava'){
   if(g.zones.some(b=>['water','lake'].includes(b.type)&&dist(a,b)<b.r)){a.type='stone';steam(a.x,a.z);continue}
-  let q=P[1-a.owner];if(dist(q,a)<a.r&&q.y<4.4){if(a.life===61)hit(a.owner,28,23);else if(a.life%15===0)hit(a.owner,2,0,false)}
+  let q=P[1-a.owner];if(dist(q,a)<a.r&&q.y<4.4){if(a.life===61)hit(a.owner,28,23);else if((61-a.life)%15===0)hit(a.owner,2,0,false)}
   g.pillars=g.pillars.filter(([x,z])=>dist(a,{x,z})>a.r)
  }
  g.zones=g.zones.filter(a=>a.type==='lake'||--a.life>0);

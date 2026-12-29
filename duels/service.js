@@ -5,16 +5,36 @@ async function prepare(db){
  await initialized
 }
 function seat(m,now){return {name:String(m.name||"Pilot").trim().slice(0,16)||"Pilot",kind:+(m.kind===1),ready:false,token:session(),seen:now,seq:0,action:0,cmd:idle(),pending:[]}}
+function stopInput(p){p.pending=[];p.cmd=idle()}
+function closeRoom(r,reason,winner){
+ if(r.reason)return;
+ if(!r.g)r.phase="closed";
+ else {
+   if(r.phase!=="over")r.g.winner=winner;
+   r.phase="over"
+ }
+ r.pause=0;r.reason=reason;
+ for(const p of r.people){p.ready=false;stopInput(p)}
+}
 function begin(room,now){
  room.phase="intro";room.g=duel(room.people.map(p=>p.kind),room.best,now%3);room.start=now+4800;room.last=room.start;
- for(let p of room.people){p.skip=false;p.pending=[];p.cmd=idle();p.ready=false}
+ for(let p of room.people){p.skip=false;stopInput(p);p.ready=false}
 }
 function advance(r,now){
+ if(r.reason||r.people.length<2)return;
+ // If both clients go offline the room may receive no ticks until they
+ // return. Don't choose the winner by array order or fabricate a lobby win.
+ const expired=r.people.map(p=>now-p.seen>30000);
+ if(expired.some(Boolean)){
+  closeRoom(r,"Disconnect",expired.every(Boolean)?2:expired[0]?1:0);
+  return
+ }
  if(!['intro','fight'].includes(r.phase))return;
- const stale=r.people.findIndex(p=>now-p.seen>8000);
- if(stale>=0){
-  r.pause??=now;
-  if(now-r.people[stale].seen>30000){r.phase="over";r.g.winner=1-stale;r.reason="Disconnect";r.pause=0}
+ if(r.people.some(p=>now-p.seen>8000)){
+  if(!r.pause){
+   r.pause=Math.min(now,Math.max(r.last,Math.min(...r.people.map(p=>p.seen))+1000/30));
+   r.people.forEach(stopInput)
+  }
   return
  }
  if(r.pause){r.last+=now-r.pause;r.start+=now-r.pause;r.pause=0}
@@ -25,7 +45,7 @@ function advance(r,now){
   r.last+=1000/30;
   let inputs=r.people.map(p=>{
    let u={...p.cmd,key:-1};
-   if(r.last-p.seen>500)u=idle();
+   if(r.last-p.seen>500){stopInput(p);return idle()}
    while(p.pending.length&&p.pending[0].at<=r.last){
      let c=p.pending.shift();p.cmd={x:c.x,z:c.z,lift:c.lift,run:c.run,aim:c.aim,held:c.held,key:-1};u={...p.cmd,key:c.key};
      if(c.key>=0)break
@@ -34,11 +54,12 @@ function advance(r,now){
   });
   const between=r.g.rest;
   step(r.g,inputs);
-  if(between&&!r.g.rest)for(const seat of r.people){seat.pending=[];seat.cmd=idle()}
+  if(between&&!r.g.rest)r.people.forEach(stopInput);
   if(r.g.winner!==null){r.phase='over';break}
  }
 }
 function view(r,i,now){
+ if(r.phase==='closed')return {error:'Opponent left the lobby. Join another room.'};
  return {best:r.best,code:r.code,me:i,phase:r.phase,reason:r.reason,remaining:Math.max(0,r.start-now)||0,paused:!!r.pause,people:r.people.map(p=>({name:p.name,kind:p.kind,ready:p.ready})),game:r.g,ack:r.people[i].seq,action:r.people[i].action}
 }
 async function handle(db,m,ping){
@@ -81,13 +102,16 @@ async function handle(db,m,ping){
      const p=r.people[j],msg=JSON.parse(row['box'+j]||'null');
      if(!msg||msg.op!=='leave'&&(!Number.isSafeInteger(msg.seq)||msg.seq<=p.seq))continue;
      if(msg.op==='leave'){
-       if(r.phase!=='over'){r.g??=duel(r.people.map(t=>t.kind));r.g.winner=1-j}
-       r.phase='over';r.reason='Opponent left';r.pause=0;continue
+       closeRoom(r,'Opponent left',1-j);continue
      }
      p.seen=now;p.seq=msg.seq;
      if(r.phase==='intro'&&msg.skip){p.skip=true;if(r.people.every(v=>v.skip)&&r.start>now+350)r.start=r.last=now+350}
-     if(r.phase==='lobby'&&msg.op==='select'){p.kind=+(msg.kind===1);p.ready=false}
-     if(msg.op==='ready'&&(r.phase==='lobby'||r.phase==='over'&&!r.reason))p.ready=true;
+     if(r.phase==='lobby'&&(msg.op==='select'||msg.op==='ready')){
+       // The client can choose and immediately ready within one network tick.
+       if(msg.kind===0||msg.kind===1)p.kind=msg.kind;
+       p.ready=msg.op==='ready'
+     }
+     if(msg.op==='ready'&&r.phase==='over'&&!r.reason)p.ready=true;
      if(r.phase==='fight'&&!r.pause&&msg.op==='input'){
        let key=-1;
        if(Number.isInteger(msg.key)&&[0,1,2,3,5,7].includes(msg.key)&&Number.isSafeInteger(msg.action)&&msg.action>p.action){key=msg.key;p.action=msg.action}
@@ -113,7 +137,7 @@ async function handle(db,m,ping){
  }
  for(let attempt=0;attempt<6;attempt++){
   let row=await db.prepare('SELECT rev,body,updated FROM duels_v5 WHERE code=?').bind(code).first();
-  if(!row||Date.now()-row.updated>3600000)return {error:'Room expired'};
+  if(!row||Date.now()-row.updated>30000)return queue?{retry:true}:{error:'Room inactive. Ask the host for a new invite.'};
   let r=JSON.parse(row.body);
   if(r.people.length!==1||r.phase!=='lobby')return queue?{retry:true}:{error:'Room full or closed'};
   let p=seat(m,Date.now());r.people.push(p);
