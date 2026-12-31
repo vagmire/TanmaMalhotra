@@ -94,7 +94,9 @@ async function room(op,arena,rival){
  let result,intermission=false,roundTwo=false
  for(let t=0;t<400;t++){
    now+=100
-   const h=await a('input',{held:true,x:.6})
+   // Separate bursts with ranged attacks. Keep the cover intact.
+   const phase=t%40
+   const h=await a('input',{held:phase<11,x:.6,key:phase>=12&&phase%8===4?1:-1,action:t+1})
    result=await b()
    if(result.game.rest)intermission=true
    if(result.game.number===2&&!roundTwo){

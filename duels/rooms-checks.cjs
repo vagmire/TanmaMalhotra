@@ -29,7 +29,7 @@ async function test(){
   await a('input',{skip:true});await b('input',{skip:true});now+=400;
   let z;
   for(let n=0;n<175;n++){
-   await a('input',{held:true,x:.6});z=await b();
+   await a('input',pressure(n,i));z=await b();
    if(z.phase==='over')break;
    now+=100
   }

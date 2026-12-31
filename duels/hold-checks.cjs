@@ -23,7 +23,16 @@ const {rpc,stampInput,queueInput}=Function('Date',read('arena.js')+'\n'+read('se
  const p={pending:[],cmd:{held:true,x:0}},r={matchId:'A',last:now-200,g:{number:1},people:[p,{}]};
  queueInput(r,0,{...msg,...stamp},now);
  assert.deepEqual(p.pending.map(a=>[a.at,a.held,a.x]),[[now-140,false,0],[now+40,false,1]]);
- assert.equal(stampInput({...msg,roundNo:2,seq:4},stream).released,undefined);
+ // A newer press may replace the lift itself before the busy writer runs.
+ const press={...m,seq:4}
+ const repressed=stampInput(press,stream)
+ assert.equal(repressed.liftSeq,3)
+ const peer={pending:[],seq:1,cmd:{held:true}}
+ queueInput({...r,people:[peer,{}]},0,{...press,...repressed},now)
+ assert.equal(peer.pending[0].lifted,true)
+ assert.equal(stampInput({...m,seq:5,liftSeq:4},stream).liftSeq,3,'client cannot stamp a release')
+ assert.equal(stampInput({...m,seq:6,roundNo:2},stream).liftSeq,undefined)
+ assert.equal(stampInput({...msg,roundNo:3,seq:7},stream).released,undefined);
  console.log('PASS coalesced release restored 180 ms before new movement, client timestamps ignored')
 }
 async function setup(){
@@ -51,11 +60,23 @@ async function clash(seat,gap,reverse,http){
  const start=now+80, interval=230
  const context='seat '+seat+', '+gap+' ms, first writer '+order[0]+(http?', POST':', cached socket')
  const pair=(fields={held:true})=>Promise.all(order.map(i=>play[i](fields,{http})))
+ let first
  const check=()=>{
   const r=peek()
   assert(!r.pause,context)
   assert.deepEqual(r.g.stats.map(s=>s.uses),[1,1],'duplicate cast: '+context)
-  assert(r.g.players.every(p=>p.jet>0&&p.channel),'channel interrupted: '+context)
+  // A legal stream must survive packet jitter for its full active window.
+  // After five pulses only cooldown is valid, even with a fresh hold.
+  first??=r.g.events.find(e=>e.k===0)?.t
+  assert(Number.isInteger(first),'missing launch: '+context)
+  const age=r.g.t-first,active=age<25
+  for(const p of r.g.players){
+   assert.equal(!!p.jet,active,'jet lifetime: '+context+' age '+age)
+   assert.equal(!!p.channel,active,'channel lifetime: '+context)
+   assert.equal(p.beamHeat,Math.min(5,1+Math.floor(age/5)),context)
+   if(!active)assert.equal(p.cd[0],91-age,'recovery: '+context)
+  }
+  assert.equal(r.g.clash,active,context)
   assert.deepEqual(r.g.players.map(p=>p.hp),[100,100],'unearned damage: '+context)
  }
  // Energy remains above zero throughout this test. Only the specified
@@ -105,11 +126,35 @@ async function disconnect(seat){
  assert(!resumed.g.players[seat].jet)
  assert.equal(resumed.g.stats[seat].uses,1,'old command replayed after recovery')
 }
+async function releaseGate(seat,http){
+ const {play,peek}=await setup()
+ async function both(fields){
+   now+=100;await play[seat](fields,{http});await play[1-seat]({},{http})
+ }
+ const actor=()=>peek().g.players[seat]
+ for(let i=0;i<12;i++)await both({held:true})
+ assert(actor().beamRelease&&!actor().jet)
+ // This device goes silent. Both a synthetic idle and the peer's pause
+ // must leave the release gate closed, including on a socket upgrade.
+ for(let i=0;i<24;i++){now+=100;await play[1-seat]({},{http})}
+ assert(peek().pause&&actor().beamRelease)
+ for(let i=0;i<3;i++)await both({held:false,physicalHold:true})
+ for(let i=0;i<34;i++)await both({held:true})
+ assert(!peek().pause&&actor().beamRelease&&actor().cd[0]===0)
+ assert.equal(peek().g.stats[seat].uses,1,'silent input re-armed a held trigger')
+ await play[seat]({held:false},{http})
+ now+=1;await play[seat]({held:true},{http})
+ for(let i=0;i<3;i++)await both({held:true})
+ assert.equal(peek().g.stats[seat].uses,2,'fast release and press lost')
+ assert(actor().jet>0)
+}
 ;(async()=>{
+ for(const seat of [0,1])for(const http of [false,true])await releaseGate(seat,http)
+ console.log('PASS no rearm during timeouts, paused and physical holds, rapid release and press on both transports')
  let count=0
  for(const gap of [230,500,795,1000,1200])for(const seat of [0,1])for(const reverse of [false,true])for(const http of [false,true]){
   await clash(seat,gap,reverse,http);count++
  }
  for(const seat of [0,1])await disconnect(seat)
- console.log('PASS',count,'simultaneous holds over 230–1200 ms input gaps, both seats, both writer orders, WebSocket and HTTP RPC paths, release, stale sequence and disconnect')
+ console.log('PASS',count,'simultaneous burst lifetimes over 230–1200 ms input gaps, both seats, both writer orders, WebSocket and HTTP RPC paths, release, stale sequence and disconnect')
 })().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>db.close())

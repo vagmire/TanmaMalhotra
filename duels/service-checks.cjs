@@ -26,6 +26,12 @@ async function pair(op='create',best=true){
   return (op='input',fields={})=>send({op,code,token,seq:++seq,...fields})
  })
 }
+// Replay short streams and projectile taps to finish the lifecycle tests.
+// A continuously held stream can no longer win against an idle opponent.
+function pressure(j,match=0,x=.6){
+ const phase=j%40;
+ return {held:phase<11,x,key:phase>=12&&phase%8===4?1:-1,action:match*500+j+1}
+}
 async function battle(){
  const [a,b]=await pair('find');
  await a('ready',{kind:1});
@@ -356,7 +362,7 @@ async function battle(){
    let finish;
    for(let j=0;j<450;j++){
     now+=80;
-    await Promise.all([attack('input',{held:true,x:n%2?-.6:.6}),defend()]);
+    await Promise.all([attack('input',pressure(j,n,0)),defend()]);
     finish=await defend();
     const g=finish.game;
     assert(g.events.every(e=>g.t-e.t<=18||[1,5,11,12].includes(e.k)&&g.t-e.t<=45));
