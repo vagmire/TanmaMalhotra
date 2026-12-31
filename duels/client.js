@@ -26,7 +26,7 @@ const clampView=(n,lo,hi)=>Math.max(lo,Math.min(n,hi));
 const rig={fresh:true,heading:0,bearing:0,tilt:0,zoom:1,air:0};
 const gestures=new Map(),cliffs=scene.children.filter(o=>o.isGroup&&Math.abs(o.position.x)===17);
 function resetView(){
- rig.heading=0;rig.fresh=true;gestures.clear();orbit=pitch=manualUntil=0;zoom=1;shot.drive=shot.impact=0;
+ rig.heading=0;rig.fresh=true;gestures.clear();lastTap=-1000;orbit=pitch=manualUntil=0;zoom=1;shot.drive=shot.impact=0;
  $('arrow').hidden=$('aimPoint').hidden=$('you').hidden=true
 }
 function cameraZoom(factor){zoom=clampView(zoom*factor,1,1.32)}
@@ -61,7 +61,7 @@ function turn(dx,dy){
 function toggleView(recenter=false){
  free=recenter?false:!free;
  if(free)rig.bearing=round?.players[seatNo]?.angle||0;
- manualUntil=0;
+ manualUntil=0;lastTap=-1000;
  if(recenter){orbit=pitch=0;zoom=1}
  $('lock').textContent=free?'Free aim':'Tracking';
  $('lock').setAttribute('aria-pressed',String(!free));
@@ -97,11 +97,13 @@ function viewGestures(surface){
  };
  surface.onpointerup=e=>{
    const t=gestures.get(e.pointerId);gestures.delete(e.pointerId);
-   if(!playing||!t||e.pointerType!=='touch'||t.motion>12||e.timeStamp-t.start>270){lastTap=-1000;return}
-   if(!free&&e.timeStamp-lastTap<410&&Math.hypot(t.x-tapX,t.y-tapY)<55){press(3);lastTap=-1000}
-   else{lastTap=e.timeStamp;tapX=t.x;tapY=t.y;if(free)pointAim(t.x,t.y)}
+   if(!canAct()||!t||e.pointerType!=='touch'||t.motion>12||e.timeStamp-t.start>270){lastTap=-1000;return}
+   // Free-aim taps are exclusively aim input: never seed a future takeoff.
+   if(free){lastTap=-1000;pointAim(t.x,t.y);return}
+   if(e.timeStamp-lastTap<410&&Math.hypot(t.x-tapX,t.y-tapY)<55){press(3);lastTap=-1000}
+   else{lastTap=e.timeStamp;tapX=t.x;tapY=t.y}
  };
- surface.onlostpointercapture=surface.onpointercancel=e=>gestures.delete(e.pointerId)
+ surface.onlostpointercapture=surface.onpointercancel=e=>{if(gestures.delete(e.pointerId))lastTap=-1000}
 }
 function lens(fov,near){
  if(Math.abs(camera.fov-fov)>.008||Math.abs(camera.near-near)>.035){
@@ -305,15 +307,17 @@ function emulatedGPU(){
  const gl=renderer.getContext(),ext=gl.getExtension('WEBGL_debug_renderer_info');
  return !!ext&&/swiftshader|llvmpipe|softpipe|software rasterizer/i.test(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL))
 }
-if(emulatedGPU())$('quality').selectedIndex=3;
+const softwareGraphics=emulatedGPU(),hardwareCinematic=!softwareGraphics&&!!initialRenderer.capabilities?.isWebGL2;
+if(softwareGraphics)$('quality').selectedIndex=3;
 if(renderer.software)for(const item of [...$('quality').options].slice(0,3))item.disabled=true;
 $('quality').onchange=()=>{
  const level=$('quality').selectedIndex;
+ if(level!==2)releaseCinematic();
  if(level===3&&!fastRenderer){
    const c=document.createElement('canvas');fastRenderer=softwareRenderer(c,c.getContext('2d',{alpha:false,willReadFrequently:true}));viewGestures(c)
  }
  const next=level===3?fastRenderer:initialRenderer;
- if(next!==renderer){gestures.clear();renderer.domElement.replaceWith(next.domElement);renderer=next}
+ if(next!==renderer){gestures.clear();lastTap=-1000;renderer.domElement.replaceWith(next.domElement);renderer=next}
  resetBudget(level);
  size(resolutionLimit);
  dust.visible=level>0;
@@ -384,9 +388,14 @@ function controls(){
    stick=[0,0];$('knob').style.transform='none'
  };
  resetPointers.push(center);
- pad.onpointerdown=e=>{if(thumb!==null||!canAct())return;thumb=e.pointerId;pad.setPointerCapture(thumb);pad.onpointermove(e)};
- pad.onpointermove=e=>{if(e.pointerId!==thumb||!pad.hasPointerCapture(thumb))return;let r=pad.getBoundingClientRect();stick=[clip((e.clientX-r.x)*2/r.width-1),clip((e.clientY-r.y)*2/r.height-1)];$('knob').style.transform='translate('+stick[0]*65+'%,'+stick[1]*65+'%)'};
- pad.onlostpointercapture=pad.onpointerup=pad.onpointercancel=e=>{if(e.pointerId===thumb)center()};
+ pad.onpointerdown=e=>{if(thumb!==null||!canAct())return;e.preventDefault();thumb=e.pointerId;pad.setPointerCapture(thumb);pad.onpointermove(e);expedite?.()};
+ pad.onpointermove=e=>{
+   if(e.pointerId!==thumb||!pad.hasPointerCapture(thumb))return;
+   const r=pad.getBoundingClientRect(),x=(e.clientX-r.x)*2/r.width-1,z=(e.clientY-r.y)*2/r.height-1;
+   const mag=Math.max(1,Math.hypot(x,z));stick=[x/mag,z/mag];
+   $('knob').style.transform='translate('+stick[0]*63+'%,'+stick[1]*63+'%)'
+ };
+ pad.onlostpointercapture=pad.onpointerup=pad.onpointercancel=e=>{if(e.pointerId===thumb){center();expedite?.()}};
  addEventListener('keydown',e=>{
    if(e.ctrlKey||e.metaKey||e.altKey||$('hud').hidden)return;
    const key=combatKey(e),k=hotkeys[key];
@@ -400,7 +409,7 @@ function controls(){
    if(k>=0||key.startsWith('arrow'))e.preventDefault();
    if(e.repeat||!canAct())return;
    keys.add(key);
-   if(k>=0)press(k);
+   if(k>=0)press(k);else if(['w','a','s','d','q','e','arrowup','arrowdown','arrowleft','arrowright'].includes(key))expedite?.();
  });
  addEventListener('keyup',e=>{if(keys.delete(combatKey(e)))expedite?.()});
  const loseFocus=()=>{release();expedite?.()};
@@ -953,8 +962,13 @@ function frame(now){
  lineOfSight()
  }
  camera.lookAt(focus);sky.position.copy(camera.position);scene.fog.density=.018*Math.min(1,15/camera.position.distanceTo(focus));
+ const level=$('quality').selectedIndex;
+ tickFlock(delta,!renderer.software&&level>=1&&level<3&&!compactMode,level===2);
  beginPass();
- try{renderer.render(scene,camera)}finally{finishPass()}
+ try{
+  if(hardwareCinematic&&level===2&&!compactMode)renderCinematic(renderer,true);
+  else renderer.render(scene,camera)
+ }finally{finishPass()}
  trackFrame(elapsed,performance.now()-submitted,interval);
  requestAnimationFrame(frame)
 }

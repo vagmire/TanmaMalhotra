@@ -67,14 +67,26 @@ catch{const c=document.createElement("canvas");renderer=softwareRenderer(c,c.get
     sun(0xffe0cd, 2, 3, 7, 1.25);
     sun(0xffc29b, -6, 9, 4, 2.1);
     sun(0x94dfff, 5, 4, -4, 3);
+    // Ground and sky originally output display-coded RGB directly. Decode
+    // them only into the optional linear scene target; direct rendering
+    // keeps the original appearance without running the transfer.
+    const cinematicLinear={value:0};
+    const decodeDisplay=`
+      uniform float cinematicLinear;
+      vec3 cinematicColor(vec3 col){
+       if(cinematicLinear<.5)return col;
+       return mix(col/12.92,pow(max(vec3(0.0),(col+.055)/1.055),vec3(2.4)),step(vec3(.04045),col));
+      }
+    `;
     const sky = obj(scene,new T.SphereGeometry(119,24,12),new T.ShaderMaterial({
-      side:T.BackSide,depthWrite:false,
+      side:T.BackSide,depthWrite:false,uniforms:{cinematicLinear},
       vertexShader:'varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-      fragmentShader:`varying vec3 v;void main(){
+      fragmentShader:`${decodeDisplay}
+varying vec3 v;void main(){
        vec3 d=normalize(v);
        vec3 col=mix(vec3(.97,.96,.77),vec3(.21,.67,.96),smoothstep(-.14,.28,d.y));
        col+=vec3(.98,.76,.39)*pow(max(0.,dot(d,normalize(vec3(-.45,.23,-.9)))),32.);
-       gl_FragColor=vec4(col,1.);
+       gl_FragColor=vec4(cinematicColor(col),1.);
       }`
     }));
     const basalt=mat(0x607470),gold=light(0xffcf84),ice=light(0x66eeff),hot=light(0xff6626),dark=mat(0x101326);
@@ -205,9 +217,10 @@ catch{const c=document.createElement("canvas");renderer=softwareRenderer(c,c.get
       return {texture,pixels}
     })();
     const fieldMaterial=new T.ShaderMaterial({
-     uniforms:{atlas:{value:meadow.texture},basin,secondLake,clock:{value:0}},
+     uniforms:{atlas:{value:meadow.texture},basin,secondLake,clock:{value:0},cinematicLinear},
      vertexShader:'varying vec2 coord; void main(){coord=vec2(position.x,-position.y);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-     fragmentShader:`uniform sampler2D atlas;uniform vec3 basin,secondLake;uniform float clock;varying vec2 coord;
+     fragmentShader:`${decodeDisplay}
+uniform sampler2D atlas;uniform vec3 basin,secondLake;uniform float clock;varying vec2 coord;
        void main(){
         vec2 off=coord-basin.xy,off2=coord-secondLake.xy;
         if(dot(off,off)<basin.z||dot(off2,off2)<secondLake.z)discard;
@@ -216,7 +229,7 @@ catch{const c=document.createElement("canvas");renderer=softwareRenderer(c,c.get
           float sparkle=sin(coord.y*12.+clock*2.7+sin(coord.x*2.))+cos(coord.x*4.-clock*1.6);
           col+=vec3(.65,.56,.34)*smoothstep(1.78,1.96,sparkle);
         }
-        gl_FragColor=vec4(col,1.);
+        gl_FragColor=vec4(cinematicColor(col),1.);
        }`
     });
     fieldMaterial.userData.ground=true;
@@ -2331,5 +2344,297 @@ function surfaceMotion(){
     const v=V(p.x-Math.sin(a)*off,.078+.018*j,p.z-Math.cos(a)*off);
     stamp(wakeArc,foam[j%2],v,w,w*(.84+.14*walk),1).rotation.set(-pi/2,0,a+(j%2?pi:0)+f*.52)
   }
+ }
+}
+
+// Environmental flock is purely cosmetic, never part of the authoritative
+// battle state. A fixed tick avoids frame-rate-dependent steering.
+function stepFlock(birds,dt){
+ const n=birds.length;
+ for(let i=0;i<n;i++){
+  const b=birds[i];let ax=0,ay=0,az=0,cx=0,cy=0,cz=0,vx=0,vy=0,vz=0,count=0;
+  for(let j=0;j<n;j++)if(j!==i){
+   const q=birds[j],dx=q.x-b.x,dy=q.y-b.y,dz=q.z-b.z,d2=dx*dx+dy*dy+dz*dz;
+   if(d2>36)continue;
+   cx+=dx;cy+=dy;cz+=dz;vx+=q.vx-b.vx;vy+=q.vy-b.vy;vz+=q.vz-b.vz;count++;
+   if(d2<3.24){
+    const repel=(3.24-d2)/(d2+.15);
+    ax-=dx*repel*.66;ay-=dy*repel*.66;az-=dz*repel*.66
+   }
+  }
+  if(count){ax+=(cx*.24+vx*.55)/count;ay+=(cy*.24+vy*.55)/count;az+=(cz*.24+vz*.55)/count}
+  // Stay in a broad ring beyond combat and forest tips; steer tangentially.
+  const radius=Math.max(1,Math.hypot(b.x,b.z)),radial=(radius-27)*.68;
+  ax+=-b.x/radius*radial-b.z/radius*.95;
+  az+=-b.z/radius*radial+b.x/radius*.95;
+  ay+=(11.8+1.5*Math.sin(b.phase)-b.y)*.68-b.vy*.42;
+  b.nx=b.vx+Math.max(-4,Math.min(4,ax))*dt;
+  b.ny=b.vy+Math.max(-4,Math.min(4,ay))*dt;
+  b.nz=b.vz+Math.max(-4,Math.min(4,az))*dt;
+ }
+ for(const b of birds){
+  const speed=Math.hypot(b.nx,b.ny,b.nz)||1;
+  const s=Math.min(5.5,Math.max(2.8,speed))/speed;
+  b.vx=b.nx*s;b.vy=b.ny*s;b.vz=b.nz*s;
+  b.x+=b.vx*dt;b.y+=b.vy*dt;b.z+=b.vz*dt;
+  const r=Math.hypot(b.x,b.z);
+  if(r<22||r>34){
+   const target=Math.max(22,Math.min(34,r)),nx=b.x/r,nz=b.z/r;
+   b.x=nx*target;b.z=nz*target;
+   const outward=b.vx*nx+b.vz*nz;
+   if((r>34&&outward>0)||(r<22&&outward<0)){b.vx-=outward*nx;b.vz-=outward*nz}
+  }
+  if(b.y<8||b.y>17){b.y=Math.max(8,Math.min(17,b.y));b.vy*= -.45}
+ }
+}
+const flock=Array.from({length:18},(_,i)=>{
+ const group=Math.floor(i/6),a=group*2.1+.41+(i%6)*.042,r=26.3+1.22*(i%3);
+ return{x:r*Math.cos(a),z:r*Math.sin(a),y:11.3+(i%4)*.58,
+  vx:-3.8*Math.sin(a),vz:3.8*Math.cos(a),vy:0,phase:i*1.43}
+});
+const flockBuffer=new Float32Array(flock.length*18),flockGeometry=new T.BufferGeometry();
+const flockAttribute=new T.BufferAttribute(flockBuffer,3).setUsage(T.DynamicDrawUsage);
+flockGeometry.setAttribute('position',flockAttribute);
+const flockMesh=new T.Mesh(flockGeometry,new T.MeshBasicMaterial({color:0x374e5c,side:T.DoubleSide,fog:true}));
+flockMesh.frustumCulled=false;flockMesh.userData.gpuOnly=true;flockMesh.visible=false;scene.add(flockMesh);
+let flockAccumulator=0,flockClock=0;
+function tickFlock(dt,enabled,high){
+ flockMesh.visible=enabled;
+ if(!enabled){flockAccumulator=0;return}
+ flockClock+=Math.min(.10,dt);flockAccumulator+=Math.min(.10,dt);
+ while(flockAccumulator>=.1){stepFlock(flock,.1);flockAccumulator-=.1}
+ const count=high?flock.length:12;
+ // One dynamic draw call. Two triangular wings per bird, projected along
+ // velocity and yaw; geometry storage is reused for the entire session.
+ for(let i=0;i<count;i++){
+  const b=flock[i],l=Math.hypot(b.vx,b.vz)||1,fx=b.vx/l,fz=b.vz/l,rx=-fz,rz=fx;
+  const x=b.x+b.vx*flockAccumulator,y=b.y+b.vy*flockAccumulator,z=b.z+b.vz*flockAccumulator;
+  const wing=.20+.21*Math.sin(flockClock*8.4+b.phase),off=i*18;
+  flockBuffer[off]=flockBuffer[off+9]=x+fx*.30;
+  flockBuffer[off+1]=flockBuffer[off+10]=y;
+  flockBuffer[off+2]=flockBuffer[off+11]=z+fz*.30;
+  flockBuffer[off+3]=x+rx*.52-fx*.16;flockBuffer[off+4]=y+wing;flockBuffer[off+5]=z+rz*.52-fz*.16;
+  flockBuffer[off+6]=flockBuffer[off+12]=x-fx*.33;
+  flockBuffer[off+7]=flockBuffer[off+13]=y-.04;
+  flockBuffer[off+8]=flockBuffer[off+14]=z-fz*.33;
+  flockBuffer[off+15]=x-rx*.52-fx*.16;flockBuffer[off+16]=y+wing;flockBuffer[off+17]=z-rz*.52-fz*.16
+ }
+ flockGeometry.setDrawRange(0,count*6);flockAttribute.needsUpdate=true
+}
+
+// Optional WebGL2 cinematic tier. Opaque color and depth are rendered once.
+// Bloom runs at quarter resolution. Atmospheric scattering integrates a
+// finite depth ray through an exponential height medium (unshadowed sun).
+// SSR reconstructs the existing horizontal lagoon plane from depth and
+// ray-marches reflected view rays into the actual scene color/depth buffers;
+// offscreen/occluded misses deliberately leave the original atlas untouched.
+const cinematicVertex=`
+varying vec2 vUv;
+void main(){vUv=uv;gl_Position=vec4(position.xy,0.0,1.0);}
+`;
+const cinematicExtract=`
+uniform sampler2D colorMap;
+varying vec2 vUv;
+void main(){
+ vec3 c=texture2D(colorMap,vUv).rgb;
+ float strength=smoothstep(.64,1.00,max(c.r,max(c.g,c.b)));
+ gl_FragColor=vec4(c*strength,1.0);
+}
+`;
+const cinematicBlur=`
+uniform sampler2D colorMap;
+uniform vec2 offset;
+varying vec2 vUv;
+void main(){
+ vec3 c=texture2D(colorMap,vUv).rgb*.227027;
+ c+=texture2D(colorMap,vUv+offset*1.384615).rgb*.316216;
+ c+=texture2D(colorMap,vUv-offset*1.384615).rgb*.316216;
+ c+=texture2D(colorMap,vUv+offset*3.230769).rgb*.070270;
+ c+=texture2D(colorMap,vUv-offset*3.230769).rgb*.070270;
+ gl_FragColor=vec4(c,1.0);
+}
+`;
+const cinematicDepth=`
+uniform sampler2D depthMap;
+uniform mat4 inverseProjection;
+uniform mat4 cameraWorld;
+vec3 unprojectDepth(vec2 uv,float depth){
+ vec4 p=inverseProjection*vec4(uv*2.0-1.0,depth*2.0-1.0,1.0);
+ return p.xyz/max(p.w,.00001);
+}
+`;
+const cinematicVolume=`
+${cinematicDepth}
+varying vec2 vUv;
+void main(){
+ float depth=texture2D(depthMap,vUv).r;
+ vec3 eye=unprojectDepth(vUv,depth);
+ vec3 ray=normalize((cameraWorld*vec4(normalize(eye),0.0)).xyz);
+ vec3 origin=cameraWorld[3].xyz;
+ float span=min(length(eye),60.0),ds=span/6.0,transmit=1.0;
+ vec3 inScatter=vec3(0.0);
+ vec3 sunDir=normalize(vec3(-.45,.23,-.9));
+ float forward=max(0.0,dot(ray,sunDir));
+ float g=.48;
+ float phase=(1.0-g*g)/pow(max(.1,1.0+g*g-2.0*g*forward),1.5);
+ vec3 light=vec3(.36,.64,.72)*.45+vec3(1.0,.81,.48)*phase*.26;
+ for(int i=0;i<6;i++){
+  float height=origin.y+ray.y*(float(i)+.5)*ds;
+  float density=.009*exp(-max(height,0.0)*.105);
+  float extinction=exp(-density*ds);
+  inScatter+=transmit*(1.0-extinction)*light;
+  transmit*=extinction;
+ }
+ gl_FragColor=vec4(inScatter,transmit);
+}
+`;
+const cinematicComposite=`
+${cinematicDepth}
+uniform sampler2D colorMap;
+uniform sampler2D bloomMap;
+uniform sampler2D volumeMap;
+uniform mat4 cameraView;
+uniform mat4 projection;
+uniform vec4 poolHole;
+varying vec2 vUv;
+bool lagoon(vec3 world){
+ vec2 coord=world.xz;
+ // Opened swim apertures have no reflective surface in the depth buffer.
+ bool a=length(coord-vec2(-5.0,-7.55))<5.18 && poolHole.x<.5;
+ bool b=length(coord-vec2(5.0,7.55))<5.18 && poolHole.y<.5;
+ return abs(world.y+.015)<.12 && (a||b);
+}
+vec4 lagoonReflection(vec3 positionEye){
+ vec3 normalEye=normalize((cameraView*vec4(0.0,1.0,0.0,0.0)).xyz);
+ vec3 direction=reflect(normalize(positionEye),normalEye);
+ vec3 start=positionEye+normalEye*.09;
+ for(int i=0;i<12;i++){
+  float j=float(i),travel=.28+j*.40+j*j*.075;
+  vec3 probe=start+direction*travel;
+  vec4 clip=projection*vec4(probe,1.0);
+  if(clip.w<=.1)break;
+  vec2 uv=clip.xy/clip.w*.5+.5;
+  if(uv.x<.02||uv.y<.02||uv.x>.98||uv.y>.98)break;
+  float d=texture2D(depthMap,uv).r;
+  if(d>.999999)continue;
+  vec3 visible=unprojectDepth(uv,d);
+  float delta=visible.z-probe.z;
+  if(delta>=0.0&&delta<.65+.10*j){
+   vec3 reflectedPoint=(cameraWorld*vec4(visible,1.0)).xyz;
+   if(reflectedPoint.y<.2)continue;
+   vec2 edge=min(uv,1.0-uv);
+   float fade=smoothstep(.02,.13,min(edge.x,edge.y))*(1.0-smoothstep(8.0,17.0,travel));
+   return vec4(texture2D(colorMap,uv).rgb,fade);
+  }
+ }
+ return vec4(0.0);
+}
+void main(){
+ vec3 base=texture2D(colorMap,vUv).rgb;
+ // Restrict expensive ray marching to opaque blue/green water pixels.
+ if(base.b>base.r+.045&&base.g>base.r+.025){
+  float depth=texture2D(depthMap,vUv).r;
+  if(depth<.999999){
+   vec3 positionEye=unprojectDepth(vUv,depth);
+   vec3 world=(cameraWorld*vec4(positionEye,1.0)).xyz;
+   if(lagoon(world)){
+    vec4 reflection=lagoonReflection(positionEye);
+    vec3 eye=normalize(cameraWorld[3].xyz-world);
+    float fresnel=.12+.43*pow(1.0-max(0.0,eye.y),3.0);
+    float ripple=.89+.11*sin(world.x*11.0+world.z*7.0);
+    base=mix(base,reflection.rgb,reflection.a*fresnel*ripple);
+   }
+  }
+ }
+ vec4 mist=texture2D(volumeMap,vUv);
+ vec3 bloom=texture2D(bloomMap,vUv).rgb;
+ gl_FragColor=vec4(base*mist.a+mist.rgb+bloom*.19,1.0);
+ #include <colorspace_fragment>
+}
+`;
+function makeCinematicPost(r){
+ const gl=r.getContext(),floatTarget=!!gl.getExtension('EXT_color_buffer_float');
+ const depth=new T.DepthTexture(1,1,T.UnsignedIntType);
+ depth.minFilter=depth.magFilter=T.NearestFilter;
+ const target=(depthTexture=null,type=T.UnsignedByteType)=>{
+  const rt=new T.WebGLRenderTarget(1,1,{type,minFilter:T.LinearFilter,magFilter:T.LinearFilter,
+   depthBuffer:!!depthTexture,stencilBuffer:false});
+  rt.texture.colorSpace=T.LinearSRGBColorSpace;
+  rt.texture.generateMipmaps=false;
+  if(depthTexture)rt.depthTexture=depthTexture;
+  return rt
+ };
+ const sceneTarget=target(depth,floatTarget?T.HalfFloatType:T.UnsignedByteType);
+ // Floating-point scene color is optional; mobile memory never depends on it.
+ const emission=target(),blur=target(),volume=target();
+ const passScene=new T.Scene(),passCamera=new T.OrthographicCamera(-1,1,1,-1,0,1);
+ const geometry=new T.PlaneGeometry(2,2),sharedDepth={depthMap:{value:depth},inverseProjection:{value:camera.projectionMatrixInverse},cameraWorld:{value:camera.matrixWorld}};
+ const pass=(fragmentShader,uniforms)=>new T.ShaderMaterial({vertexShader:cinematicVertex,fragmentShader,uniforms,
+   depthTest:false,depthWrite:false,toneMapped:false});
+ const extract=pass(cinematicExtract,{colorMap:{value:sceneTarget.texture}});
+ const blurPass=pass(cinematicBlur,{colorMap:{value:emission.texture},offset:{value:new T.Vector2()}});
+ const scatter=pass(cinematicVolume,sharedDepth);
+ const poolHole=new T.Vector4();
+ const combine=pass(cinematicComposite,{...sharedDepth,colorMap:{value:sceneTarget.texture},bloomMap:{value:emission.texture},
+  volumeMap:{value:volume.texture},cameraView:{value:camera.matrixWorldInverse},projection:{value:camera.projectionMatrix},poolHole:{value:poolHole}});
+ const quad=new T.Mesh(geometry,extract);quad.frustumCulled=false;passScene.add(quad);
+ const size=new T.Vector2();let w=0,h=0,qw=0,qh=0;
+ function draw(rt,mat){quad.material=mat;r.setRenderTarget(rt);r.render(passScene,passCamera)}
+ function resize(){
+  r.getDrawingBufferSize(size);
+  const nw=Math.max(1,Math.floor(size.x)),nh=Math.max(1,Math.floor(size.y));
+  if(nw===w&&nh===h)return;
+  w=nw;h=nh;qw=Math.max(1,Math.ceil(w/4));qh=Math.max(1,Math.ceil(h/4));
+  sceneTarget.setSize(w,h);
+  for(const rt of [emission,blur,volume])rt.setSize(qw,qh);
+  // Explicit framebuffer validation once per resize; failed resources
+  // trigger the direct-render fallback instead of producing a black frame.
+  for(const rt of [sceneTarget,emission,blur,volume]){
+   r.setRenderTarget(rt);
+   if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw Error('Cinematic framebuffer unavailable')
+  }
+ }
+ return {
+  draw(){
+   // Default renderer already validates GLSL. Record any compiler failure
+   // on this path and restore its diagnostic handler before falling back.
+   let shaderError=false,previous=r.debug?.onShaderError;
+   if(r.debug)r.debug.onShaderError=(...args)=>{shaderError=true;if(previous)previous(...args)};
+   try{
+    resize();
+    r.setRenderTarget(sceneTarget);cinematicLinear.value=1;
+    try{r.render(scene,camera)}finally{cinematicLinear.value=0}
+    draw(emission,extract);
+    blurPass.uniforms.colorMap.value=emission.texture;blurPass.uniforms.offset.value.set(1/qw,0);draw(blur,blurPass);
+    blurPass.uniforms.colorMap.value=blur.texture;blurPass.uniforms.offset.value.set(0,1/qh);draw(emission,blurPass);
+    draw(volume,scatter);
+    poolHole.set(0,0,0,0);
+    for(const hole of [basin.value,secondLake.value])if(hole.z>0){
+     if(hole.x<0)poolHole.x=1;else poolHole.y=1
+    }
+    draw(null,combine);
+    if(shaderError)throw Error('Cinematic shader unavailable')
+   }finally{
+    if(r.debug)r.debug.onShaderError=previous;
+    r.setRenderTarget(null);
+   }
+  },
+  dispose(){sceneTarget.dispose();depth.dispose();for(const t of [emission,blur,volume])t.dispose();
+   for(const m of [extract,blurPass,scatter,combine])m.dispose();geometry.dispose()}
+ }
+}
+let cinematicPost=null,cinematicOwner=null,cinematicUnavailable=new WeakSet();
+function releaseCinematic(){
+ if(cinematicPost){cinematicPost.dispose();cinematicPost=null;cinematicOwner=null}
+}
+function renderCinematic(r,enabled){
+ if(!enabled||r.software||!r.capabilities?.isWebGL2||cinematicUnavailable.has(r)){r.render(scene,camera);return}
+ try{
+  if(cinematicOwner!==r){releaseCinematic();cinematicPost=makeCinematicPost(r);cinematicOwner=r}
+  cinematicPost.draw()
+ }catch(error){
+  cinematicUnavailable.add(r);releaseCinematic();
+  console.warn('Cinematic effects disabled:',error.message);
+  r.setRenderTarget(null);r.render(scene,camera)
  }
 }

@@ -40,6 +40,30 @@ async function battle(){
 }
 (async()=>{
  {
+  // Three interleaved slow-path writes. Before this fix the older packet
+  // could erase a newer input or a terminal leave while the host's
+  // compare-and-swap was still committing the previous revision.
+  const h=await send({op:'create',kind:0,best:false});
+  const q=await send({op:'join',code:h.code,kind:1});
+  const cmd=(p,seq,fields={})=>({code:p.code,token:p.token,op:'input',seq,...fields});
+  await send(cmd(h,1,{op:'ready'}));
+  await send(cmd(q,1,{op:'ready'}));
+  await send(cmd(h,2,{skip:true}));
+  await send(cmd(q,2,{skip:true}));
+  now+=400;
+  await send(cmd(h,3));await send(cmd(q,3));
+  await Promise.all([send(cmd(h,4)),send(cmd(q,5,{key:1,action:1})),send(cmd(q,4))]);
+  now+=170;
+  await send(cmd(h,5));now+=150;
+  const next=await send(cmd(h,6));
+  assert.equal(next.game.stats[1].uses,1,'delayed older input cannot erase a newer cast');
+  await Promise.all([send(cmd(h,7)),send(cmd(q,6,{op:'leave'})),send(cmd(q,5))]);
+  const end=await send(cmd(h,8));
+  assert.equal(end.phase,'over');assert.equal(end.reason,'Opponent left');assert.equal(end.game.winner,0);
+  console.log('PASS out-of-order mailbox commands preserve newer casts and terminal leave')
+ }
+
+ {
   const host=await send({op:'create',kind:0,best:false,receipts:true});
   const guest=await send({op:'join',code:host.code,kind:1,receipts:true});
   let calls=0;

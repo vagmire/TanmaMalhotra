@@ -156,11 +156,16 @@ async function handle(db,m,ping,stream){
   const fast=m.op==='input'&&cached&&stream.token===tok&&stream.code===code&&
     stream.held===(m.held===true)&&!actions.some(a=>a.action>stream.action)&&
     now-cached.updated<900&&m.matchId===stream.match&&m.roundNo===stream.number;
+  // In-flight HTTP writes can finish out of order. A stale packet must
+  // never overwrite a newer control or terminal leave before CAS consumes it.
+  const terminal=+(m.op==='leave'),incomingSeq=Number.isSafeInteger(m.seq)?m.seq:-1;
   let row=fast?cached:await db.prepare(`UPDATE duels_v5 SET
-    box0=CASE WHEN json_extract(body,'$.people[0].token')=? THEN ? ELSE box0 END,
-    box1=CASE WHEN json_extract(body,'$.people[1].token')=? THEN ? ELSE box1 END
+    box0=CASE WHEN json_extract(body,'$.people[0].token')=? AND
+      (? OR (?>COALESCE(json_extract(box0,'$.seq'),-1) AND COALESCE(json_extract(box0,'$.op'),'')!='leave')) THEN ? ELSE box0 END,
+    box1=CASE WHEN json_extract(body,'$.people[1].token')=? AND
+      (? OR (?>COALESCE(json_extract(box1,'$.seq'),-1) AND COALESCE(json_extract(box1,'$.op'),'')!='leave')) THEN ? ELSE box1 END
     WHERE code=? AND (json_extract(body,'$.people[0].token')=? OR json_extract(body,'$.people[1].token')=?)
-    RETURNING rev,body,updated,queue,box0,box1`).bind(tok,packet,tok,packet,code,tok,tok).first();
+    RETURNING rev,body,updated,queue,box0,box1`).bind(tok,terminal,incomingSeq,packet,tok,terminal,incomingSeq,packet,code,tok,tok).first();
   if(!row)return {error:"Session expired"};
   for(let pass=0;pass<3;pass++){
    let r=JSON.parse(row.body),i=r.people.findIndex(p=>p.token===tok);
