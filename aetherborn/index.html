@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#070d1b">
+<meta name="referrer" content="no-referrer">
+<title>AETHERBORN · Elemental Duels</title>
+<meta name="description" content="Choose Vulkar or Aquoro and battle a friend in the arena.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="AETHERBORN">
+<meta property="og:title" content="AETHERBORN · Elemental Duels">
+<meta property="og:description" content="You've been challenged. Choose your fighter and enter the arena.">
+<meta property="og:image" content="https://vagmire.github.io/TanmaMalhotra/aetherborn/duel.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Vulkar and Aquoro face off in the elemental arena">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://aetherborn-duels.cutebead8192.chatgpt.site">
+<style>
+html,body,iframe{margin:0;border:0;width:100%;height:100%;overflow:hidden;overscroll-behavior:none}
+body{background:#080c1b url(duel.jpg) center/cover no-repeat;color:#ffdf97;text-align:center;font:600 16px system-ui}
+iframe{position:fixed;inset:0;display:block;touch-action:none}
+#help{position:fixed;bottom:12vh;left:50%;transform:translateX(-50%);background:#101828;padding:18px;color:inherit;border-radius:8px}
+</style>
+</head>
+<body>
+<noscript>Enable JavaScript to play AETHERBORN.</noscript>
+<script>
+const invite = new URLSearchParams(location.search).get('room')?.toUpperCase()
+const game = new URL('https://aetherborn-duels.cutebead8192.chatgpt.site/')
+if (/^[0-9A-F]{8}$/.test(invite)) game.searchParams.set('room',invite)
+const frame=document.createElement('iframe')
+frame.title='AETHERBORN · Elemental Duels'
+frame.allow='fullscreen; autoplay; clipboard-write; gamepad'
+frame.allowFullscreen=true
+frame.referrerPolicy='no-referrer'
+frame.src=game.href
+const help=document.createElement('a')
+help.id='help'
+help.textContent='Open the arena directly'
+help.href=game.href
+const fallback=setTimeout(()=>document.body.append(help),16000)
+frame.onload=()=>{ clearTimeout(fallback);help.remove();frame.focus() }
+document.body.append(frame)
+addEventListener('message',event=>{
+ if(event.source!==frame.contentWindow||event.origin!==game.origin)return
+ if(event.data==='aetherborn:home')history.replaceState({},'',location.pathname)
+})
+</script>
+</body>
+</html>
