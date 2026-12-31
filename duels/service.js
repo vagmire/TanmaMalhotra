@@ -1,7 +1,7 @@
 const session=()=>crypto.randomUUID(),idle=()=>({x:0,z:0,key:-1,held:false});
 // Allow jitter and a few missed heartbeats, but stop before a sustained
 // attack alone can drain a full health bar from an unattended player.
-const pauseGrace=1800,publicWait=6000;
+const pauseGrace=1800,publicWait=6000,readyWindow=30000;
 // Older rooms predate snapshot receipts. For negotiated clients only a
 // newer, server-issued sequence returning from the browser proves two-way
 // connectivity. Continuing to transmit blind commands cannot keep play live.
@@ -27,6 +27,13 @@ function closeRoom(r,reason,winner){
  for(const p of r.people){p.ready=false;stopInput(p)}
 }
 function begin(room,now){
+ room.series??=[0,0];
+ room.matchNo=(room.matchNo||0)+1;
+ room.deadline=0;
+ for(const p of room.people){p.kind=p.nextKind??p.kind;delete p.nextKind}
+ // This separate private pairing key can only find a fresh room. It is
+ // never a credential for either seat or for viewing a running match.
+ if(!room.public)room.rival??=session();
  room.phase='intro';room.matchId=session();room.g=duel(room.people.map(p=>p.kind),room.best,now%3);room.start=now+4800;room.last=room.start;
  for(let p of room.people){p.skip=false;stopInput(p);p.ready=false}
 }
@@ -39,6 +46,10 @@ function advance(r,now,inbox){
  if(expired.some(Boolean)){
   closeRoom(r,"Disconnect",expired.every(Boolean)?2:expired[0]?1:0);
   return
+ }
+ if(waiting&&r.deadline&&now>=r.deadline){
+   const ready=r.people.findIndex(p=>p.ready);
+   closeRoom(r,'Ready check expired',ready<0?2:ready);return
  }
  if(!['intro','fight'].includes(r.phase))return;
  const lastShared=Math.min(...r.people.map(freshAt));
@@ -80,16 +91,19 @@ function advance(r,now,inbox){
   const between=r.g.rest;
   step(r.g,inputs);
   if(between&&!r.g.rest)r.people.forEach(stopInput);
-  if(r.g.winner!==null){r.phase='over';break}
+  if(r.g.winner!==null){r.phase='over';if(r.g.winner<2&&r.series)r.series[r.g.winner]++;break}
  }
 }
 function view(r,i,now){
- if(r.phase==='closed')return {error:'Opponent left the lobby. Join another room.',requeue:r.requeue===i&&now-freshAt(r.people[i])<=pauseGrace};
+ if(r.phase==='closed')return {error:r.reason==='Ready check expired'?'Ready check expired. Search again when ready.':'Opponent left the lobby. Join another room.',requeue:r.requeue===i&&now-freshAt(r.people[i])<=pauseGrace};
  // Filter visual cues without changing authoritative history.
  let game=r.g;
  if(game?.events.length&&game.t-game.events[0].t>18)
    game={...game,events:game.events.filter(e=>cueAlive(game.t,e))};
- return {best:r.best,code:r.code,me:i,matchId:r.matchId,cancelled:!!r.cancelled,phase:r.phase,reason:r.reason,remaining:Math.max(0,r.start-(r.pause||now))||0,paused:!!r.pause,people:r.people.map(p=>({name:p.name,kind:p.kind,ready:p.ready,waiting:now-freshAt(p)>pauseGrace})),game,ack:r.people[i].seq,action:r.people[i].action}
+ return {public:!!r.public,paired:!!r.paired,rival:r.rival,series:r.series,matchNo:r.matchNo,
+   watchKey:i===0?r.watchKey:undefined,readyMs:r.deadline?Math.max(0,r.deadline-now):0,
+   reconnectMs:r.pause?Math.max(0,30000-now+Math.min(...r.people.map(freshAt))):0,
+   best:r.best,code:r.code,me:i,matchId:r.matchId,cancelled:!!r.cancelled,phase:r.phase,reason:r.reason,remaining:Math.max(0,r.start-(r.pause||now))||0,paused:!!r.pause,people:r.people.map(p=>({name:p.name,kind:p.kind,nextKind:p.nextKind,ready:p.ready,waiting:now-freshAt(p)>pauseGrace})),game,ack:r.people[i].seq,action:r.people[i].action}
 }
 function readAction(a){
  if(!a||!Number.isInteger(a.key)||![0,1,2,3,5,7].includes(a.key)||!Number.isSafeInteger(a.action)||a.action<=0)return null;
@@ -99,6 +113,22 @@ function readAction(a){
  }
  return item
 }
+// Timestamp at Worker ingress, even while a previous write is in flight.
+// Only remember the three repeats in this socket's latest input. Never
+// trust caller clocks or backdate a second tap to the first tap in a combo.
+function stampInput(m,stream){
+ const arrived=Date.now();
+ const previous=stream?.arrival;
+ const valid=previous&&previous.token===m.token&&previous.code===m.code&&
+   previous.matchId===m.matchId&&previous.roundNo===m.roundNo;
+ const actions=(Array.isArray(m.actions)?m.actions.slice(0,3):[m]).map(readAction).filter(Boolean);
+ for(const a of actions){
+   const old=valid&&previous.actions.find(b=>a.action===b.action&&a.key===b.key);
+   a.arrived=old?old.arrived:arrived
+ }
+ if(stream)stream.arrival={token:m.token,code:m.code,matchId:m.matchId,roundNo:m.roundNo,actions};
+ return {arrived,actions}
+}
 // Each update repeats the short unacknowledged suffix. Merge in order, so
 // coalescing frames cannot lose an attack. Only the simulation accepts casts.
 function queueInput(r,j,msg,now){
@@ -106,7 +136,9 @@ function queueInput(r,j,msg,now){
  if(msg.matchId&&msg.matchId!==r.matchId||msg.roundNo&&msg.roundNo!==r.g.number)return;
  if(msg.ping)p.ping=msg.ping;
  const delay=Math.max(0,Math.min(90,((r.people[1-j].ping||0)-(p.ping||0))/2));
- const command={x:msg.x,z:msg.z,lift:msg.lift,aim:msg.aim,held:msg.held,at:now+40+delay};
+ // Only unsimulated ticks are eligible. Bound clock skew and late delivery.
+ const at=t=>Math.max(r.last+.01,(Number.isFinite(t)?Math.max(now-350,Math.min(now,t)):now)+40+delay);
+ const command={x:msg.x,z:msg.z,lift:msg.lift,aim:msg.aim,held:msg.held,at:at(msg.arrived)};
  const roomForInput=()=>{
   if(p.pending.length<8)return true;
   const disposable=p.pending.findIndex(a=>a.key<0);
@@ -118,30 +150,34 @@ function queueInput(r,j,msg,now){
   const key=readAction(a);
   if(!key||key.action<=p.action||key.action-p.action>4096)continue;
   if(!roomForInput())break;
-  p.pending.push({...command,...key});
+  p.pending.push({...command,...key,at:at(a.arrived)});
   p.action=key.action;added=true
  }
  if(!added&&roomForInput())p.pending.push({...command,key:-1})
 }
-async function handle(db,m,ping,stream){
+async function handle(db,m,ping,stream,stamp){
  await prepare(db);
  let now=Date.now(),code=String(m.code||'').toUpperCase(),queue=m.op==='find';
- if(queue||m.op==='create'){
+ const paired=m.op==='rival';
+ if(paired&&(typeof m.rival!=='string'||!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(m.rival)))return {error:'Saved rival unavailable'};
+ if(paired||queue||m.op==='create'){
+ const listing=paired?"queue=2 AND json_extract(body,'$.rival')=? AND updated>? AND json_extract(body,'$.people[0].seen')>?":available;
+ const filter=paired?[m.rival,now-30000,now-30000]:[+(m.best!==false),now-pauseGrace,now-pauseGrace];
  await db.prepare('DELETE FROM duels_v5 WHERE updated<?').bind(now-3600000).run();
  for(let attempt=0;attempt<4;attempt++){
-   if(queue){let match=await db.prepare("SELECT code FROM duels_v5 WHERE "+available+" ORDER BY updated LIMIT 1").bind(+(m.best!==false),now-pauseGrace,now-pauseGrace).first();if(match){code=match.code;break}}
+   if(queue||paired){let match=await db.prepare("SELECT code FROM duels_v5 WHERE "+listing+" ORDER BY updated LIMIT 1").bind(...filter).first();if(match){code=match.code;break}}
    code=session().replaceAll('-','').slice(0,8).toUpperCase();
-   let p=seat(m,now),r={best:m.best!==false,code,public:queue,people:[p],phase:'lobby'};
-   let ins=await db.prepare("INSERT OR IGNORE INTO duels_v5(code,rev,queue,updated,body) SELECT ?,1,?,?,? WHERE ?=0 OR NOT EXISTS(SELECT 1 FROM duels_v5 WHERE "+available+")").bind(code,+queue,now,JSON.stringify(r),+queue,+r.best,now-pauseGrace,now-pauseGrace).run();
+   let p=seat(m,now),r={best:m.best!==false,code,public:queue,paired,rival:paired?m.rival:undefined,people:[p],phase:'lobby'};
+   let ins=await db.prepare("INSERT OR IGNORE INTO duels_v5(code,rev,queue,updated,body) SELECT ?,1,?,?,? WHERE ?=0 OR NOT EXISTS(SELECT 1 FROM duels_v5 WHERE "+listing+")").bind(code,paired?2:+queue,now,JSON.stringify(r),+(queue||paired),...filter).run();
    if(ins.meta.changes)return {...view(r,0,now),token:p.token}
  }
  }
  if(!/^[0-9A-F]{8}$/.test(code))return {error:'Enter an eight-character room code'};
- if(m.op!=='join'&&!queue){
+ if(m.op!=='join'&&!queue&&!paired){
   const tok=typeof m.token==='string'?m.token:'';
   if(!tok)return {error:"Session expired"};
-  const actions=(Array.isArray(m.actions)?m.actions.slice(0,3):[m]).map(readAction).filter(Boolean);
-  const packet=JSON.stringify({op:m.op,kind:m.kind,skip:m.skip===true,lift:clip(m.lift),x:clip(m.x),z:clip(m.z),
+  const {arrived,actions}=stamp;
+  const packet=JSON.stringify({arrived,op:m.op,kind:m.kind,skip:m.skip===true,lift:clip(m.lift),x:clip(m.x),z:clip(m.z),
     aim:clip(m.aim),held:m.held===true,seq:m.seq,receipt:m.receipt,matchId:m.matchId,roundNo:m.roundNo,actions,ping});
   // Each authenticated seat owns a single inbox. Commit simulation snapshots
   // separately so that a faster writer can also consume its rival's commands.
@@ -170,13 +206,41 @@ async function handle(db,m,ping,stream){
   for(let pass=0;pass<3;pass++){
    let r=JSON.parse(row.body),i=r.people.findIndex(p=>p.token===tok);
    if(i<0)return {error:'Session expired'};
-   now=Math.max(Date.now(),row.updated);
+   // Database latency must not let the first writer simulate through the other input.
+   const wall=Date.now();
+   now=Math.max(row.updated,m.op==="input"?Math.max(wall-350,Math.min(wall,stamp.arrived)):wall);
    if(now-row.updated>3600000)return {error:"Room expired"};
    if(m.op==='leave'&&r.people.length===1){
      let d=await db.prepare('DELETE FROM duels_v5 WHERE code=? AND rev=?').bind(code,row.rev).run();
      if(d.meta.changes)return {left:true}
    }
    const inbox=r.people.map((_,j)=>JSON.parse(row['box'+j]||'null'));
+   // Save the host's invite when a private guest leaves before combat.
+   // Clear the old mailbox and invalidate its token in one revision.
+   if(!r.public&&r.phase==='lobby'&&r.people.length===2&&now-freshAt(r.people[0])<30000&&
+      inbox[0]?.op!=='leave'&&(inbox[1]?.op==='leave'||now-freshAt(r.people[1])>30000)){
+     r.people.pop();r.people[0].ready=false;
+     if(!r.paired)delete r.rival;
+     const cleared=await db.prepare("UPDATE duels_v5 SET rev=rev+1,queue=?,body=?,box1=NULL WHERE code=? AND rev=?")
+      .bind(r.paired?2:0,JSON.stringify(r),code,row.rev).run();
+     if(cleared.meta.changes)return i===0?view(r,0,now):{error:'Left private room'};
+     row=await db.prepare('SELECT * FROM duels_v5 WHERE code=?').bind(code).first();
+     if(!row)return {error:'Session expired'};
+     continue
+   }
+   // Both inboxes can contain commands received before this revision.
+   // Schedule them before catching up the simulation. A losing writer
+   // must not pay a full round trip simply for losing a database race.
+   const queued=[];
+   if(r.phase==='fight'&&!r.pause&&!r.g.rest&&r.people.every(p=>now-freshAt(p)<=pauseGrace)){
+     for(let j=0;j<r.people.length;j++){
+       const p=r.people[j],msg=inbox[j];
+       if(msg?.op==='input'&&Number.isSafeInteger(msg.seq)&&msg.seq>p.seq&&
+         msg.matchId===r.matchId&&msg.roundNo===r.g.number&&Number.isFinite(msg.arrived)&&now-p.seen<=500){
+         queueInput(r,j,msg,now);queued[j]=true
+       }
+     }
+   }
    advance(r,now,inbox);
    for(let j=0;j<r.people.length;j++){
      const p=r.people[j],msg=inbox[j];
@@ -198,12 +262,21 @@ async function handle(db,m,ping,stream){
        if(msg.kind===0||msg.kind===1)p.kind=msg.kind;
        p.ready=msg.op==='ready'
      }
-     if(msg.op==='ready'&&r.phase==='over'&&!r.reason)p.ready=true;
-     if(r.phase==='fight'&&!r.pause&&!r.g.rest&&msg.op==='input')queueInput(r,j,msg,now)
+     if(!r.public&&j===0&&r.phase==='lobby'&&msg.op==='enableView')r.watchKey??=session();
+     if(j===0&&msg.op==='disableView')delete r.watchKey;
+     if((msg.op==='ready'||msg.op==='select')&&r.phase==='over'&&!r.reason&&(!msg.matchId||msg.matchId===r.matchId)){
+       if(msg.kind===0||msg.kind===1)p.nextKind=msg.kind;
+       p.ready=msg.op==='ready'
+     }
+     if(!queued[j]&&r.phase==='fight'&&!r.pause&&!r.g.rest&&msg.op==='input')queueInput(r,j,msg,now)
    }
    // A returning peer's heartbeat becomes visible only after processing
    // the inbox. Resume on that response, never replaying paused inputs.
    if(r.pause&&r.people.every(p=>now-freshAt(p)<=pauseGrace))advance(r,now);
+   if(r.public&&r.phase==='lobby'&&r.people.length===2){
+     if(r.people.some(p=>p.ready))r.deadline??=now+readyWindow;
+     else delete r.deadline
+   }
    if(!r.reason&&r.people.length===2&&r.people.every(t=>t.ready)&&(!r.public||r.people.every(p=>now-freshAt(p)<=pauseGrace)))begin(r,now);
    if(m.op==='input'){
      // Return the winning revision in the same database round trip, also
@@ -229,15 +302,18 @@ async function handle(db,m,ping,stream){
    row=await db.prepare('SELECT * FROM duels_v5 WHERE code=?').bind(code).first();
    if(!row)return {error:'Room expired'};
    const current=JSON.parse(row.body);
+   if(current.people[i]?.token!==tok)return {error:'Session expired'};
    if(current.people[i].seq>=m.seq||current.reason)return view(current,i,Date.now())
   }
   return {retry:true}
  }
  for(let attempt=0;attempt<6;attempt++){
   let row=await db.prepare('SELECT rev,body,updated,queue FROM duels_v5 WHERE code=?').bind(code).first();
-  if(!row||Date.now()-row.updated>30000)return queue?{retry:true}:{error:'Room inactive. Ask the host for a new invite.'};
+  if(!row||Date.now()-row.updated>30000)return queue||paired?{retry:true}:{error:'Room inactive. Ask the host for a new invite.'};
   let r=JSON.parse(row.body);
-  if(r.people.length!==1||r.phase!=='lobby')return queue?{retry:true}:{error:'Room full or closed'};
+  if(r.people.length!==1||r.phase!=='lobby')return queue||paired?{retry:true}:{error:'Room full or closed'};
+  if(paired&&(row.queue!==2||r.rival!==m.rival))return {retry:true};
+  if(!queue&&!paired&&(row.queue||r.public||r.paired))return {error:'Use matchmaking to join this room'};
   if(row.queue===1)r.public=true;
   if(queue&&(!r.public||Date.now()-freshAt(r.people[0])>pauseGrace))return {retry:true};
   let p=seat(m,Date.now());r.people.push(p);
@@ -246,12 +322,40 @@ async function handle(db,m,ping,stream){
  }
  return {retry:true}
 }
-async function rpc(env,m,ping=0,stream){
+async function rpc(env,m,ping=0,stream,stamp){
  if(!m||typeof m!=='object')return {error:"Invalid request"};
- try{return await handle(env.DB,m,ping,stream)}catch(e){console.error(String(e));return {error:"Arena service unavailable"}}
+ try{return await handle(env.DB,m,ping,stream,stamp||stampInput(m,stream))}catch(e){console.error(String(e));return {error:"Arena service unavailable"}}
+}
+// Optional read-only Unreal feed. No state advancement, no input RPC,
+// no player tokens, names, pair identifiers or persistent key in URLs.
+async function watchFrame(db,code,key){
+ if(typeof key!=='string'||key.length!==36||typeof code!=='string'||!/^[A-F0-9]{8}$/.test(code))return null;
+ const row=await db.prepare("SELECT body,updated FROM duels_v5 WHERE code=?").bind(code).first();
+ if(!row||Date.now()-row.updated>30000)return null;
+ const r=JSON.parse(row.body);
+ if(r.public||r.reason||!r.watchKey||r.watchKey!==key)return null;
+ return {phase:r.phase,matchId:r.matchId,paused:!!r.pause,game:r.g??null}
+}
+function observer(db){
+ const [client,socket]=Object.values(new WebSocketPair());socket.accept();
+ let credentials=null,last=0,busy=false;
+ socket.addEventListener('message',async e=>{
+  if(busy||typeof e.data!=='string'||e.data.length>180)return;
+  busy=true;
+  try{
+   if(!credentials)credentials=JSON.parse(e.data);
+   else if(e.data!=='watch'||Date.now()-last<180)return;
+   last=Date.now();
+   const frame=await watchFrame(db,credentials.code,credentials.key);
+   if(!frame){socket.close(4003,'View unavailable');return}
+   socket.send(JSON.stringify(frame))
+  }catch{socket.close(4003,'View unavailable')}finally{busy=false}
+ });
+ return new Response(null,{status:101,webSocket:client})
 }
 export default {async fetch(req,env){
  const u=new URL(req.url);
+ if(u.pathname==='/watch'&&req.headers.get('Upgrade')?.toLowerCase()==='websocket')return observer(env.DB);
  if(u.pathname==='/arena'){
    if(req.headers.get('Origin')&&req.headers.get('Origin')!==u.origin)return new Response('Origin',{status:403});
    if(req.headers.get('Upgrade')?.toLowerCase()==='websocket'){
@@ -262,13 +366,15 @@ export default {async fetch(req,env){
       if(typeof e.data!=='string'||e.data.length>1024)return;
       let msg;try{msg=JSON.parse(e.data)}catch{return}
       if(msg?.pong){if(probe&&msg.pong===probe){let elapsed=Math.max(1,Date.now()-sent);ping=ping?Math.min(elapsed,ping+2):Math.min(elapsed,600);probe=""}return}
+      if(!msg||typeof msg!=='object')return;
+      let stamp=stampInput(msg,stream);
       if(busy){
         // Coalesce movement while a database write is in progress. Preserve
         // control operations over periodic input; unacknowledged actions retry.
-        if(!queued||queued.op==='input'||msg.op!=='input')queued=msg;
+        if(!queued||queued.msg.op==='input'||msg.op!=='input')queued={msg,stamp};
         return
       }
-      busy=true;try{do{let reply=await rpc(env,msg,ping,stream);reply.echo=msg.seq;if(Date.now()-sent>2500){probe=session();sent=Date.now();reply.probe=probe}server.send(JSON.stringify(reply));msg=queued;queued=null}while(msg&&server.readyState===1)}catch{server.close()}finally{busy=false}
+      busy=true;try{do{let reply=await rpc(env,msg,ping,stream,stamp);reply.echo=msg.seq;if(Date.now()-sent>2500){probe=session();sent=Date.now();reply.probe=probe}server.send(JSON.stringify(reply));msg=queued?.msg;stamp=queued?.stamp;queued=null}while(msg&&server.readyState===1)}catch{server.close()}finally{busy=false}
     });
     return new Response(null,{status:101,webSocket:client})
    }

@@ -145,7 +145,7 @@ async function battle(){
   const [a,b]=await pair();
   await b('leave');
   const response=await a();
-  assert.match(response.error,/lobby/);
+  assert.equal(response.phase,'lobby');assert.equal(response.people.length,1);
   assert(!response.game)
  }
  {
