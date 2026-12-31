@@ -1,5 +1,7 @@
 // Run from the project workspace. Defaults to the local QA adapter and never queues publicly.
 // Run npm run build, npm run qa:host then BENCH_SEC=12 node duel-stress.cjs
+// Set MAP=1 for Ember Ring. The other seat deliberately selects the opposite map.
+// Optional JOLT_LOCAL must be the original pinned wasm-compat script for offline QA.
 'use strict'
 const assert=require('node:assert/strict')
 const {chromium}=require('playwright')
@@ -8,6 +10,9 @@ const target=new URL(process.env.BENCH_URL||'http://127.0.0.1:4599/')
 const local=['localhost','127.0.0.1'].includes(target.hostname)
 assert(local||target.protocol==='https:')
 assert(!target.searchParams.has('room'),'Start from the menu, never an invitation.')
+const selected=process.env.MAP??'0'
+assert(['0','1'].includes(selected),'MAP must be 0 or 1')
+const hostArena=Number(selected)
 const touch=process.env.TOUCH!=='0'
 const seconds=Number(process.env.BENCH_SEC||12)
 assert(seconds>=10&&seconds<=20)
@@ -45,7 +50,7 @@ function periods(s,start,end,test){
  return a
 }
 async function prepare(b,i,expected){
- const p=await b.newPage({viewport:{width,height},ignoreHTTPSErrors:!local,isMobile:!!i,hasTouch:!!i})
+ const p=await b.newPage({viewport:{width,height},ignoreHTTPSErrors:!local||!!process.env.HTTPS_PROXY,isMobile:!!i,hasTouch:!!i})
  const s={p,i,snaps:[],sent:[],events:new Map(),socketCount:0,closures:0,forcedWebGLDiagnostics:0}
  seats[i]=s
  p.setDefaultTimeout(35000)
@@ -81,7 +86,7 @@ async function prepare(b,i,expected){
    const g=data.game
    if(!g)return
    const at=(timestamp-s.origin)*1000
-   const v={at,echo:data.echo,ack:data.ack,action:data.action,uses:g.stats.map(r=>r.uses),t:g.t,n:g.number,seat:data.me,phase:data.phase,paused:data.paused,
+   const v={at,arena:g.arena,roomArena:data.arena,echo:data.echo,ack:data.ack,action:data.action,uses:g.stats.map(r=>r.uses),t:g.t,n:g.number,seat:data.me,phase:data.phase,paused:data.paused,
      fight:data.phase==='fight'&&!data.paused&&!g.rest,
      jets:g.players.map(a=>a.jet),both:g.players.every(a=>a.jet>0),clash:!!g.clash,
      kind:g.players.map(a=>a.kind),energy:g.players.map(a=>round(a.energy)),
@@ -115,6 +120,11 @@ async function prepare(b,i,expected){
      return out
    }
  })
+ if(process.env.JOLT_LOCAL){
+   assert(local,'Hosted runs must use the real CDN')
+   await p.route('https://cdn.jsdelivr.net/npm/jolt-physics@*/**',r=>
+     r.fulfill({path:process.env.JOLT_LOCAL,headers:{'Access-Control-Allow-Origin':'*'}}))
+ }
  const res=await p.goto(target.href,{waitUntil:'load',timeout:60000})
  assert(res.ok(),'Unable to load game '+res.status())
  const compiled=(await res.text()).startsWith(expected)
@@ -127,6 +137,9 @@ async function prepare(b,i,expected){
  console.log(i,await p.title(),quality,'matches current workspace build:',compiled)
  assert.match(quality,/Fast 3D/)
  if(process.env.REQUIRE_BUILD==='1')assert(compiled,'Different build on server')
+ const choice=String(i?1-hostArena:hostArena)
+ await p.selectOption('#map',choice)
+ assert.equal(await p.inputValue('#map'),choice)
  await p.fill('#name',i?'Guest':'Host')
  if(i)await p.tap('#tide')
  return p
@@ -179,7 +192,7 @@ async function report(s){
    ackStep:describe(hold.slice(1).map((v,i)=>v.ack-hold[i].ack)),
    serverTickStep:describe(hold.slice(1).map((v,i)=>v.t-hold[i].t))}
  const sizes=d.sizes.sort((a,b)=>a[0]-b[0])
- const m={seat:s.i,continuity,link:d.link,canvasMin:sizes[0],canvasMax:sizes.at(-1),visibilityChanges:d.visibility.length,
+ const m={seat:s.i,arena:s.snaps.at(-1)?.arena,continuity,link:d.link,canvasMin:sizes[0],canvasMax:sizes.at(-1),visibilityChanges:d.visibility.length,
    forcedWebGLDiagnostics:s.forcedWebGLDiagnostics,
    sockets:s.socketCount,closed:s.closures,holdMs:round(end-start),
    snapshots:hold.length,pairedSnapshots:hold.filter(v=>v.both).length,clashSnapshots:hold.filter(v=>v.clash).length,
@@ -193,6 +206,8 @@ async function report(s){
    actions:[...s.events.values()].map(({seat,kind,t})=>[seat,({1:'projectile',11:'windup',5:'heavy'})[kind],t]),
    uses:[hold.at(-1)?.uses,s.snaps.at(-1)?.uses],endHP:s.snaps.at(-1)?.hp}
  console.log(JSON.stringify(m))
+ if(!s.snaps.length||s.snaps.some(v=>v.arena!==hostArena||v.roomArena!==hostArena))
+   errors.push([s.i,'host arena mismatch',hostArena])
  if(!m.hold.intervals||m.bothJets.intervals<10||m.visibilityChanges||m.paused||m.closed||
    hold.some(v=>!v.fight||v.n!==1)||!m.link.includes('WS'))errors.push([s.i,'insufficient overlap, interrupted combat, hidden view or WS failure'])
 }
@@ -201,7 +216,7 @@ async function run(){
  const expected=await (await worker.default.fetch(new Request(target.href),{})).text()
  const b=await chromium.launch({executablePath:process.env.CHROMIUM||undefined,
    args:['--no-sandbox','--disable-webgl','--disable-gpu'],
-   proxy:!local&&process.env.HTTPS_PROXY?{server:process.env.HTTPS_PROXY}:undefined})
+   proxy:process.env.HTTPS_PROXY?{server:process.env.HTTPS_PROXY,bypass:'localhost,127.0.0.1'}:undefined})
  const both=fn=>Promise.all(seats.map(s=>fn(s.p)))
  try{
    console.log('Fast 3D CPU canvas submission benchmark',target.origin,width,height,seconds,'seconds')
@@ -210,7 +225,11 @@ async function run(){
    const code=(await a.textContent('#room')).slice(-8)
    await c.tap('#private');await c.fill('#code',code);await c.tap('#join')
    await Promise.all([wait(a,'status','Guest'),wait(c,'status','Host')])
-   console.log('Private lobby joined')
+   await both(async p=>{
+     assert.equal(await p.inputValue('#map'),selected,'host map must override guest selection')
+     assert(await p.isDisabled('#map'),'map must lock after joining')
+   })
+   console.log('Private lobby joined, both seats locked to arena',hostArena)
    await Promise.all([a.click('#ready'),c.tap('#ready')])
    await Promise.all([wait(a,'tag0','Host'),wait(c,'tag0','Guest')])
    await both(p=>p.waitForFunction(()=>document.getElementById('skip').hidden&&

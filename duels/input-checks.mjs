@@ -38,9 +38,12 @@ const b=await chromium.launch({executablePath:process.env.CHROMIUM||undefined,ar
 const failed=[]
 try{
 const p=await b.newPage({viewport:{width:820,height:390},hasTouch:true,isMobile:true})
-p.on('pageerror',e=>failed.push(e.message));p.setDefaultTimeout(4000)
+p.on('pageerror',e=>failed.push(e.message))
 await p.route('http://localhost:4660/',r=>r.fulfill({contentType:'text/html',body:read('page.html').replace('/*GAME*/',()=>js)}))
+// Use the normal navigation deadline for the full art and shader bundle.
+// Keep the stricter four-second limit for each control interaction.
 await p.goto('http://localhost:4660/')
+p.setDefaultTimeout(4000)
 const dev=await p.context().newCDPSession(p)
 const touch=(type,touchPoints)=>dev.send('Input.dispatchTouchEvent',{type,touchPoints})
 async function center(id,i){const r=await p.locator('#'+id).boundingBox();return {id:i,x:r.x+r.width*.5,y:r.y+r.height*.5}}
