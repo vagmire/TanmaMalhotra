@@ -20,7 +20,7 @@ async function joinPage(url,i){
  const f=p.frameLocator('iframe')
  frames[i]=f
  await f.locator('#tide').waitFor()
- assert.equal(await f.locator('title').textContent(),'Aetherborn 2.8.0')
+ assert.equal(await f.locator('title').textContent(),'Aetherborn 2.8.1')
  assert.equal(p.url(),url)
  return f
 }
@@ -59,13 +59,16 @@ try{
  await pages[0].waitForTimeout(1700)
  for(const seat of snapshot){
   const both=seat.filter(g=>g.players.every(p=>p.jet>0))
-  assert(both.length>5&&both.at(-1).t-both[0].t>100)
+  assert(both.length>=2&&both.at(-1).t-both[0].t<25)
+  const spent=seat.filter(g=>g.players.every(p=>!p.jet&&p.beamRelease&&!p.cd[0]))
+  assert(spent.length&&spent.every(g=>g.stats.every(s=>s.uses===1)))
+  assert(seat.at(-1).players.every(p=>!p.beamRelease))
   assert(seat.every(g=>g.arena===1))
   assert(seat.filter(g=>g.t>both[0].t&&g.t<both.at(-1).t).every(g=>g.players.every(p=>p.jet>0)))
   assert(seat.at(-1).players.every(p=>!p.jet))
  }
  assert.deepEqual(issues,[])
- console.log('PASS real two-seat holds and releases, no interior dropouts, snapshots',snapshot.map(s=>s.length))
+ console.log('PASS real two-seat limited bursts and releases, no interior dropouts, snapshots',snapshot.map(s=>s.length))
 } finally{
  await Promise.allSettled(frames.map(async f=>{for(const id of ['leave','back','return'])if(await f.locator('#'+id).isVisible()){await f.locator('#'+id).click({timeout:1500});break}}))
  await b.close()

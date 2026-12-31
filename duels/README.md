@@ -1,4 +1,4 @@
-# Aetherborn 2.8.0
+# Aetherborn 2.8.1
 
 [Play Aetherborn Duels](https://vagmire.github.io/TanmaMalhotra/aetherborn/)
 
@@ -16,11 +16,17 @@ The menu uses transparent Blender Cycles portraits of the actual articulated mod
 
 Heavy grounded impacts can throw rock fragments. The browser loads an integrity-checked MIT Jolt Physics 1.1.2 module on demand and steps up to 12 rigid bodies in a worker. The server continues to decide player positions, collisions and damage. When the CDN, worker or WebAssembly is unavailable, the ordinary impact effect still plays.
 
-## Sustained attacks
+## Five-pulse bursts
 
-Hold **2** or keep a finger on the left attack button. Drag on the button to aim Flamethrower or Hydro Cannon. At low energy the stream stays visible and the label reads **Low power**. Damage pulses come less often until you recover. A recharging stream does not block a powered hit. Lift to stop. Dodge, dive and combat interruptions still take priority.
+Hold **2** or the left attack button to use Flamethrower or Hydro Cannon. Drag on the button to steer. Each of the five segments above the button pays for one pulse of damage. A full burst at normal energy lasts 25 ticks, about 0.83 seconds. Lift early to stop. Tapping shares the same five pulses, even across dodges and other attacks. A partial burst replenishes after 2.2 seconds of rest.
 
-Each device can render its own initial beam immediately. The server still decides damage, aim collisions, energy and clashes. The held input can survive brief network gaps. Movement expires after 500 ms of silence. A verified hold can continue for 1.25 seconds and a renewed hold can bridge up to 1.6 seconds of delay. A long interruption pauses play. Releasing, cancelling touch or losing focus clears the local hold.
+After the fifth pulse the move must cool for 2.2 seconds after its active frames. Lift and press again for a new burst. Holding through the timer leaves a **Release** prompt. While the move cools, use your projectile, close for a cut or change position. In clear conditions a full burst deals up to 20 direct damage and Vulkar can add 2 burn damage. Cover, water, aim, opposing jets and well-timed dodges affect the outcome.
+
+Both clients predict their own attack pose. The server controls pulses, aim collisions, energy and damage. Movement expires after 500 ms of silence. Short network gaps can preserve a real press within a burst. A pause or stale network packet cannot count as lifting the button. Leaving the tab clears local inputs.
+
+## Match results
+
+After a knockout, the camera follows the winning creature. The crown, name and **You** or **Opponent** marker identify the winner even with identical fighters. The score and statistics are from your own perspective. A forfeit during combat adds one series win. A cancelled intro awards neither player a win. A draw has no crown. Tap **Rematch** to keep playing in the same room.
 
 For iPhone, start in landscape with **Mid · 30**. The FPS counter shows local frame rate. The connection label shows network delay. The 30 Hz game clock is independent of both. A physical iPhone was unavailable for this release.
 
@@ -49,7 +55,7 @@ Vulkar can fly over a pool or land on it. Use Space or the flight control to des
 | Zoom | Wheel | Pinch the arena |
 | Switch tracking and free aim | C or the tracking button | Tap the tracking button |
 | Reset view and zoom | R | Drag to change the angle and pinch outward to return to full scale |
-| Heavy, continuous, projectile, melee | 1, hold 2, 3, 4 | Top, hold left, right, bottom |
+| Heavy, burst, projectile, melee | 1, hold 2, 3, 4 | Top, hold left, right, bottom |
 | Dodge | Shift plus movement | Dodge plus movement |
 | Take off, land, dive or surface | Space | Use Fly or Dive. In tracking mode you can also double tap the arena |
 | Change flying altitude | Q down, E up | Drag vertically on the flight button |
@@ -95,6 +101,6 @@ Run `WEBKIT=1 npm run test:online` to exercise Chromium against a WebKit guest u
 
 - Run `npm run test:stress` for a real-time local match with scripted inputs for both fighters. Use `DURATION=22` to repeat the sequence. This runs the production simulation and rendering loop with deterministic input. It measures completed canvas drawing or WebGL submissions, independent of the simulation tick count.
 - To use the accelerated browser path set `GPU=1`. To force a tier set `TIER=1` for Mid or `TIER=3` for Fast 3D. Use `WEBKIT=1 TIER=3` for WebKit and optionally set `WEBKIT_BIN` to an executable. Headless software GPU results do not predict physical device performance.
-- With the compiled Worker and isolated QA host running, run `npm run test:duel-stress` from duels. It uses two independent private browser sessions with WebGL disabled. The host holds the 2 key and the guest uses a continuous touchscreen press. Both release, recharge, fire projectiles and cast heavies. Use `TOUCH=0` to run both from the keyboard. Once both streams have started, an interrupted snapshot, duplicate use, or missing release fails the test. The complete hold includes time waiting for energy. The overlap estimate uses active consecutive server snapshots no more than 500 ms apart. The separate latestBothJets field counts the last reported state until another snapshot or a connection warning. It does not establish continuous server overlap. The game URL can be set explicitly with `BENCH_URL` for an authorized private test. Use `REQUIRE_BUILD=1` to verify the version. The script creates a temporary private room and leaves at the end.
+- With the compiled Worker and isolated QA host running, run `npm run test:duel-stress` from duels. It uses two independent private browser sessions with WebGL disabled. The host holds 2 and the guest uses a touchscreen. Both perform multiple bursts, then fire projectiles and heavies. The first press lasts past recovery to check that it cannot restart. Each sampled active tick must match the server pulse schedule. Each cast requires a release, and taps cannot produce extra damage. Use `TOUCH=0` to run both from the keyboard. The overlap estimate uses active consecutive server snapshots no more than 500 ms apart. The separate latestBothJets field counts the last reported state until another snapshot or a connection warning. It does not establish continuous server overlap. The game URL can be set explicitly with `BENCH_URL` for an authorized private test. Use `REQUIRE_BUILD=1` to verify the version. The script creates a temporary private room and leaves at the end.
 
 Both players must request an intro skip. Returning to the same tab uses sessionStorage to reconnect. The server checks two-way snapshot receipts and pauses on the first request after 1.8 seconds without confirmation during a duel and resolves timeouts after 30 seconds. Cosmetic records are stored locally.
