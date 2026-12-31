@@ -34,7 +34,7 @@ function begin(room,now){
  // This separate private pairing key can only find a fresh room. It is
  // never a credential for either seat or for viewing a running match.
  if(!room.public)room.rival??=session();
- room.phase='intro';room.matchId=session();room.g=duel(room.people.map(p=>p.kind),room.best,now%3);room.start=now+4800;room.last=room.start;
+ room.phase='intro';room.matchId=session();room.g=duel(room.people.map(p=>p.kind),room.best,now%3,room.arena);room.start=now+4800;room.last=room.start;
  for(let p of room.people){p.skip=false;stopInput(p);p.ready=false}
 }
 function advance(r,now,inbox){
@@ -106,7 +106,7 @@ function view(r,i,now){
  return {public:!!r.public,paired:!!r.paired,rival:r.rival,series:r.series,matchNo:r.matchNo,
    watchKey:i===0?r.watchKey:undefined,readyMs:r.deadline?Math.max(0,r.deadline-now):0,
    reconnectMs:r.pause?Math.max(0,30000-now+Math.min(...r.people.map(freshAt))):0,
-   best:r.best,code:r.code,me:i,matchId:r.matchId,cancelled:!!r.cancelled,phase:r.phase,reason:r.reason,remaining:Math.max(0,r.start-(r.pause||now))||0,paused:!!r.pause,people:r.people.map(p=>({name:p.name,kind:p.kind,nextKind:p.nextKind,ready:p.ready,waiting:now-freshAt(p)>pauseGrace})),game,ack:r.people[i].seq,action:r.people[i].action}
+   arena:r.arena||0,best:r.best,code:r.code,me:i,matchId:r.matchId,cancelled:!!r.cancelled,phase:r.phase,reason:r.reason,remaining:Math.max(0,r.start-(r.pause||now))||0,paused:!!r.pause,people:r.people.map(p=>({name:p.name,kind:p.kind,nextKind:p.nextKind,ready:p.ready,waiting:now-freshAt(p)>pauseGrace})),game,ack:r.people[i].seq,action:r.people[i].action}
 }
 function readAction(a){
  if(!a||!Number.isInteger(a.key)||![0,1,2,3,5,7].includes(a.key)||!Number.isSafeInteger(a.action)||a.action<=0)return null;
@@ -209,7 +209,7 @@ async function handle(db,m,ping,stream,stamp){
  for(let attempt=0;attempt<4;attempt++){
    if(queue||paired){let match=await db.prepare("SELECT code FROM duels_v5 WHERE "+listing+" ORDER BY updated LIMIT 1").bind(...filter).first();if(match){code=match.code;break}}
    code=session().replaceAll('-','').slice(0,8).toUpperCase();
-   let p=seat(m,now),r={best:m.best!==false,code,public:queue,paired,rival:paired?m.rival:undefined,people:[p],phase:'lobby'};
+   let p=seat(m,now),r={arena:m.arena===1?1:0,best:m.best!==false,code,public:queue,paired,rival:paired?m.rival:undefined,people:[p],phase:'lobby'};
    let ins=await db.prepare("INSERT OR IGNORE INTO duels_v5(code,rev,queue,updated,body) SELECT ?,1,?,?,? WHERE ?=0 OR NOT EXISTS(SELECT 1 FROM duels_v5 WHERE "+listing+")").bind(code,paired?2:+queue,now,JSON.stringify(r),+(queue||paired),...filter).run();
    if(ins.meta.changes)return {...view(r,0,now),token:p.token}
  }

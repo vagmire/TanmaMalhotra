@@ -12,7 +12,12 @@ function cueAlive(t,e){
 function fighter(i,kind,offset=0){
  return {kind,x:i?5:-5,z:i?offset:-offset,y:0,vx:0,vz:0,angle:i?-Math.PI/2:Math.PI/2,hp:100,energy:100,stamina:100,flight:false,afloat:false,height:3.7,dive:0,exposed:false,chain:[],inv:0,hit:0,attack:0,cast:0,jet:0,dash:0,lock:0,wind:0,cd:Array(8).fill(0)}
 }
-function pools(){return [-1,1].map(i=>({x:5*i,z:7.55*i,type:'lake',r:5.68,life:999999}))}
+// Arena 1 restores the first basalt arena's pools and four cover positions.
+// Share the same measurements with both renderers and the server.
+function pools(arena=0){
+ const [x,z,r]=arena===1?[10,6,3.7]:[5,7.55,5.68];
+ return [-1,1].map(i=>({x:x*i,z:z*i,type:'lake',r,life:999999}))
+}
 function lake(g,p){return g.zones.find(a=>a.type==='lake'&&dist(a,p)<a.r-.7)}
 function mobilityCooldown(p){return p.kind?(p.dive?8:46):4}
 // A ray against the arena's short stone columns. Low strikes stop at the
@@ -33,16 +38,17 @@ function coverDistance(g,p,q){
  }
  return stop
 }
-function duel(types,best=true,seed=0){
+function duel(types,best=true,seed=0,arena=0){
+ arena=arena===1?1:0;
  const offset=[0,1.8,-1.8][seed%3];
- return {best,seed,left:roundTicks,timedOut:false,history:[],stats:types.map(()=>({hits:0,uses:0,damage:0,dodges:0,heavy:0})),number:1,score:[0,0],rest:0,t:0,serial:0,players:types.map((k,i)=>fighter(i,k,offset)),zones:pools(),pillars:[[-8,4],[8,-4],[0,10],[0,-10]],events:[],shots:[],winner:null}
+ return {best,seed,arena,left:roundTicks,timedOut:false,history:[],stats:types.map(()=>({hits:0,uses:0,damage:0,dodges:0,heavy:0})),number:1,score:[0,0],rest:0,t:0,serial:0,players:types.map((k,i)=>fighter(i,k,offset)),zones:pools(arena),pillars:arena?[[-7,5],[7,-5],[0,9],[0,-9]]:[[-8,4],[8,-4],[0,10],[0,-10]],events:[],shots:[],winner:null}
 }
 function step(g,inputs){
  if(g.winner!==null)return;
  g.t++;
  if(g.rest){
   if(!--g.rest){
-   const next=duel(g.players.map(p=>p.kind),g.best,g.seed+g.number);
+   const next=duel(g.players.map(p=>p.kind),g.best,g.seed+g.number,g.arena);
    for(const key of ['players','zones','shots','pillars','events'])g[key]=next[key];
    g.number++;g.start=g.t;g.clash=false;g.left=roundTicks;g.timedOut=false
   }
