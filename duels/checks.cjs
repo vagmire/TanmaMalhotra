@@ -174,3 +174,16 @@ for(const i of [0,1]){
 start();p.x=-2.35;q.x=2.35;p.vx=7;q.vx=-7;p.vz=q.vz=2;
 run(1);assert(Math.abs(p.vx-q.vx)<.001&&p.vz>1&&q.vz>1,'normal impulse retains lateral travel')
 console.log('PASS glancing projectile recoil and sliding fighter contact')
+// Both published fights had a volcanic strike inside Tsunami's final
+// 100 ms. Preserve the charge then, with full damage and no protection
+// against a knockout. A well-timed earlier hit still interrupts.
+for(const seed of [0,1,2])for(const delay of [3,4,5,6])for(const lethal of [false,true]){
+ g=duel([0,1],false,seed);[p,q]=g.players
+ q.hp=lethal?24:100
+ for(let i=0;i<24;i++)run(1,i===0?5:-1,0,0,false,i===delay?5:-1)
+ const sent=g.events.some(e=>e.i===1&&e.k===5)
+ assert.equal(sent,!lethal&&delay<=5,'late heavy commitment at offset '+delay)
+ assert.equal(q.hp,lethal?0:72)
+ if(lethal)assert.equal(g.winner,0)
+}
+console.log('PASS late trade, earlier interrupt, full damage and lethal hit for all spawns')

@@ -289,7 +289,12 @@ function step(g,inputs){
  g.zones=g.zones.filter(a=>a.type==='lake'||--a.life>0);
  for(let i=0;i<2;i++)if(D[i]){
   const p=P[i];g.stats[1-i].damage+=Math.min(p.hp,D[i]);p.hp=Math.max(0,p.hp-D[i]);p.hit=6;
-  if(D[i]>=15){p.chain.length=p.cut=p.wind=p.jet=0;p.channel=false}
+  if(D[i]>=15){
+   p.chain.length=p.cut=p.jet=0;p.channel=false;
+   // A heavy is committed in the last 100 ms. No invulnerability:
+   // damage and displacement still apply. Earlier hits cancel as usual.
+   if(!p.hp||p.wind>3)p.wind=0
+  }
   // Combine impacts as vectors on the server. The target may be looking
   // elsewhere by the time a projectile arrives.
   p.vx+=K[i];p.vz+=Z[i];event(i,8)
