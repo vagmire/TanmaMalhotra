@@ -49,16 +49,16 @@ function step(g,inputs){
   return
  }
  g.left=Math.max(0,roundTicks-(g.t-(g.start||0)));
- const P=g.players,D=[0,0],K=[0,0];
+ const P=g.players,D=[0,0],K=[0,0],Z=[0,0];
  const hidden=p=>p.dive&&!p.exposed;
  function event(i,k,x=P[i].x,z=P[i].z){g.events.push({i,k,x,z,id:++g.serial,t:g.t});if(g.events.length>18)g.events.shift()}
  function zone(type,x,z,r,life,owner){
   if(g.zones.length>=24)g.zones.splice(2,1);
   g.zones.push({type,x,z,r,life,owner})
  }
- function hit(i,d,push=0,credit=true){
+ function hit(i,d,push=0,credit=true,direction=P[i].aim??P[i].angle){
   const q=P[1-i];if(q.inv||hidden(q)){if(q.inv&&!hidden(q)&&!q.saved){q.saved=true;g.stats[1-i].dodges++;event(1-i,9)}return}
-  if(credit)g.stats[i].hits++;D[1-i]+=d;K[1-i]+=push
+  if(credit)g.stats[i].hits++;D[1-i]+=d;K[1-i]+=Math.sin(direction)*push;Z[1-i]+=Math.cos(direction)*push
  }
  for(let i=0;i<2;i++){
   const p=P[i],u=inputs[i],k=u.key,n=Math.hypot(u.x,u.z),x=u.x/Math.max(1,n),z=u.z/Math.max(1,n);
@@ -138,7 +138,13 @@ function step(g,inputs){
   let x=d?(a.x-b.x)/d:1,z=d?(a.z-b.z)/d:0;
   if(m===1)slide(a,x,z);
   a.x+=x*(r-d)*m;a.z+=z*(r-d)*m;
-  if(m===.5){b.x-=x*(r-d)*m;b.z-=z*(r-d)*m}
+  if(m===.5){
+   b.x-=x*(r-d)*m;b.z-=z*(r-d)*m;
+   // Inelastic contact between equal masses. Keep the common translation
+   // and both tangential components, without jitter or a double bounce.
+   const closing=Math.min(0,(a.vx-b.vx)*x+(a.vz-b.vz)*z)*.5;
+   a.vx-=x*closing;a.vz-=z*closing;b.vx+=x*closing;b.vz+=z*closing
+  }
  }
  const contact=!P.some(p=>p.dive)&&Math.abs(P[0].y-P[1].y)<2.6;
  for(let j=0;j<6;j++){
@@ -190,7 +196,7 @@ function step(g,inputs){
   }
   if(!hidden(q)&&!g.zones.some(a=>a.type==='steam'&&dist(a,q)<a.r))p.angle=Math.atan2(q.x-p.x,q.z-p.z);
   p.aim=p.angle+clip(u.aim)*Math.PI;
-  if(p.cut&&!--p.cut){event(i,2);if(d<cutReach&&Math.abs(p.y-q.y)<3.6&&coverDistance(g,p,q)>d&&Math.cos(p.dir-Math.atan2(q.x-p.x,q.z-p.z))>.39)hit(i,p.kind?18:20,19)}
+  if(p.cut&&!--p.cut){event(i,2);if(d<cutReach&&Math.abs(p.y-q.y)<3.6&&coverDistance(g,p,q)>d&&Math.cos(p.dir-Math.atan2(q.x-p.x,q.z-p.z))>.39)hit(i,p.kind?18:20,19,true,p.dir)}
   if(p.wind&&!--p.wind){
    event(i,5,p.tx,p.tz);p.cast=18;p.lock=6;
    if(p.kind)g.shots.push({id:++g.serial,k:1,i,x:p.x,z:p.z,y:1,a:p.dir,life:49,crest:!!p.crest});
@@ -272,19 +278,21 @@ function step(g,inputs){
  g.shots=g.shots.filter(s=>{
   if(!s.life||Math.hypot(s.x,s.z)>18)return false;
   let q=P[1-s.i];
-  if((s.k?dist(q,s)<(s.crest?2.4:3.3)&&q.y<(s.crest?7.35:3.25):Math.hypot(s.x-q.x,s.z-q.z,s.y-q.y-1.8)<1.52)){hit(s.i,s.k?(s.crest?24:30):P[s.i].kind?10:12,s.k?27:P[s.i].kind?8:3);return false}
+  if((s.k?dist(q,s)<(s.crest?2.4:3.3)&&q.y<(s.crest?7.35:3.25):Math.hypot(s.x-q.x,s.z-q.z,s.y-q.y-1.8)<1.52)){hit(s.i,s.k?(s.crest?24:30):P[s.i].kind?10:12,s.k?27:P[s.i].kind?8:3,true,s.a);return false}
   return true
  });
  for(const a of g.zones.slice())if(a.type==='lava'){
   if(g.zones.some(b=>['water','lake'].includes(b.type)&&dist(a,b)<b.r)){a.type='stone';steam(a.x,a.z);event(a.owner,13,a.x,a.z);continue}
-  let q=P[1-a.owner];if(dist(q,a)<a.r&&q.y<4.4){if(a.life===61)hit(a.owner,28,23);else if((61-a.life)%15===0)hit(a.owner,2,0,false)}
+  let q=P[1-a.owner];if(dist(q,a)<a.r&&q.y<4.4){if(a.life===61)hit(a.owner,28,23,true,dist(q,a)>.15?Math.atan2(q.x-a.x,q.z-a.z):P[a.owner].dir);else if((61-a.life)%15===0)hit(a.owner,2,0,false)}
   g.pillars=g.pillars.filter(([x,z])=>dist(a,{x,z})>a.r)
  }
  g.zones=g.zones.filter(a=>a.type==='lake'||--a.life>0);
  for(let i=0;i<2;i++)if(D[i]){
   const p=P[i];g.stats[1-i].damage+=Math.min(p.hp,D[i]);p.hp=Math.max(0,p.hp-D[i]);p.hit=6;
   if(D[i]>=15){p.chain.length=p.cut=p.wind=p.jet=0;p.channel=false}
-  p.vx-=Math.sin(p.angle)*K[i];p.vz-=Math.cos(p.angle)*K[i];event(i,8)
+  // Combine impacts as vectors on the server. The target may be looking
+  // elsewhere by the time a projectile arrives.
+  p.vx+=K[i];p.vz+=Z[i];event(i,8)
  }
  // Resolve both players' damage before the clock verdict. A KO on the
  // last tick wins outright. Equal remaining health records a drawn round.

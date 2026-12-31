@@ -1,7 +1,7 @@
 import {chromium} from 'playwright';import assert from 'node:assert/strict';
 // Run only with an isolated test database. Public matchmaking uses two test seats.
 const url='http://127.0.0.1:4599';
-let b=await chromium.launch({executablePath:process.env.CHROMIUM||undefined,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+let b=await chromium.launch({executablePath:process.env.CHROMIUM||undefined,args:['--disable-webgl','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 const frames=[[],[]],errors=[];
 try{
 let [a,c]=await Promise.all([0,1].map(async i=>{

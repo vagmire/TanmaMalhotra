@@ -162,3 +162,15 @@ for(const seat of [0,1])for(const sign of [1,-1]){
 start();p.z=-2.5;run(1,7,0,-1);
 assert(p.afloat&&!p.flight&&p.splash===1);run(22);assert(p.y<-.95);
 console.log('PASS high landings, takeoff, firing afloat, banks and directional water entry in both seats')
+// Knockback follows the trajectory at impact even after the shooter moves.
+// Two equal masses running into each other cannot keep pushing into contact.
+for(const i of [0,1]){
+ g=duel([0,0],false)
+ const target=g.players[1-i]
+ g.shots.push({i,k:0,x:target.x,z:target.z-1.04,y:1.8,a:0,life:4})
+ run(1);assert.equal(target.hp,88)
+ assert(Math.abs(target.vx)<.001&&target.vz>2.9,'side impact deflects along travel')
+}
+start();p.x=-2.35;q.x=2.35;p.vx=7;q.vx=-7;p.vz=q.vz=2;
+run(1);assert(Math.abs(p.vx-q.vx)<.001&&p.vz>1&&q.vz>1,'normal impulse retains lateral travel')
+console.log('PASS glancing projectile recoil and sliding fighter contact')
