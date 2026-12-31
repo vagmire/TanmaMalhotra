@@ -276,8 +276,8 @@ $('quality').addEventListener('change',()=>{userQuality=true});
 const pacing={frames:0,missed:0,expensive:0,spare:0,adjusted:false};
 function resetBudget(level){
  const area=innerWidth*innerHeight;
- resolutionLimit=Math.min(devicePixelRatio,[.62,.92,1.35,.66][level],Math.sqrt([280000,650000,1500000,212000][level]/area));
- resolutionFloor=Math.min(resolutionLimit,renderer.software?Math.min(.44,Math.sqrt(85000/area)):Math.min(.5,Math.sqrt(235000/area)));
+ resolutionLimit=Math.min(devicePixelRatio,[.72,1.2,1.55,.82][level],Math.sqrt([280000,650000,1500000,252000][level]/area));
+ resolutionFloor=Math.min(resolutionLimit,renderer.software?Math.min(.56,Math.sqrt(113000/area)):Math.min([.55,.83,.94,.56][level],Math.sqrt([205000,388000,560000,113000][level]/area)));
  pacing.frames=pacing.missed=pacing.expensive=pacing.spare=0;
  pacing.adjusted=false;
  compactMode=level===0||renderer.software||level===1&&matchMedia('(pointer:coarse)').matches;
@@ -304,7 +304,7 @@ function trackFrame(elapsed,cost,interval){
  // A slow or unreported software GL driver can spend its time waiting
  // for the compositor even after the GL workload is reduced. Only the
  // automatic default may change renderer, never an explicit preference.
- if(!userQuality&&!renderer.software&&$('quality').selectedIndex===1){
+ if(!userQuality&&!renderer.software&&!(hardwareCinematic&&matchMedia('(pointer:coarse)').matches)&&$('quality').selectedIndex===1){
    slowWindows=p.missed>=13?slowWindows+1:0;
    if(slowWindows>=2&&gestures.size===0&&!held&&!keys.has('2')){
     $('quality').selectedIndex=3;$('quality').onchange();
@@ -528,7 +528,7 @@ async function openRoom(op){
  try{
  let d;
  for(let i=0;i<3;i++){
-  d=await post({op,receipts:true,best:best(),kind:pick,name:$('name').value.trim()||'Pilot',code:room,rival:op==='rival'?lastRival?.key:undefined});
+  d=await post({op,receipts:true,best:best(),arena:Number($('map').value),kind:pick,name:$('name').value.trim()||'Pilot',code:room,rival:op==='rival'?lastRival?.key:undefined});
   if(id!==epoch){if(d.token)post({op:'leave',token:d.token,code:d.code}).catch(()=>{});return}
   if(!d.retry)break
  }
@@ -550,7 +550,7 @@ $('watch').onclick=async()=>{
 $('revoke').onclick=()=>{desired='disableView';note('')};
 $('copy').onclick=async()=>{let url=location.origin+'/?room='+auth.code;try{await navigator.clipboard.writeText(url);note('Invite copied')}catch{prompt('Copy this invite',url)}};
 // Pipeline inputs independently of snapshot arrival. Never advance health locally.
-let expedite=null,homeFormat=null;
+let expedite=null,homeFormat=null,homeArena=null;
 function roomPacket(op){
  // Every packet carries the short unacknowledged suffix, including when a
  // newer movement frame replaces an unsent frame. The server filters IDs.
@@ -660,6 +660,8 @@ function leave(inform=true){
  $('watch').textContent='UE view';
  if(homeFormat!==null){$('format').value=homeFormat;homeFormat=null}
  $('format').disabled=false;
+ if(homeArena!==null){$('map').value=homeArena;homeArena=null}
+ $('map').disabled=false;
  desired=null;$('room').textContent=$('queue').textContent=$('link').textContent=$('feedback').textContent='';expedite=null;let old=auth;epoch++;ws?.close();ws=null;auth=null;disconnected=false;locked=false;
  try{sessionStorage.removeItem('duel')}catch{}
  if(old&&inform)post({...old,op:'leave'}).catch(()=>{});
@@ -680,6 +682,8 @@ function apply(d){
  if(!solo&&d.phase==='fight'&&round&&state?.phase==='fight'&&d.game?.t<round.t)return;
  const prev=state?.phase;state=d;seatNo=d.me;latest=performance.now();
  if(d.phase==='lobby'){
+ if(homeArena===null)homeArena=$('map').value;
+ $('map').value=String(d.arena||0);$('map').disabled=true;
  if(homeFormat===null)homeFormat=$('format').value;
  $('format').value=d.best?'best':'quick';$('format').disabled=true;
  if(d.people[seatNo].kind===pick&&!desired)selectPending=false;
@@ -764,7 +768,7 @@ function apply(d){
 let intro=0;
 function startSolo(){
  if(locked||auth)return;setup();solo=true;seatNo=0;round=null;intro=performance.now()+4800;brain={next:55};
- apply({phase:'intro',me:0,remaining:4800,people:[{name:$('name').value||'You',kind:pick},{name:'COMPUTER',kind:1-pick}],game:duel([pick,1-pick],best(),Date.now()%3)})
+ apply({phase:'intro',me:0,remaining:4800,people:[{name:$('name').value||'You',kind:pick},{name:'COMPUTER',kind:1-pick}],game:duel([pick,1-pick],best(),Date.now()%3,Number($('map').value))})
 }
 $('solo').onclick=startSolo;
 function soloTick(){
@@ -864,7 +868,179 @@ let snap=true,focus=V(),last=performance.now(),acc=0,actors=[],ripple=[];
 for(let j=0;j<2;j++){
  let pool=ring(scene,1.7,.12,ice,.08);ripple.push(pool)
 }
+// Self-contained module worker. Keep it independent from Three.js and
+// gameplay. Only transient scenery enters this Jolt world.
+async function rubbleWorker(boot){
+ const J=await boot(),settings=new J.JoltSettings();
+ settings.mMaxBodies=64;settings.mMaxBodyPairs=256;settings.mMaxContactConstraints=256;
+ settings.mMaxWorkerThreads=0;
+ const pairs=new J.ObjectLayerPairFilterTable(2);
+ pairs.EnableCollision(0,1);pairs.EnableCollision(1,1);
+ const broad=new J.BroadPhaseLayerInterfaceTable(2,2);
+ for(let i=0;i<2;i++){
+  const layer=new J.BroadPhaseLayer(i);
+  broad.MapObjectToBroadPhaseLayer(i,layer);J.destroy(layer)
+ }
+ settings.mObjectLayerPairFilter=pairs;settings.mBroadPhaseLayerInterface=broad;
+ settings.mObjectVsBroadPhaseLayerFilter=new J.ObjectVsBroadPhaseLayerFilterTable(broad,2,pairs,2);
+ const engine=new J.JoltInterface(settings);J.destroy(settings);
+ const world=engine.GetPhysicsSystem(),bodies=world.GetBodyInterface();
+ const pos=new J.RVec3(0,0,0),rot=new J.Quat(0,0,0,1);
+ const vel=new J.Vec3(0,-20,0),spin=new J.Vec3(0,0,0);
+ world.SetGravity(vel);
+ function make(shape,dynamic){
+  const config=new J.BodyCreationSettings(shape,pos,rot,
+   dynamic?J.EMotionType_Dynamic:J.EMotionType_Static,+dynamic);
+  config.mRestitution=dynamic?.52:.22;config.mFriction=.68;
+  const body=bodies.CreateBody(config);J.destroy(config);
+  return body.GetID()
+ }
+ const extent=new J.Vec3(25,.5,25);
+ pos.Set(0,-.5,0);
+ bodies.AddBody(make(new J.BoxShape(extent,.02),false),J.EActivation_DontActivate);
+ const column=new J.CylinderShape(.8,.98,.03);
+ const pillars=Array.from({length:8},()=>make(column,false));
+ extent.Set(.155,.12,.124);
+ const chip=new J.BoxShape(extent,.021);
+ const slots=Array.from({length:12},()=>({id:make(chip,true),life:0}));
+ let last='',index=0;
+ function hide(s){bodies.RemoveBody(s.id);s.life=0}
+ function launch([x,z,kind,heavy,seed]){
+  const count=heavy?8:4;
+  for(let n=0;n<count;n++){
+   const s=slots[index++%slots.length];
+   if(s.life)hide(s);
+   const a=seed*1.831+n*2*Math.PI/count,r=1.24+.21*(n%3);
+   const dx=Math.cos(a),dz=Math.sin(a),speed=2.55+(n%3)*.84;
+   pos.Set(x+r*dx,.37+.10*(n%2),z+r*dz);
+   bodies.SetPositionAndRotation(s.id,pos,rot,J.EActivation_DontActivate);
+   vel.Set(speed*dx,(heavy?6.1:4.35)+(n%3)*1.1,speed*dz);spin.Set(9*dx,5+n,10*dz);
+   bodies.SetLinearAndAngularVelocity(s.id,vel,spin);
+   bodies.AddBody(s.id,J.EActivation_Activate);
+   s.life=heavy?1.5:1.15;s.paint=kind*3+n%3
+  }
+ }
+ self.onmessage=({data:{serial,clear,rocks,pools,emit,steps}})=>{
+  if(clear)for(const s of slots)if(s.life)hide(s);
+  // A wave or eruption can remove cover during a match.
+  const now=rocks.join();
+  if(now!==last){
+   last=now;
+   pillars.forEach((id,i)=>{
+    if(bodies.IsAdded(id))bodies.RemoveBody(id);
+    if(!rocks[i])return;
+    pos.Set(rocks[i][0],.8,rocks[i][1]);
+    bodies.SetPositionAndRotation(id,pos,rot,J.EActivation_DontActivate);
+    bodies.AddBody(id,J.EActivation_DontActivate)
+   })
+  }
+  for(const e of emit)launch(e);
+  for(let i=0;i<steps;i++)engine.Step(1/60,1);
+  const frame=[];
+  for(const s of slots)if(s.life){
+   s.life-=steps/60;
+   bodies.GetPositionAndRotation(s.id,pos,rot);
+   const x=pos.GetX(),y=pos.GetY(),z=pos.GetZ();
+   if(s.life<=0||y<.32&&pools.some(([u,v,r])=>(x-u)**2+(z-v)**2<r*r)){
+    hide(s);continue
+   }
+   frame.push(x,y,z,rot.GetX(),rot.GetY(),rot.GetZ(),rot.GetW(),s.paint,Math.min(1,s.life*5))
+  }
+  self.postMessage({serial,frame})
+ };
+ self.postMessage('ready')
+}
+// Decorative rock fragments only. The match server remains authoritative.
+// Load the pinned MIT build once, on entering a match. No player or
+// room data leaves the page. The original burst still plays if unavailable.
+const shatteredStone=(()=>{
+ let mode='idle',worker,url,timer,serial=0,busy=false,running=false;
+ let accumulator=0,clear=true,startedAt=0;
+ const meshes=[],emit=[],inks=[];
+ function reset(){
+  serial++;running=false;accumulator=0;clear=true;emit.length=0;
+  for(const mesh of meshes)mesh.visible=false
+ }
+ function clean(){
+  clearTimeout(timer);
+  if(url){URL.revokeObjectURL(url);url=null}
+ }
+ function disable(){
+  mode='off';reset();worker?.terminate();worker=null;clean()
+ }
+ function receive({data}){
+  if(mode==='off')return;
+  if(data==='ready'){
+   clean();mode='ready';return
+  }
+  if(!data){disable();return}
+  busy=false;
+  if(data.serial!==serial)return;
+  const f=data.frame;
+  running=f.length>0;
+  if(!inks.length)for(const c of [0x5d3431,0xff903c,0xb05226,0x28455d,0x86defc,0x5188a4])inks.push(light(c));
+  for(let i=0,k=0;k<f.length;i++,k+=9){
+   const ink=inks[f[k+7]],s=f[k+8];
+   const o=meshes[i]??(meshes[i]=obj(scene,rock,ink));
+   o.visible=true;o.material=ink;
+   o.position.set(f[k],f[k+1],f[k+2]);
+   o.quaternion.set(f[k+3],f[k+4],f[k+5],f[k+6]);
+   o.scale.set(.206*s,.15*s,.165*s)
+  }
+  for(let i=f.length/9;i<meshes.length;i++)meshes[i].visible=false
+ }
+ async function load(){
+  mode='loading';
+  try{
+   if(!globalThis.Worker||!globalThis.WebAssembly||!('integrity' in Request.prototype))return disable();
+   const abort=new AbortController();
+   timer=setTimeout(()=>{abort.abort();disable()},20000);
+   const response=await fetch('https://cdn.jsdelivr.net/npm/jolt-physics@1.1.2/dist/jolt-physics.wasm-compat.js',{
+    signal:abort.signal,credentials:'omit',referrerPolicy:'no-referrer',
+    integrity:'sha384-oCF4bycu1x6zLS1I25uoX/hyRTdYFtCXkTaQh6pzU+DIGNs8OHpVR7Ji+Y6Yia2w'
+   });
+   if(!response.ok)return disable();
+   const library=await response.blob();
+   if(mode==='off')return;
+   const run='\n;('+rubbleWorker.toString()+')(Jolt).catch(()=>self.postMessage(false))';
+   url=URL.createObjectURL(new Blob([library,run],{type:'text/javascript'}));
+   worker=new Worker(url,{type:'module',name:'Jolt impact debris'});
+   worker.onmessage=receive;
+   worker.onerror=e=>{e.preventDefault();disable()}
+  }catch{disable()}
+ }
+ function impact(e,g){
+  if(mode!=='ready'||emit.length>=3||g.rest)return;
+  const who=g.players[e.i],attack=g.players[1-e.i];
+  const heavy=e.k===5&&!who.kind;
+  if(!heavy){
+   // Hard knockback shatters the ground. Ignore chip damage, beams,
+   // airborne impacts and the secondary hit of the same eruption.
+   if(e.k!==8||who.y>.75||Math.hypot(who.vx,who.vz)<9)return;
+   if(!attack.kind&&g.events.some(a=>a.i!==e.i&&a.k===5&&a.t===e.t))return
+  }
+  if(g.zones.some(a=>a.type==='lake'&&Math.hypot(a.x-e.x,a.z-e.z)<a.r))return;
+  emit.push([e.x,e.z,heavy?0:attack.kind,heavy,e.id])
+ }
+ function tick(dt,g,visible){
+  if(mode==='idle'&&g&&(solo||auth))load();
+  if(mode!=='ready')return;
+  if(!visible){if(emit.length||running||busy&&!clear)reset();return}
+  if(busy&&performance.now()-startedAt>1500)return disable();
+  if(!running&&!emit.length&&!busy)return;
+  accumulator=Math.min(4,accumulator+dt*60);
+  const steps=Math.floor(accumulator+1e-6);
+  if(busy||!steps)return;
+  accumulator-=steps;
+  const pools=g.zones.filter(a=>a.type==='lake').map(a=>[a.x,a.z,a.r]);
+  busy=true;startedAt=performance.now();
+  worker.postMessage({serial,clear,rocks:g.pillars,pools,emit,steps});
+  clear=false;emit.length=0
+ }
+ return {tick,impact,reset,meshes,get status(){return mode},get pending(){return busy}}
+})();
 function clearFX(){
+ shatteredStone.reset();
  for(const pair of duo)for(const b of pair)b.streamCall=null;
  for(const id of ['call0','call1'])$(id).hidden=true;
  for(const b of duo.flat()){b.age=b.impact=b.shoreAge=10;b.contactTick=b.shorePoint=null;b.swim=b.afloat=false;b.turn=b.drift=b.grip=b.wade=b.lastFacing=b.wonTime=b.defeatTime=b.launchLift=b.airKick=0;b.duration=b.sustain=b.roll=b.paddle=b.air=b.stridePhase=b.stroke=0;b.streamCall=-Infinity;b.launches?.clear();}for(let e of effects)scene.remove(e.o);effects.length=0}
@@ -940,7 +1116,14 @@ function poseTime(now,dt){
  return animClock
 }
 let fpsAt=0,frameCount=0,lastRound=0;
+// Warm shaders once behind the key art. The live lobby still renders both
+// rigs, but skip hidden scene work while a player is reading the menu.
+let titleWarm=false;
 function frame(now){
+ if(!round&&!playing&&!$('home').hidden&&$('lobby').hidden){
+   if(titleWarm){last=now;renderAt=0;requestAnimationFrame(frame);return}
+   titleWarm=true
+ }else titleWarm=false;
  if(now+2<renderAt){requestAnimationFrame(frame);return}
  const submitted=performance.now(),interval=1000/[20,30,60,30][$('quality').selectedIndex];
  // Small callback jitter must not cost a whole display refresh. Keep
@@ -1043,6 +1226,7 @@ function frame(now){
    card.animate([{opacity:0,transform:'translateY(5px)'},{opacity:1,transform:'translateY(0)',offset:.16},{opacity:1,offset:.79},{opacity:0}],{duration:card.expire-now,fill:'forwards'})
  }
  if(late)continue;
+ if(playing&&(e.k===5||e.k===8))shatteredStone.impact(e,round);
  if(e.k===13){textureAudio(true,true);burst(V(e.x,.68,e.z),fxIce,10,6)}
  if(e.k===1)tone(b.i?1240:382,b.i?510:71,.115,b.i?"sine":"triangle",.1);
  if(e.k===12)tone(b.i?290:108,b.i?1270:480,.125,"triangle",.1);
@@ -1054,7 +1238,8 @@ function frame(now){
  }
  motionSound(now);
  if(overview)battleCamera(now,delta,set);
- paintCombat();tickFlames(delta);
+ paintCombat(now);tickFlames(delta);
+ shatteredStone.tick(delta,round,playing&&!round?.rest);
  let aspect=camera.aspect;
  if(!overview){
   lens(43,.1);for(const face of cliffs)face.visible=true;for(const tower of sentinels)tower.visible=true;
