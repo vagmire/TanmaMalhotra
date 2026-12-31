@@ -47,7 +47,12 @@ try{
   await a.setViewportSize({width:844,height:390})
  }
  console.log('PASS invite URL paste, names, two private seats and host view key')
- await a.click('#ready');await wait(b,'status','Ready');await a.click('#ready');await wait(a,'flag0','Selecting')
+ await a.click('#ready')
+ await Promise.all([wait(a,'flag0','Ready ✓'),wait(b,'flag1','Ready ✓')])
+ console.log('PASS ready acknowledged on both screens')
+ await a.click('#ready')
+ await Promise.all([wait(a,'flag0','Selecting'),wait(b,'flag1','Selecting')])
+ console.log('PASS unready acknowledged on both screens')
  await Promise.all([a.click('#ready'),b.tap('#ready')])
  const both=fn=>Promise.all([a,b].map(fn))
  const fight=async()=>{await both(p=>p.waitForFunction(()=>!document.getElementById('hud').hidden&&!document.getElementById('skills').classList.contains('idle')))}

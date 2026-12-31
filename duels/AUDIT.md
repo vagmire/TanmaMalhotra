@@ -1,3 +1,69 @@
+# Aetherborn 2.7.3 • Held attacks and simultaneous casting
+
+[Play build 24](https://aetherborn-duels.cutebead8192.chatgpt.site/?v=2.7.3&build=24) · [Game source](https://github.com/vagmire/TanmaMalhotra/tree/cf55cd0cb932e5f5f6bbc8cdeaf174676fc79649/duels)
+
+## What stopped the streams
+
+| Reproduction on 2.7.1 | Fix and regression result |
+| --- | --- |
+| Hold both streams without network loss. After about 4.7 seconds the next energy payment can fail. In a 12-second duel the jet disappeared for 134 of 360 ticks. | Keep the channel open while energy recovers. A recharging stream cannot block a paid pulse or deal extra damage. In both seat orders all 360 ticks showed both beams, with 46 paid pulses per fighter and one cast each. Release and dodge cancelled the channel. |
+| Delay one active connection by 795 ms while the rival advances the room. Movement and beam input were cleared together. | Keep the original movement timeout. The server gives an established hold up to 1.25 seconds of grace without extending movement. All 40 delayed-input cases passed at 230, 500, 795, 1000 and 1200 ms with both seat orders and both server RPC paths. Stale sequences, silence, pause and recovery were tested separately. |
+| New movement messages could replace a button release behind a database write. | Preserve the original server receipt time of a coalesced release. A test with 180 ms of intervening movement retained separate release and movement times. Client timestamps cannot advance either action. Already simulated ticks are never rewritten. |
+| The browser cleared the physical hold during network recovery. Touch lift could also generate a second activation from a zero-detail click. | Keep pointer capture or the keyboard hold through temporary transport loss. Reset on actual release, cancellation, focus loss and round changes. Eleven Chromium input tests passed with injected socket and HTTP failures. |
+| First use of the two beams triggered shader compilation during the fight. | Prepare the programs on the menu. In 12 full-scene Chromium SwiftShader WebGL frames at 844×390, including five moving frames, the scene used 102 draw calls compared with 109 before. All 37,450 triangles, 550 dust points and 73 stamped effects remained. The first clash went from six shader compile calls and three program links to zero. These counters measure work submitted to WebGL. |
+
+The local player sees a predicted beam pose while a fresh input is awaiting acknowledgement. The authoritative server decides energy, damage, collision, attack interruption and match results. Release time below measures the delay until the browser received a snapshot showing both streams off. It does not measure the exact final damage tick.
+
+## Follow-up on hosted response time
+
+On the published 2.7.2 server, both clients first showed both streams off about 0.9 seconds after release. An outstanding database response was delaying the next input. Build 24 admits the hold change to the authenticated seat inbox while the earlier query is pending. The room still commits one ordered simulation state at a time. A regression using the Worker socket listener and a deliberately delayed SQLite response failed on 2.7.2 and passed on 2.7.3 for both seats. It checks that the other seat can see the press and release before the delayed response returns, repeated input is coalesced, and damage attempts do not duplicate.
+
+## Regression coverage
+
+All 14 Node suites and eight browser suites in the package scripts passed. They include 726 seeded matches covering 774 rounds, 32 simultaneous heavy attack races, six consecutive matches in one room, a ten-minute virtual-clock test, 316 animation samples, simultaneous touch controls, arena camera checks and adaptive rendering. Tests used real browser processes with emulated touch and synthetic network faults where specified.
+
+The eight browser suites ran against build 23. Build 24 has identical game and rendering code in the browser, with only the displayed version changed. All 14 Node suites ran against build 24.
+
+Two independent Chromium sessions passed the local multiplayer suite on build 24. The build 23 local multiplayer run used a Chromium host and a Linux WebKit guest connected by WebSockets to the compiled game's RPC with isolated SQLite storage. It passed independent camera and aim, flight, rejoin, continuous attack and release, two rounds, a rematch, public matching, two Aquoro selections, Water Gun, swimming, diving, underwater dodge, resurfacing, socket closure, one-way loss and recovery.
+
+The first live returning-rival check timed out entering combat during a rapid ready, cancel and ready sequence. The test had waited for the guest to see Ready, and could accept a stale Selecting status on the host as cancellation confirmation. This does not establish that the host saw both changes. The revised test waits for both browsers to acknowledge each transition. It passed on build 24, including both match outcomes, switching to another fighter in the same room, reloading both browsers and starting a third battle using the saved rival. Rapid repeated ready toggles remain unverified. No lobby behavior was changed to produce this result.
+
+## Performance and live hold test
+
+Two private Chromium sessions at 810×395 used Fast 3D software rendering with adaptive resolution. Build 22 used keyboard holds in both windows. In builds 23 and 24 the guest pressed the actual Hydro Cannon button through the emulated touch screen while the host held 2 for Flamethrower. In each case the automated players held for 12 seconds. The published HTML was checked against the compiled game. The table measures completed canvas submissions. The simultaneous interval includes only pairs of active server snapshots no more than 500 ms and 15 simulation ticks apart.
+
+| Server and seat | Both active / hold snapshots | Full hold FPS | Both active FPS | Both active p95 frame ms | Worst frame ms during both |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 2.7.1 public host | 20 / 47 | 28.38 | 25.93 | 63.6 | 136.6 |
+| 2.7.1 public guest | 19 / 46 | 28.87 | 30.16 | 46.5 | 73.7 |
+| 2.7.2 local host | 139 / 140 | 28.99 | 29.11 | 42.9 | 151.2 |
+| 2.7.2 local guest | 140 / 141 | 28.8 | 28.95 | 38.8 | 207.1 |
+| 2.7.2 public host | 47 / 49 | 29.84 | 29.86 | 42.4 | 94.6 |
+| 2.7.2 public guest | 44 / 46 | 29.28 | 29.37 | 44.7 | 107.8 |
+| 2.7.3 public host | 48 / 50 | 30.03 | 30.04 | 37.6 | 49 |
+| 2.7.3 public guest | 43 / 45 | 30.03 | 30.04 | 39.7 | 50 |
+
+Snapshots before the server first observed both streams are included in the denominator. After both began, the final 2.7.3 checks found the following.
+
+| Seat | Gaps | Time to first paired snapshot | Time from lift to both off | Updates per second | Hold uses for each player |
+| --- | ---: | ---: | ---: | ---: | --- |
+| keyboard | 0 | 772.21 ms | 732.11 ms | 4.16 | [1, 1] |
+| touch | 0 | 964.92 ms | 766 ms | 3.74 | [1, 1] |
+
+A second live run at 844×390 used a 15-second hold with keyboard and emulated touch on build 24. During simultaneous streaming, the clients averaged 29.98 and 29.96 FPS. Their p95 frame times were 39.9 and 39.2 ms. Once both streams began, every subsequent snapshot in both sessions showed them active. The release confirmations took 748.22 and 719.59 ms.
+
+In the 12-second test, the two clients also averaged 29.97 and 29.83 FPS through the paired heavy attacks. During the projectile test, one frame took 117.5 ms. The software renderer used an adaptive internal canvas ranging from 356×173 to 534×260 across the two sessions. One interval of 513.9 ms between updates on the guest was excluded from its strict simultaneous timing measurement and remains in the full hold result. The one-off timing differences between versions include server and test host variability.
+
+[Per-client benchmark reports](benchmarks/holds-2.7.3.json) include timing percentiles, the network cadence, hold counts, action ticks and health. These test results include no player credentials.
+
+Both players then fired projectiles and heavy attacks. Intermittent delays remain in the hosted round trip. The shared clock runs at 30 Hz, but network updates arrive less frequently. Two active streams can exchange damage when only one has a charged pulse.
+
+In separate 22-second scripted fights at 844×390, one Linux Chromium process averaged 29.79 FPS overall, 29.57 during beam clashes and 29.62 during paired heavy attacks. Linux WebKit averaged 21.71, 23.62 and 17.05 FPS respectively. Both tests used Fast 3D in a software-rendering environment. They measure one local renderer with two fighters. They do not establish hardware-accelerated Safari performance.
+
+**Stable 30 FPS remains unverified on iPhone.** No physical iPhone was attached. At a steady 30 FPS each frame would take about 33.3 ms. Slow frames exceeded that budget. WebKit on Linux and a simulated touch viewport differ from iOS Safari and the iPhone GPU.
+
+---
+
 # Aetherborn 2.7 • Returning rivals
 
 31 December 2026 · [Play build 21](https://aetherborn-duels.cutebead8192.chatgpt.site/?v=2.7&build=21) · [Source revision](https://github.com/vagmire/TanmaMalhotra/tree/11451b0862f914f280173d070fa0a732eb2672a4/duels)
