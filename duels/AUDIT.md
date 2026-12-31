@@ -1,3 +1,61 @@
+# Aetherborn 2.8.1 • Build 27
+
+[Play AETHERBORN](https://vagmire.github.io/TanmaMalhotra/aetherborn/) · [Game code](https://github.com/vagmire/TanmaMalhotra/tree/ba0a77cea3e2d309e1d3cce6cfe8f3ce9807e630/duels)
+
+## Combat audit
+
+These are deterministic tests with scripted inputs. Each 60-match comparison uses the same 15 seeds per map and fighter, fighting the other creature. Easy is the lowest difficulty. The old measurements use the preceding production simulation. The 30 Hz simulation clock is independent of rendered frames.
+
+| Script | Before | Build 27 |
+| --- | ---: | ---: |
+| Stay at spawn and hold the stream button against Easy | 59/60 wins | 0/60 |
+| Stay at spawn and shoot Ember or Water Gun on every cooldown against Easy | 60/60 wins | 21/60 |
+| Stay at spawn and tap only the stream when available every six ticks across all three difficulties | No baseline recorded | 0/144 |
+
+- The energy loop previously kept attacking indefinitely. A single press now spends at most five pulses. At normal energy, pulses start on ticks 1, 6, 11, 16 and 21. After 25 active ticks the attack stops for 66 ticks. A fresh press can fire on tick 92. The shared meter also limits taps. The last five active ticks remain usable and the circular cooldown starts after them. Low energy can space pulses farther apart. Releasing early stops the stream.
+- A pause used to send the same input as a real release. The server now separates a stale connection from an observed release and keeps rapid release and re-press events when packets merge. The input suite covered 40 combinations of simultaneous bursts and delays of 230–1,200 ms across both transports, both seats and both server processing orders.
+- Windup could make a queued skill look unavailable without explaining whether the tap registered. The button now says **Queued**. Switching attacks or dodging never restores spent pulses.
+- Easy now recognizes repeated quick shots fired from one position. Movement, an attack change, a break in firing, steam or the next round clears that pattern. Normal and Hard can retreat diagonally, sidestep a closing attacker and counter a missed cut. There are no bonus stats. One weakness remains. A script that charged straight in while combining ranged attacks and cuts still won 41/48 on Normal and 9/48 on Hard. These figures do not estimate human win rates.
+
+## Match results
+
+- A generic result and creature label made same-creature wins ambiguous. Both clients now identify the winning player and fighter using the winning seat, independent of rematch selections. Each shows the score from its own side. The winner gets a close-up and an individual victory pose. Draws and cancellations have no champion.
+- The result model used to regain 100 HP visually and lose its damage marks. The browser checks verified the final 11 HP and all four damage stages on each winning rig. Ten result scenarios included both seats, long names, solo play, matching creatures, draws, cancellation and screen sizes from 320 × 568 to 1280 × 720.
+- A live-round forfeit previously left the room series unchanged. It now awards exactly one win. Duplicate result snapshots, timeout of both players and pre-fight cancellation cannot create another win. Reloading the results screen also preserves the next selected creature.
+
+## Regression checks
+
+- 726 seeded matches, 774 rounds and 186,766 simulation ticks, plus four clock decisions and a final-tick knockout. A separate ten-minute virtual clock processed 12,000 commands with zero retries. The room tests completed six matches and 12 rounds in one session and a separate eight-rematch test with creature switches.
+- Two independent Chromium contexts on the local test adapter verified private room entry, separate cameras and aiming, flight, reload, two knockouts, a rematch, isolated public pairing, mirrored Aquoro selection, Water Gun damage, swim, dive, underwater dodge, resurfacing and damage after two simulated network failures. The rematch test checked the winner on both screens twice and rejoined via saved rivals for a third fight. The adapter uses the production game and service logic with a local database.
+- Touch and keyboard tests covered independent inputs, blur, pointer cancellation, disconnect, release while offline and a 360-tick held input. The charge meter and remaining time matched the simulation. Control fit was checked at eight sizes.
+
+## Published checks and limitations
+
+The public invitation launched the correct game in two independent Chromium contexts. The guest opened the copied GitHub Pages URL and joined the host's map. The clipboard-denied fallback, room autofill, ready buttons, held attack limit and release were exercised through the actual private service. The invitation test saw 35 and 37 combat snapshots. The first attempt at the separate live rematch test hit the test machine's proxy certificate error before loading the game. The rerun bypassed certificate verification only for the two test contexts. The deployed game code was unchanged.
+
+Both live clients showed Vega and Vulkar as the winner in two matches. The first paired Vulkar against Aquoro. The second paired two Vulkars after a same-room rematch. The public read-only feed also worked. Both test clients then left, reloaded and paired through saved rivals for a third match without an invitation.
+
+### Rendering and network
+
+The FPS samples below count canvas submissions in Fast 3D on one virtual CPU host with WebGL disabled. Both clients share its resources. Simultaneous attack samples include only intervals between consecutive server snapshots where both jets were active. The new bursts are short and network sampling is sparse. The old 12-second holds and the new four bursts give different sample sizes, so a difference between the runs does not establish a rendering improvement.
+
+| Arena and run | Screen | Simultaneous bursts, keyboard / touch | Heavy attacks, keyboard / touch |
+| --- | --- | ---: | ---: |
+| Alpine Grove, old deployed build 26 | 844 × 390 | 20.14 / 16.57 FPS | 22.18 / 27.94 FPS |
+| Ember Ring, local build 27 | 810 × 395 | 14.50 / 12.91 FPS | 24.92 / 13.75 FPS |
+| Alpine Grove, first live build 27 run | 810 × 395 | 25.16 / 23.22 FPS | 25.37 / 26.23 FPS |
+| Alpine Grove, repeat build 27 | 844 × 390 | 11.68 / 23.76 FPS | 18.92 / 16.26 FPS |
+
+The first deployed stress run flagged a socket closing before the initial connection finished. The client recovered. Both seats had four bursts, a projectile and a heavy attack apiece. They agreed on 54 and 78 HP. The sampled bursts had no interior gaps. Across the first live run the first shared active snapshot arrived approximately 0.51 to 1.14 seconds after the local press. This includes the other seat's input and server confirmation. It does not measure time to the locally predicted animation.
+
+The repeated run passed the full socket and combat checks, including four paired bursts followed by paired projectiles and heavy attacks. Both screens ended on 54 and 78 HP.
+
+A physical iPhone was unavailable. These measurements cannot establish stable 30 FPS on Safari. Another open issue is Aquoro's face near a lagoon bank. In a pre-release geometry probe, shoreline terrain could obscure the eyes during a dive. The whole model remained partially visible in the 104 sampled software-rendered views. This release leaves that camera issue open.
+
+[Raw measurements](benchmarks/duels-2.8.1.json)
+
+---
+
 # Aetherborn 2.8.0 • Build 26
 
 [Play AETHERBORN](https://vagmire.github.io/TanmaMalhotra/aetherborn/) · [Game code](https://github.com/vagmire/TanmaMalhotra/tree/b11b1d545c7759c5f23baa320d3385be88efcc16/duels) · [Invitation page](https://github.com/vagmire/TanmaMalhotra/tree/d9683772ee4a770888de27baa97da9ecef0d74a6/aetherborn)

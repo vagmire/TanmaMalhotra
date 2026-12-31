@@ -1,0 +1,1301 @@
+{
+  "version": "2.8.1",
+  "build": 27,
+  "environment": "Two independent Chromium contexts on a virtual host. Fast 3D CPU canvas with keyboard and simulated touch. The first two runs used 810 \u00d7 395, the last used 844 \u00d7 390. Overlap uses consecutive active snapshots up to 500 ms apart. No physical iPhone or GPU result.",
+  "Ember Ring (local)": [
+    {
+      "seat": 0,
+      "arena": 1,
+      "continuity": {
+        "input": "keyboard",
+        "paired": 17,
+        "gaps": 0,
+        "casts": [
+          {
+            "paired": 2,
+            "onsetMs": 1102.72,
+            "releaseMs": 382.43,
+            "gaps": 0
+          },
+          {
+            "paired": 5,
+            "onsetMs": 358.1,
+            "releaseMs": 550.49,
+            "gaps": 0
+          },
+          {
+            "paired": 6,
+            "onsetMs": 207.12,
+            "releaseMs": 375.94,
+            "gaps": 0
+          },
+          {
+            "paired": 4,
+            "onsetMs": 387.89,
+            "releaseMs": 380.41,
+            "gaps": 0
+          }
+        ]
+      },
+      "link": "R1  0\u20130   0:56\nWS \u00b7 14 ms",
+      "canvasMin": [
+        453,
+        221
+      ],
+      "canvasMax": [
+        664,
+        323
+      ],
+      "visibilityChanges": 0,
+      "forcedWebGLDiagnostics": 7,
+      "sockets": 1,
+      "closed": 0,
+      "cycleMs": 12635.6,
+      "holdMs": 7622.9,
+      "snapshots": 97,
+      "pairedSnapshots": 17,
+      "clashSnapshots": 17,
+      "paused": 0,
+      "net": {
+        "sent": 97,
+        "sentHeld": 51,
+        "sentHz": 7.68,
+        "receivedHz": 7.68,
+        "ackRange": [
+          30,
+          124
+        ],
+        "sendGapMs": [
+          115.86,
+          248.6,
+          450.67
+        ],
+        "receiveGapMs": [
+          113.82,
+          235.64,
+          778.28
+        ],
+        "receiveOver500ms": 2,
+        "echoedMs": [
+          99.68,
+          269.07,
+          778.49
+        ],
+        "ackStep": [
+          1,
+          2,
+          3
+        ],
+        "serverTickStep": [
+          3,
+          7,
+          13
+        ]
+      },
+      "latestBothJets": {
+        "intervals": 31,
+        "measuredMs": 2327.3,
+        "fps": 13.32,
+        "p50ms": 67.1,
+        "p95ms": 109.8,
+        "worstMs": 172.4
+      },
+      "cycles": {
+        "intervals": 205,
+        "measuredMs": 12556.2,
+        "fps": 16.33,
+        "p50ms": 53.2,
+        "p95ms": 106.2,
+        "worstMs": 390.6
+      },
+      "hold": {
+        "intervals": 95,
+        "measuredMs": 7419.7,
+        "fps": 12.8,
+        "p50ms": 67,
+        "p95ms": 181.3,
+        "worstMs": 390.6
+      },
+      "bothJets": {
+        "intervals": 26,
+        "measuredMs": 1793.2,
+        "fps": 14.5,
+        "p50ms": 63.1,
+        "p95ms": 101.6,
+        "worstMs": 109.8
+      },
+      "clashing": {
+        "intervals": 26,
+        "measuredMs": 1793.2,
+        "fps": 14.5,
+        "p50ms": 63.1,
+        "p95ms": 101.6,
+        "worstMs": 109.8
+      },
+      "windowsMsFromPress": [
+        [
+          1102.72,
+          1109.39
+        ],
+        [
+          4627.4,
+          5295.35
+        ],
+        [
+          8044.52,
+          8821.66
+        ],
+        [
+          11684.49,
+          12312.8
+        ]
+      ],
+      "energyAfterHold": [
+        86.11,
+        84.7
+      ],
+      "hpAfterHold": [
+        84,
+        76
+      ],
+      "projectiles": {
+        "intervals": 28,
+        "measuredMs": 1180.3,
+        "fps": 23.72,
+        "p50ms": 34,
+        "p95ms": 99.8,
+        "worstMs": 123.1
+      },
+      "heavy": {
+        "intervals": 70,
+        "measuredMs": 2808.8,
+        "fps": 24.92,
+        "p50ms": 34,
+        "p95ms": 80.4,
+        "worstMs": 133.7
+      },
+      "actions": [
+        [
+          0,
+          "projectile",
+          471
+        ],
+        [
+          1,
+          "projectile",
+          471
+        ],
+        [
+          0,
+          "windup",
+          507
+        ],
+        [
+          1,
+          "windup",
+          507
+        ],
+        [
+          1,
+          "heavy",
+          521
+        ],
+        [
+          0,
+          "heavy",
+          523
+        ]
+      ],
+      "uses": [
+        [
+          4,
+          4
+        ],
+        [
+          6,
+          6
+        ]
+      ],
+      "endHP": [
+        54,
+        76
+      ]
+    },
+    {
+      "seat": 1,
+      "arena": 1,
+      "continuity": {
+        "input": "touch",
+        "paired": 18,
+        "gaps": 0,
+        "casts": [
+          {
+            "paired": 2,
+            "onsetMs": 318.93,
+            "releaseMs": 203.07,
+            "gaps": 0
+          },
+          {
+            "paired": 5,
+            "onsetMs": 232.03,
+            "releaseMs": 307.2,
+            "gaps": 0
+          },
+          {
+            "paired": 6,
+            "onsetMs": 245.7,
+            "releaseMs": 234.91,
+            "gaps": 0
+          },
+          {
+            "paired": 5,
+            "onsetMs": 162.16,
+            "releaseMs": 206.44,
+            "gaps": 0
+          }
+        ]
+      },
+      "link": "R1  0\u20130   0:56\nWS \u00b7 7 ms",
+      "canvasMin": [
+        453,
+        221
+      ],
+      "canvasMax": [
+        664,
+        323
+      ],
+      "visibilityChanges": 0,
+      "forcedWebGLDiagnostics": 7,
+      "sockets": 1,
+      "closed": 0,
+      "cycleMs": 12729.3,
+      "holdMs": 7879.7,
+      "snapshots": 92,
+      "pairedSnapshots": 18,
+      "clashSnapshots": 18,
+      "paused": 0,
+      "net": {
+        "sent": 93,
+        "sentHeld": 51,
+        "sentHz": 7.31,
+        "receivedHz": 7.23,
+        "ackRange": [
+          23,
+          113
+        ],
+        "sendGapMs": [
+          127.9,
+          237.56,
+          473.91
+        ],
+        "receiveGapMs": [
+          122.82,
+          288.43,
+          731.95
+        ],
+        "receiveOver500ms": 1,
+        "echoedMs": [
+          81.52,
+          243.27,
+          405.02
+        ],
+        "ackStep": [
+          1,
+          2,
+          3
+        ],
+        "serverTickStep": [
+          4,
+          7,
+          13
+        ]
+      },
+      "latestBothJets": {
+        "intervals": 28,
+        "measuredMs": 2467.9,
+        "fps": 11.35,
+        "p50ms": 72.3,
+        "p95ms": 186.3,
+        "worstMs": 329.1
+      },
+      "cycles": {
+        "intervals": 197,
+        "measuredMs": 12646.7,
+        "fps": 15.58,
+        "p50ms": 57.8,
+        "p95ms": 116.3,
+        "worstMs": 401.2
+      },
+      "hold": {
+        "intervals": 97,
+        "measuredMs": 7662.4,
+        "fps": 12.66,
+        "p50ms": 71.1,
+        "p95ms": 186.3,
+        "worstMs": 401.2
+      },
+      "bothJets": {
+        "intervals": 21,
+        "measuredMs": 1627.1,
+        "fps": 12.91,
+        "p50ms": 71.8,
+        "p95ms": 122.5,
+        "worstMs": 186.3
+      },
+      "clashing": {
+        "intervals": 21,
+        "measuredMs": 1627.1,
+        "fps": 12.91,
+        "p50ms": 71.8,
+        "p95ms": 122.5,
+        "worstMs": 186.3
+      },
+      "windowsMsFromPress": [
+        [
+          4505.33,
+          5198.96
+        ],
+        [
+          8046.7,
+          8636.23
+        ],
+        [
+          11492.56,
+          12090.41
+        ]
+      ],
+      "energyAfterHold": [
+        86.11,
+        84.7
+      ],
+      "hpAfterHold": [
+        84,
+        76
+      ],
+      "projectiles": {
+        "intervals": 25,
+        "measuredMs": 1188.7,
+        "fps": 21.03,
+        "p50ms": 38,
+        "p95ms": 87.7,
+        "worstMs": 162.7
+      },
+      "heavy": {
+        "intervals": 39,
+        "measuredMs": 2836.3,
+        "fps": 13.75,
+        "p50ms": 62.3,
+        "p95ms": 132.4,
+        "worstMs": 136
+      },
+      "actions": [
+        [
+          0,
+          "projectile",
+          471
+        ],
+        [
+          1,
+          "projectile",
+          471
+        ],
+        [
+          0,
+          "windup",
+          507
+        ],
+        [
+          1,
+          "windup",
+          507
+        ],
+        [
+          1,
+          "heavy",
+          521
+        ],
+        [
+          0,
+          "heavy",
+          523
+        ]
+      ],
+      "uses": [
+        [
+          4,
+          4
+        ],
+        [
+          6,
+          6
+        ]
+      ],
+      "endHP": [
+        54,
+        76
+      ]
+    }
+  ],
+  "Alpine Grove (deployed, first attempt)": [
+    {
+      "seat": 0,
+      "arena": 0,
+      "continuity": {
+        "input": "keyboard",
+        "paired": 8,
+        "gaps": 0,
+        "casts": [
+          {
+            "paired": 2,
+            "onsetMs": 1022.74,
+            "releaseMs": 803.25,
+            "gaps": 0
+          },
+          {
+            "paired": 2,
+            "onsetMs": 895.76,
+            "releaseMs": 771.54,
+            "gaps": 0
+          },
+          {
+            "paired": 3,
+            "onsetMs": 506.98,
+            "releaseMs": 1020.4,
+            "gaps": 0
+          },
+          {
+            "paired": 1,
+            "onsetMs": 1039.42,
+            "releaseMs": 735.51,
+            "gaps": 0
+          }
+        ]
+      },
+      "link": "R1  0\u20130   0:50\nWS \u00b7 420 ms",
+      "canvasMin": [
+        453,
+        221
+      ],
+      "canvasMax": [
+        664,
+        323
+      ],
+      "visibilityChanges": 0,
+      "forcedWebGLDiagnostics": 7,
+      "sockets": 2,
+      "closed": 1,
+      "cycleMs": 14813.6,
+      "holdMs": 8780.4,
+      "snapshots": 54,
+      "pairedSnapshots": 8,
+      "clashSnapshots": 8,
+      "paused": 0,
+      "net": {
+        "sent": 134,
+        "sentHeld": 70,
+        "sentHz": 9.05,
+        "receivedHz": 3.65,
+        "ackRange": [
+          18,
+          150
+        ],
+        "sendGapMs": [
+          89.03,
+          272.16,
+          437.48
+        ],
+        "receiveGapMs": [
+          253.66,
+          468.11,
+          594.35
+        ],
+        "receiveOver500ms": 2,
+        "echoedMs": [
+          354.08,
+          598.91,
+          687.63
+        ],
+        "ackStep": [
+          2,
+          5,
+          9
+        ],
+        "serverTickStep": [
+          8,
+          14,
+          17
+        ]
+      },
+      "latestBothJets": {
+        "intervals": 32,
+        "measuredMs": 1551.1,
+        "fps": 20.63,
+        "p50ms": 37.3,
+        "p95ms": 159.9,
+        "worstMs": 277.1
+      },
+      "cycles": {
+        "intervals": 308,
+        "measuredMs": 14683.9,
+        "fps": 20.98,
+        "p50ms": 34.8,
+        "p95ms": 122.7,
+        "worstMs": 458.5
+      },
+      "hold": {
+        "intervals": 150,
+        "measuredMs": 8534.8,
+        "fps": 17.58,
+        "p50ms": 35.8,
+        "p95ms": 159.9,
+        "worstMs": 458.5
+      },
+      "bothJets": {
+        "intervals": 16,
+        "measuredMs": 636,
+        "fps": 25.16,
+        "p50ms": 32.4,
+        "p95ms": 159.9,
+        "worstMs": 159.9
+      },
+      "clashing": {
+        "intervals": 16,
+        "measuredMs": 636,
+        "fps": 25.16,
+        "p50ms": 32.4,
+        "p95ms": 159.9,
+        "worstMs": 159.9
+      },
+      "windowsMsFromPress": [
+        [
+          1022.74,
+          1319.14
+        ],
+        [
+          6232.16,
+          6472.95
+        ],
+        [
+          9775.68,
+          10265.1
+        ]
+      ],
+      "energyAfterHold": [
+        86.58,
+        85.17
+      ],
+      "hpAfterHold": [
+        84,
+        78
+      ],
+      "projectiles": {
+        "intervals": 52,
+        "measuredMs": 1731.2,
+        "fps": 30.04,
+        "p50ms": 32.9,
+        "p95ms": 42.1,
+        "worstMs": 56.2
+      },
+      "heavy": {
+        "intervals": 89,
+        "measuredMs": 3507.9,
+        "fps": 25.37,
+        "p50ms": 36.3,
+        "p95ms": 70,
+        "worstMs": 108
+      },
+      "actions": [
+        [
+          0,
+          "projectile",
+          621
+        ],
+        [
+          1,
+          "projectile",
+          623
+        ],
+        [
+          1,
+          "windup",
+          674
+        ],
+        [
+          0,
+          "windup",
+          688
+        ],
+        [
+          1,
+          "heavy",
+          688
+        ],
+        [
+          0,
+          "heavy",
+          704
+        ]
+      ],
+      "uses": [
+        [
+          4,
+          4
+        ],
+        [
+          6,
+          6
+        ]
+      ],
+      "endHP": [
+        54,
+        78
+      ]
+    },
+    {
+      "seat": 1,
+      "arena": 0,
+      "continuity": {
+        "input": "touch",
+        "paired": 8,
+        "gaps": 0,
+        "casts": [
+          {
+            "paired": 2,
+            "onsetMs": 1138.71,
+            "releaseMs": 752.58,
+            "gaps": 0
+          },
+          {
+            "paired": 2,
+            "onsetMs": 760.42,
+            "releaseMs": 528.03,
+            "gaps": 0
+          },
+          {
+            "paired": 3,
+            "onsetMs": 506.79,
+            "releaseMs": 756.6,
+            "gaps": 0
+          },
+          {
+            "paired": 1,
+            "onsetMs": 1000.57,
+            "releaseMs": 824.35,
+            "gaps": 0
+          }
+        ]
+      },
+      "link": "R1  0\u20130   0:50\nWS \u00b7 401 ms",
+      "canvasMin": [
+        453,
+        221
+      ],
+      "canvasMax": [
+        664,
+        323
+      ],
+      "visibilityChanges": 0,
+      "forcedWebGLDiagnostics": 7,
+      "sockets": 1,
+      "closed": 0,
+      "cycleMs": 14789.9,
+      "holdMs": 9011,
+      "snapshots": 51,
+      "pairedSnapshots": 8,
+      "clashSnapshots": 8,
+      "paused": 0,
+      "net": {
+        "sent": 134,
+        "sentHeld": 69,
+        "sentHz": 9.06,
+        "receivedHz": 3.45,
+        "ackRange": [
+          29,
+          164
+        ],
+        "sendGapMs": [
+          91.22,
+          177.67,
+          1158.25
+        ],
+        "receiveGapMs": [
+          257.94,
+          537.57,
+          608.46
+        ],
+        "receiveOver500ms": 3,
+        "echoedMs": [
+          361.97,
+          543.22,
+          1158.75
+        ],
+        "ackStep": [
+          2,
+          6,
+          10
+        ],
+        "serverTickStep": [
+          8,
+          14,
+          39
+        ]
+      },
+      "latestBothJets": {
+        "intervals": 34,
+        "measuredMs": 2035,
+        "fps": 16.71,
+        "p50ms": 41.6,
+        "p95ms": 186.6,
+        "worstMs": 345.1
+      },
+      "cycles": {
+        "intervals": 330,
+        "measuredMs": 14709.6,
+        "fps": 22.43,
+        "p50ms": 34.4,
+        "p95ms": 97,
+        "worstMs": 532.7
+      },
+      "hold": {
+        "intervals": 158,
+        "measuredMs": 8823.9,
+        "fps": 17.91,
+        "p50ms": 36.4,
+        "p95ms": 137.9,
+        "worstMs": 532.7
+      },
+      "bothJets": {
+        "intervals": 15,
+        "measuredMs": 645.9,
+        "fps": 23.22,
+        "p50ms": 36,
+        "p95ms": 108.1,
+        "worstMs": 108.1
+      },
+      "clashing": {
+        "intervals": 15,
+        "measuredMs": 645.9,
+        "fps": 23.22,
+        "p50ms": 36,
+        "p95ms": 108.1,
+        "worstMs": 108.1
+      },
+      "windowsMsFromPress": [
+        [
+          5926.42,
+          6186.41
+        ],
+        [
+          9613.79,
+          10129.58
+        ]
+      ],
+      "energyAfterHold": [
+        86.58,
+        85.17
+      ],
+      "hpAfterHold": [
+        84,
+        78
+      ],
+      "projectiles": {
+        "intervals": 52,
+        "measuredMs": 1765.7,
+        "fps": 29.45,
+        "p50ms": 32.6,
+        "p95ms": 39.1,
+        "worstMs": 113.3
+      },
+      "heavy": {
+        "intervals": 96,
+        "measuredMs": 3660.4,
+        "fps": 26.23,
+        "p50ms": 36.2,
+        "p95ms": 61.1,
+        "worstMs": 75.2
+      },
+      "actions": [
+        [
+          0,
+          "projectile",
+          621
+        ],
+        [
+          1,
+          "projectile",
+          623
+        ],
+        [
+          1,
+          "windup",
+          674
+        ],
+        [
+          0,
+          "windup",
+          688
+        ],
+        [
+          1,
+          "heavy",
+          688
+        ],
+        [
+          0,
+          "heavy",
+          704
+        ]
+      ],
+      "uses": [
+        [
+          4,
+          4
+        ],
+        [
+          6,
+          6
+        ]
+      ],
+      "endHP": [
+        54,
+        78
+      ]
+    }
+  ],
+  "firstRunStatus": "Initial WebSocket closed before connection completed. Recovered, test flagged the run.",
+  "Alpine Grove (deployed, repeated)": [
+    {
+      "seat": 0,
+      "arena": 0,
+      "continuity": {
+        "input": "keyboard",
+        "paired": 10,
+        "gaps": 0,
+        "casts": [
+          {
+            "paired": 3,
+            "onsetMs": 858.22,
+            "releaseMs": 812.28,
+            "gaps": 0
+          },
+          {
+            "paired": 2,
+            "onsetMs": 837.95,
+            "releaseMs": 537.92,
+            "gaps": 0
+          },
+          {
+            "paired": 2,
+            "onsetMs": 818.86,
+            "releaseMs": 794.87,
+            "gaps": 0
+          },
+          {
+            "paired": 3,
+            "onsetMs": 572.89,
+            "releaseMs": 975.76,
+            "gaps": 0
+          }
+        ]
+      },
+      "link": "R1  0\u20130   0:52\nWS \u00b7 426 ms",
+      "canvasMin": [
+        472,
+        218
+      ],
+      "canvasMax": [
+        692,
+        319
+      ],
+      "visibilityChanges": 0,
+      "forcedWebGLDiagnostics": 7,
+      "sockets": 1,
+      "closed": 0,
+      "cycleMs": 14810.4,
+      "holdMs": 9549.2,
+      "snapshots": 56,
+      "pairedSnapshots": 10,
+      "clashSnapshots": 10,
+      "paused": 0,
+      "net": {
+        "sent": 121,
+        "sentHeld": 74,
+        "sentHz": 8.17,
+        "receivedHz": 3.78,
+        "ackRange": [
+          15,
+          133
+        ],
+        "sendGapMs": [
+          104.11,
+          233.2,
+          604.54
+        ],
+        "receiveGapMs": [
+          255.62,
+          428.07,
+          493.47
+        ],
+        "receiveOver500ms": 0,
+        "echoedMs": [
+          384.11,
+          578.22,
+          633.4
+        ],
+        "ackStep": [
+          2,
+          6,
+          6
+        ],
+        "serverTickStep": [
+          8,
+          12,
+          16
+        ]
+      },
+      "latestBothJets": {
+        "intervals": 21,
+        "measuredMs": 2048.3,
+        "fps": 10.25,
+        "p50ms": 74.9,
+        "p95ms": 195.1,
+        "worstMs": 325.4
+      },
+      "cycles": {
+        "intervals": 236,
+        "measuredMs": 14718.3,
+        "fps": 16.03,
+        "p50ms": 46.4,
+        "p95ms": 169.1,
+        "worstMs": 325.4
+      },
+      "hold": {
+        "intervals": 141,
+        "measuredMs": 9258.2,
+        "fps": 15.23,
+        "p50ms": 46.6,
+        "p95ms": 172.4,
+        "worstMs": 325.4
+      },
+      "bothJets": {
+        "intervals": 12,
+        "measuredMs": 1027.5,
+        "fps": 11.68,
+        "p50ms": 58.7,
+        "p95ms": 325.4,
+        "worstMs": 325.4
+      },
+      "clashing": {
+        "intervals": 12,
+        "measuredMs": 1027.5,
+        "fps": 11.68,
+        "p50ms": 58.7,
+        "p95ms": 325.4,
+        "worstMs": 325.4
+      },
+      "windowsMsFromPress": [
+        [
+          858.22,
+          1373.66
+        ],
+        [
+          6099.55,
+          6354.95
+        ],
+        [
+          10127.96,
+          10431.12
+        ],
+        [
+          13728.39,
+          14346.83
+        ]
+      ],
+      "energyAfterHold": [
+        84.23,
+        83.76
+      ],
+      "hpAfterHold": [
+        84,
+        78
+      ],
+      "projectiles": {
+        "intervals": 55,
+        "measuredMs": 1822,
+        "fps": 30.19,
+        "p50ms": 32.9,
+        "p95ms": 48.1,
+        "worstMs": 91.6
+      },
+      "heavy": {
+        "intervals": 59,
+        "measuredMs": 3118.3,
+        "fps": 18.92,
+        "p50ms": 40.4,
+        "p95ms": 110.4,
+        "worstMs": 185.1
+      },
+      "actions": [
+        [
+          0,
+          "projectile",
+          563
+        ],
+        [
+          1,
+          "projectile",
+          567
+        ],
+        [
+          1,
+          "windup",
+          619
+        ],
+        [
+          0,
+          "windup",
+          621
+        ],
+        [
+          1,
+          "heavy",
+          633
+        ],
+        [
+          0,
+          "heavy",
+          637
+        ]
+      ],
+      "uses": [
+        [
+          4,
+          4
+        ],
+        [
+          6,
+          6
+        ]
+      ],
+      "endHP": [
+        54,
+        78
+      ]
+    },
+    {
+      "seat": 1,
+      "arena": 0,
+      "continuity": {
+        "input": "touch",
+        "paired": 9,
+        "gaps": 0,
+        "casts": [
+          {
+            "paired": 3,
+            "onsetMs": 829.92,
+            "releaseMs": 782.09,
+            "gaps": 0
+          },
+          {
+            "paired": 1,
+            "onsetMs": 1008.66,
+            "releaseMs": 533.5,
+            "gaps": 0
+          },
+          {
+            "paired": 2,
+            "onsetMs": 1061.58,
+            "releaseMs": 1189.38,
+            "gaps": 0
+          },
+          {
+            "paired": 3,
+            "onsetMs": 722.34,
+            "releaseMs": 884.64,
+            "gaps": 0
+          }
+        ]
+      },
+      "link": "R1  0\u20130   0:52\nWS \u00b7 389 ms",
+      "canvasMin": [
+        472,
+        218
+      ],
+      "canvasMax": [
+        692,
+        319
+      ],
+      "visibilityChanges": 0,
+      "forcedWebGLDiagnostics": 7,
+      "sockets": 1,
+      "closed": 0,
+      "cycleMs": 14904.3,
+      "holdMs": 9569.4,
+      "snapshots": 54,
+      "pairedSnapshots": 9,
+      "clashSnapshots": 9,
+      "paused": 0,
+      "net": {
+        "sent": 134,
+        "sentHeld": 88,
+        "sentHz": 8.99,
+        "receivedHz": 3.62,
+        "ackRange": [
+          10,
+          137
+        ],
+        "sendGapMs": [
+          95.84,
+          190.84,
+          515.11
+        ],
+        "receiveGapMs": [
+          246.15,
+          530.1,
+          647.49
+        ],
+        "receiveOver500ms": 3,
+        "echoedMs": [
+          381.14,
+          629.88,
+          777.28
+        ],
+        "ackStep": [
+          2,
+          4,
+          9
+        ],
+        "serverTickStep": [
+          8,
+          13,
+          23
+        ]
+      },
+      "latestBothJets": {
+        "intervals": 35,
+        "measuredMs": 1834.6,
+        "fps": 19.08,
+        "p50ms": 37.6,
+        "p95ms": 178,
+        "worstMs": 235.9
+      },
+      "cycles": {
+        "intervals": 291,
+        "measuredMs": 14841.7,
+        "fps": 19.61,
+        "p50ms": 36.3,
+        "p95ms": 132.8,
+        "worstMs": 333.8
+      },
+      "hold": {
+        "intervals": 194,
+        "measuredMs": 9277.8,
+        "fps": 20.91,
+        "p50ms": 35.4,
+        "p95ms": 125.5,
+        "worstMs": 333.8
+      },
+      "bothJets": {
+        "intervals": 23,
+        "measuredMs": 968.2,
+        "fps": 23.76,
+        "p50ms": 35.3,
+        "p95ms": 95.2,
+        "worstMs": 100.6
+      },
+      "clashing": {
+        "intervals": 23,
+        "measuredMs": 968.2,
+        "fps": 23.76,
+        "p50ms": 35.3,
+        "p95ms": 95.2,
+        "worstMs": 100.6
+      },
+      "windowsMsFromPress": [
+        [
+          829.92,
+          1340.17
+        ],
+        [
+          10568.78,
+          10776.04
+        ],
+        [
+          13930.34,
+          14559.39
+        ]
+      ],
+      "energyAfterHold": [
+        84.23,
+        83.76
+      ],
+      "hpAfterHold": [
+        84,
+        78
+      ],
+      "projectiles": {
+        "intervals": 55,
+        "measuredMs": 1856.6,
+        "fps": 29.62,
+        "p50ms": 31.1,
+        "p95ms": 56.5,
+        "worstMs": 100.5
+      },
+      "heavy": {
+        "intervals": 54,
+        "measuredMs": 3321.2,
+        "fps": 16.26,
+        "p50ms": 56.3,
+        "p95ms": 128.5,
+        "worstMs": 147.9
+      },
+      "actions": [
+        [
+          0,
+          "projectile",
+          563
+        ],
+        [
+          1,
+          "projectile",
+          567
+        ],
+        [
+          1,
+          "windup",
+          619
+        ],
+        [
+          0,
+          "windup",
+          621
+        ],
+        [
+          1,
+          "heavy",
+          633
+        ],
+        [
+          0,
+          "heavy",
+          637
+        ]
+      ],
+      "uses": [
+        [
+          4,
+          4
+        ],
+        [
+          6,
+          6
+        ]
+      ],
+      "endHP": [
+        54,
+        78
+      ]
+    }
+  ],
+  "repeatStatus": "Passed"
+}
