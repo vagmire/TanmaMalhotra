@@ -548,7 +548,24 @@ $('watch').onclick=async()=>{
  try{await navigator.clipboard.writeText(key);note('Unreal view key copied')}catch{prompt('Unreal view key',key)}
 };
 $('revoke').onclick=()=>{desired='disableView';note('')};
-$('copy').onclick=async()=>{let url=location.origin+'/?room='+auth.code;try{await navigator.clipboard.writeText(url);note('Invite copied')}catch{prompt('Copy this invite',url)}};
+// Share only the public eight-character room code. The branded address
+// also works in browsers which cannot write to a cross-origin clipboard.
+const inviteHome='https://vagmire.github.io/TanmaMalhotra/aetherborn/';
+$('copy').onclick=async()=>{
+ if(!auth||!inviteCode(auth.code))return;
+ const url=inviteHome+'?room='+inviteCode(auth.code);
+ try{
+   await navigator.clipboard.writeText(url);
+   note('AETHERBORN invite copied')
+ }catch{
+   if(!auth||$('lobby').hidden)return;
+   const field=$('shareLink');
+   field.value=url;$('shareDialog').showModal();field.focus();field.select();
+   field.setSelectionRange(0,url.length)
+ }
+};
+$('shareLink').onclick=e=>e.target.select();
+$('shareClose').onclick=()=>$('shareDialog').close();
 // Pipeline inputs independently of snapshot arrival. Never advance health locally.
 let expedite=null,homeFormat=null,homeArena=null;
 function roomPacket(op){
@@ -655,6 +672,7 @@ async function pump(id){
  if(id===epoch)setTimeout(()=>pump(id),disconnected?500:Math.max(4,(state?.phase==='lobby'||state?.phase==='over'?400:65)-(performance.now()-t)))
 }
 function leave(inform=true){
+ if($('shareDialog')?.open)$('shareDialog').close();
  skipVote=false;$('skip').textContent='Skip intro';retry=0;nextSocket=0;
  if($('privateBox').hidden)$('inviteName').value=$('name').value;
  $('watch').textContent='UE view';
@@ -666,7 +684,8 @@ function leave(inform=true){
  try{sessionStorage.removeItem('duel')}catch{}
  if(old&&inform)post({...old,op:'leave'}).catch(()=>{});
  music.pause();selectPending=false;resetView();release();solo=false;active=playing=false;state=round=null;show('home',true);show('out',false);show('hud',false);show('lobby',false);privateView(false);select(pick);seen=0;clearFX();
- rivalButton();if(location.search)history.replaceState({},'',location.pathname)
+ rivalButton();if(location.search)history.replaceState({},'',location.pathname);
+ if(window.parent!==window)window.parent.postMessage('aetherborn:home','https://vagmire.github.io')
 }
 for(let id of ['return','leave','back'])$(id).onclick=()=>leave();
 $('change').onclick=()=>{
@@ -681,6 +700,7 @@ let stateBeforePause=false;
 function apply(d){
  if(!solo&&d.phase==='fight'&&round&&state?.phase==='fight'&&d.game?.t<round.t)return;
  const prev=state?.phase;state=d;seatNo=d.me;latest=performance.now();
+ if(d.phase!=='lobby'&&$('shareDialog')?.open)$('shareDialog').close();
  if(d.phase==='lobby'){
  if(homeArena===null)homeArena=$('map').value;
  $('map').value=String(d.arena||0);$('map').disabled=true;

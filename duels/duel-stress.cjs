@@ -154,6 +154,7 @@ async function until(predicate,description,ms=10000){
 const seen=(s,k)=>new Set([...s.events.values()].filter(e=>e.kind===k).map(e=>e.seat)).size===2
 const wait=(p,id,t)=>p.waitForFunction(([id,t])=>document.getElementById(id).textContent.includes(t),[id,t])
 async function report(s){
+ if(!s.snaps.length){errors.push([s.i,'no battle snapshots']);return}
  const d=await s.p.evaluate(()=>({...window.__bench,end:performance.now(),link:document.getElementById('link').textContent}))
  const key=(n,type='keydown')=>d.keys.find(x=>x[1]===type&&x[2]==='Digit'+n)?.[0]
  const start=key(2),end=key(2,'keyup')
@@ -216,7 +217,7 @@ async function run(){
  const expected=await (await worker.default.fetch(new Request(target.href),{})).text()
  const b=await chromium.launch({executablePath:process.env.CHROMIUM||undefined,
    args:['--no-sandbox','--disable-webgl','--disable-gpu'],
-   proxy:process.env.HTTPS_PROXY?{server:process.env.HTTPS_PROXY,bypass:'localhost,127.0.0.1'}:undefined})
+   proxy:!local&&process.env.HTTPS_PROXY?{server:process.env.HTTPS_PROXY}:undefined})
  const both=fn=>Promise.all(seats.map(s=>fn(s.p)))
  try{
    console.log('Fast 3D CPU canvas submission benchmark',target.origin,width,height,seconds,'seconds')
