@@ -1,8 +1,17 @@
-# Aetherborn 2.6
+# Aetherborn 2.7.1
 
-[Play Aetherborn Duels](https://aetherborn-duels.cutebead8192.chatgpt.site/?v=2.6&build=18)
+[Play Aetherborn Duels](https://aetherborn-duels.cutebead8192.chatgpt.site/?v=2.7.1&build=22)
 
 The duels directory contains the 3D game, its shared 30 Hz simulation and its authoritative two-player Worker. The standalone prototype at the repository root is a separate build.
+
+## Rematches and returning friends
+
+- Choose **Private Battle** and create a room. Share the eight-character code or copy the invite once. Your friend can open the URL or paste it directly into the join box. Both players can choose the same fighter.
+- Both players press **Ready**. At the results screen each can switch fighter before choosing **Rematch**. In the last 100 ms of a heavy attack, a nonlethal hit still deals damage but the charge completes. The series score stays in the room while both players are there. A rematch starts a clean match with the same two seats.
+- After leaving, both players can choose **Play last rival** on the same browsers. This creates a fresh private room when both are online. The first returning player picks the match format. The other player joins automatically after choosing Play last rival. This feature does not notify an offline player. A random pairing key and the rival's display name are saved in local storage. Only the latest private pairing is retained. Forget, clearing site data, changing browser or playing a different friend can require a new invitation.
+- **Online Multiplayer** matches two people seeking the same format. Once one person readies, the other has 30 seconds to respond. If the other player fails to ready, the waiting player searches again. There is no bot fallback.
+- **UE view** is optional and available to private hosts in the lobby. It enables a read-only WebSocket at /watch. Copy the private key for the separate Unreal source project. Never share the key publicly. Revoke in the lobby or close the room to end access. Spectators cannot send gameplay inputs through this endpoint. Browser combat uses the authoritative simulation in arena.js.
+- To test repeated matches run `npm run qa:host` and then `npm run test:rivals` in another terminal. A trusted deployed URL can be supplied as BENCH_URL for the private sequence including the spectator feed. The public matchmaking test only runs on an isolated local database.
 
 ## The forest arena
 

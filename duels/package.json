@@ -4,13 +4,14 @@
   "type": "module",
   "scripts": {
     "build": "node compile.mjs",
-    "test": "node checks.cjs && node service-checks.cjs && node balance.cjs && node latency-checks.cjs && node result-checks.cjs",
+    "test": "node checks.cjs && node service-checks.cjs && node balance.cjs && node latency-checks.cjs && node result-checks.cjs && node fairness-checks.cjs && node rooms-checks.cjs && node upgrade-checks.cjs && node observer-checks.cjs && node input-logic-checks.cjs && node cinematic-checks.cjs",
     "test:camera": "node camera-checks.mjs",
     "test:browser": "node camera-checks.mjs && node input-checks.mjs && node motion-checks.mjs && node rig-checks.mjs && node regression-checks.mjs && node pacing-checks.mjs",
     "qa:host": "node qa-server.mjs",
     "test:online": "node online-checks.mjs",
     "test:stress": "node stress.mjs",
-    "test:duel-stress": "node duel-stress.cjs"
+    "test:duel-stress": "node duel-stress.cjs",
+    "test:rivals": "node returning-checks.mjs"
   },
   "devDependencies": {
     "esbuild": "0.28.2",

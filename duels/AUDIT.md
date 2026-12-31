@@ -1,3 +1,35 @@
+# Aetherborn 2.7 • Returning rivals
+
+31 December 2026 · [Play build 21](https://aetherborn-duels.cutebead8192.chatgpt.site/?v=2.7&build=21) · [Source revision](https://github.com/vagmire/TanmaMalhotra/tree/11451b0862f914f280173d070fa0a732eb2672a4/duels)
+
+## What changed and what was tested
+
+- In the 2.6.2 baseline, simultaneous heavy inputs at a 235 ms update cadence produced attack windups on ticks 6 and 13. Whoever wrote first could interrupt the other player. The Worker now timestamps each distinct press at ingress and schedules already received commands before catch-up, bounded to 350 ms and never before committed simulation time. The first version of the fix missed a delayed database response. Bounding the simulation horizon fixed that second case. All 32 combinations of writer order, input cadence, spoofed times and simulated database delay passed. Real differences in packet arrival can still alter outcomes.
+- A connected opponent could leave a ready player stuck in public matchmaking indefinitely. The 30-second ready check now ends that pairing, allowing the ready player to search again. A private guest leaving before a battle no longer destroys the host's invitation. The room tests verified old-seat rejection, eight consecutive matches with fresh fighters and a new private pairing after a simulated day.
+- The lobby now accepts full invite links and shows both names, creatures and ready states. A browser test caught a room exit erasing the player cards before public search. The correction clears the text fields without removing the card nodes. Six viewport layouts passed control hit tests.
+- In the isolated two-browser suite, a private pair used independent cameras and aim, flew, reloaded, finished two rounds and rematched. The same clients then matched publicly with two Aquoros. Both observed Water Gun, swimming, diving, dodging, resurfacing, a socket closure, one-way packet loss, pause, automatic recovery and further damage. The separate mocked transport test confirmed a failed handshake can return from HTTP polling to WebSocket.
+- A published two-browser run finished two private matches, selected another fighter for match two, left and reloaded both browsers, and started a third fight using Play last rival alone. The first live observer assertion was corrected to expect an absent player count during the lobby. It then passed for both lobby and live combat. The in-memory observer test verified revocation after 29 messages. Only private hosts can grant viewing access. No Unreal executable ran here.
+- Blender 4.3.2 produced both rendered lobby portraits. The .blend reopened with two armatures, 91 and 51 bones, and 24 animation actions. Browser physics uses the shared server simulation. Projectile recoil now follows shot travel, eruptions push outward and fighter contact resolves inward velocity while preserving tangential motion. Glancing impact and sliding tests passed. The separate UE 5.6 source project uses Chaos for cosmetic reactions and debris in a read-only viewer. Engine compilation, asset import and visual results still require validation.
+- Combat and balance tests ran 726 seeded matches and 774 rounds. Service, result, 720 ms snapshot delay, input logic and cinematic checks passed. All six browser regression suites passed, including 110 camera layouts, 750 moving samples and eight control viewports.
+
+## Published performance
+
+Two independent Chromium contexts at 810×395 loaded the exact 2.7.1 production client. Both used Fast 3D software rendering with adaptive resolution. The public service hosted a private room. The figures measure canvas submissions on virtual hardware. They do not measure a physical iPhone.
+
+| Sample window | Desktop input | Emulated touch |
+| --- | ---: | ---: |
+| Full 12-second hold | 29.59 FPS | 29.63 FPS |
+| Overlapping beam clash | 28.88 FPS | 29.60 FPS |
+| Projectiles | 30.00 FPS | 30.00 FPS |
+| Heavy attacks | 29.94 FPS | 29.37 FPS |
+| Slowest frame during hold | 156.7 ms | 140.1 ms |
+| Server updates per second during hold | 3.58 | 3.75 |
+
+Both clients logged projectiles on ticks 492 and 499, windups on ticks 549 and 554 and heavy launches at 563 and 570. They agreed on 22 and 52 HP at the end of the sample. Tsunami began first, so the separate deterministic tests establish the last-100-ms behavior. The live game is still sensitive to latency and jitter. The displayed network times were 301 and 267 ms, and the longest snapshot gap reached 795 ms. One continuous hold was counted as four uses on one seat and one on the other. The server stops inferring held input on extended gaps, so the move can restart on receipt of the next valid packet. These measurements do not demonstrate stable 30 FPS or equal latency.
+
+
+---
+
 # Aetherborn 2.6 • Forest arena
 
 30 December 2026 · [Play build 18](https://aetherborn-duels.cutebead8192.chatgpt.site/?v=2.6&build=18) · [Game sources tested](https://github.com/vagmire/TanmaMalhotra/tree/af6b7d7a2cf4a0fa37a02573376d345328460de8/duels)
