@@ -1,4 +1,4 @@
-<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Aetherborn 2.8.0</title>
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Aetherborn 2.8.1</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#101425;color:#f6f3ed;font:600 14px system-ui;text-align:center;overflow:hidden;user-select:none;touch-action:none}canvas,section{position:fixed;inset:0;width:100%;height:100%}canvas{z-index:-2}section{background:linear-gradient(#080a1ab0,transparent 30%,transparent 48%,#060916db 78%,#050814)}[hidden]{display:none!important}
 button,input{font:700 13px system-ui;color:inherit;border-radius:9px;padding:12px 16px;background:#0d1428ec;border:1px solid #fff4;min-height:42px;cursor:pointer;touch-action:none}
@@ -38,6 +38,8 @@ small{font:700 10px system-ui;display:block;letter-spacing:2px;margin:4px 0;colo
 #skills .cold{box-shadow:none;color:color-mix(in srgb,var(--tone) 23%,#b6bec6);background:radial-gradient(circle,#33373f,#0c1019 73%);opacity:.75}
 #skills #fly.cold,#skills #dodge.cold{color:#d9e2ed}
 #skills button.down,#skills button:active{scale:.88;filter:none;box-shadow:0 0 12px currentColor;background:radial-gradient(circle,#405786,#101736 73%)}
+#skills #fire:before{content:"";position:absolute;pointer-events:none;left:13%;top:-9%;width:74%;height:clamp(4px,.95vmin,6px);background:linear-gradient(90deg,var(--tone) var(--fuel,100%),#142238 var(--fuel,100%));-webkit-mask:repeating-linear-gradient(90deg,#000 0 16%,transparent 16% 20%);mask:repeating-linear-gradient(90deg,#000 0 16%,transparent 16% 20%);box-shadow:inset 0 0 0 1px #ffffff66}
+#skills .hinted span{color:#ffdc83}#skills button.hinted{opacity:1;border-color:#ffd37b}
 #ult{left:31.34%;top:0}#fire{left:0;top:31.34%}#wave{right:0;top:31.34%}#burst{bottom:0;left:31.34%}
 #skills #dodge,#skills #fly{right:103%;color:#c7e6ff}#dodge{bottom:0}#fly{bottom:45%}
 #hud #aux{top:9%;height:34px;left:auto;right:2%;width:auto;bottom:auto}
@@ -136,7 +138,7 @@ small{font:700 10px system-ui;display:block;letter-spacing:2px;margin:4px 0;colo
 #skills,#skills button,#skills button *{-webkit-touch-callout:none;-webkit-user-select:none;touch-action:none}
 #skills.idle{opacity:.46;pointer-events:none}
 #out.portrait{animation:resultIn 1.18s both}
-@keyframes resultIn{0%,70%{opacity:0}100%{opacity:1}}
+@keyframes resultIn{0%,70%{opacity:0;visibility:hidden}71%{visibility:visible}100%{opacity:1}}
 #stats,#detail,#record{max-width:95vw;overflow-wrap:anywhere}
 @media(orientation:portrait){
  #options{top:14%;left:3%;max-width:92%;display:flex;flex-direction:row;flex-wrap:wrap;justify-content:center}
@@ -320,6 +322,82 @@ body:has(#home:not([hidden])) #sound{right:max(12px,env(safe-area-inset-right));
 #shareDialog{width:min(92vw,485px);padding:19px;border:1px solid #fbc979;background:#0a1426;color:white;border-radius:14px}
 #shareDialog::backdrop{background:#010818b8}
 #shareLink{width:100%;margin:14px 0;touch-action:auto;user-select:text}
+/* Frame the live winner on the left, with the score always local-first. */
+#out,#out.portrait{
+ --gold:#ffdb86;--space:clamp(4px,1.2vmin,14px);--pad:max(12px,env(safe-area-inset-right));
+ display:grid;grid-template-columns:100%;align-content:center;justify-content:center;
+ justify-items:center;padding:0;margin:0;background:#060d20e8;backdrop-filter:none;
+ color:#f7f8ff;text-shadow:none;font-size:clamp(12px,1.8vmin,18px);isolation:isolate
+}
+#out.portrait{
+ grid-template-columns:53.3% 46.7%;align-content:stretch;
+ background:linear-gradient(102deg,transparent 20%,#040b1e38 39%,#071222ee 54%,#060e20fa 75%,#0d1c30),
+ linear-gradient(#05102175,transparent 25%,transparent 55%,#061024dc 79%,#040c1c);
+ animation:resultIn 1.1s both
+}
+#out.portrait:before{position:absolute;inset:0;content:'';pointer-events:none;z-index:-1;background:radial-gradient(ellipse 48% 62% at 19% 23%,#ffbf593b,transparent 70%)}
+#out.tideWin:before{background:radial-gradient(ellipse 48% 62% at 19% 23%,#8edcfe38,transparent 70%)}
+#champion{position:relative;width:100%;height:100%;display:grid;justify-items:center;pointer-events:none}
+#laurels{position:absolute;width:clamp(90px,22vh,270px);top:max(1.6vh,env(safe-area-inset-top));filter:drop-shadow(0 2px 5px #27150eac)}
+#medallion{display:grid;justify-items:center;align-content:center;position:absolute;bottom:4vh;width:96%;text-shadow:0 1px 6px #050c1a,0 1px 15px #040d19}
+#out small,#out.portrait small{display:block;margin:0;letter-spacing:.19em;color:#ffdd90;font:800 clamp(10px,1.62vmin,16px)/1.5 system-ui}
+#out #titleRole{width:88%;display:flex;align-items:center;justify-content:center;gap:1.2em;color:#ffdc84;letter-spacing:.35em}
+#titleRole:before,#titleRole:after{content:'';width:21%;height:2px;background:linear-gradient(90deg,transparent,#ffdc84)}
+#titleRole:after{transform:rotate(180deg)}
+#winnerName{font:900 clamp(22px, min(6.8vh,4.4vw),78px)/1.13 system-ui;letter-spacing:-.03em;max-width:96%;overflow-wrap:anywhere;margin:.04em 0 .16em}
+#winnerCreature{font-size:clamp(11px,2vmin,21px);font-weight:800;letter-spacing:.15em;text-transform:uppercase;color:#ffb76e}
+.tideWin #winnerCreature{color:#88eaff}
+#summary{display:grid;grid-auto-rows:max-content;align-content:center;align-self:center;justify-items:center;gap:var(--space);width:min(90%,540px);padding-inline:var(--pad);max-height:100%;overflow:auto;touch-action:pan-y;scrollbar-width:thin}
+#out.portrait #summary{width:min(99%,590px);padding-left:0;padding-right:max(4vw,env(safe-area-inset-right));padding-block:max(6px,env(safe-area-inset-top)) max(6px,env(safe-area-inset-bottom))}
+#out #result{font:950 clamp(25px, min(8.7vh,5.5vw),86px)/1.1 system-ui;transform:skew(-7deg);margin:0 0 .1em;letter-spacing:.027em;background:linear-gradient(#fff5d8 24%,#ffc960 84%);background-clip:text;-webkit-background-clip:text;color:transparent;text-shadow:none;filter:drop-shadow(0 2px 0 #9d4929)}
+#out.lost #result{background-image:linear-gradient(#f5faff,#a8c0e1);filter:drop-shadow(0 2px 0 #435878)}
+#roundline{display:flex;align-items:center;justify-content:center;gap:1.2em;color:#a9c6de;text-transform:uppercase;letter-spacing:.1em;font-size:.88em;font-weight:800}
+#roundline span{width:4em}
+#score{font-size:1.9em;color:white;font-variant-numeric:tabular-nums;line-height:1.1}
+#out #series{font-size:.86em;letter-spacing:.14em;color:#b2c9e1;margin:0;white-space:nowrap}
+#out #stats{display:flex;justify-content:space-around;align-items:center;padding:clamp(5px,1.6vh,20px) 0;margin:.15em 0;width:100%;background:linear-gradient(90deg,transparent,#203045a3,transparent);border-block:1px solid #cbdcf136;font-size:.92em;color:#bcd1e6}
+#stats span{flex:1;display:grid;gap:.2em}
+#stats span+span{border-left:1px solid #bcd4f336}
+#stats b{color:#fff;font-size:1.7em;line-height:1.12;font-variant-numeric:tabular-nums}
+#out #record,#out #detail{font-size:.92em;margin:0;color:#c4d4e4;line-height:1.35}
+#out #detail{color:#ffda8f}
+#record:empty,#detail:empty{display:none}
+#replay{width:100%;display:grid;gap:var(--space);margin-top:.25em}
+#out #replay button{font-size:1em;min-height:clamp(35px,6.3vh,58px);padding:4px 9px;border:1px solid #97b5d859;background:linear-gradient(#182940,#0b1529);letter-spacing:.015em}
+#out #replay #again{background:linear-gradient(#ffedac,#ffb84a);font-size:1.2em;min-height:clamp(37px,7.2vh,67px);color:#271b0b;box-shadow:inset 0 0 0 2px #bd7429,inset 0 0 0 3px #fff5bd;border-color:var(--gold)}
+#out #replay button:hover{border-color:var(--gold)}
+#secondary{display:flex;gap:var(--space)}
+#secondary button{flex:1}
+#sound:has(~ #out:not([hidden])){display:none}
+@media(max-height:410px){
+ #out{--space:3px}#out #series,#out #detail,#out #record{font-size:10px}
+ #out #replay button{font-size:11px;min-height:31px}
+ #out #replay #again{min-height:34px}
+ #out #stats{padding:5px 0}
+ #out #result{font-size:clamp(24px,8.2vh,33px)}
+ #out #summary{padding-block:4px max(4px,env(safe-area-inset-bottom))}
+}
+@media(max-aspect-ratio:11/10){
+ #out.portrait{grid-template-columns:100%;grid-template-rows:minmax(35%,1fr) auto;background:linear-gradient(#07152870,transparent 17%,transparent 32%,#061124f4 51%,#071123 80%,#101e36)}
+ #out.portrait #summary{width:min(98%,520px);padding:0 4% max(2.4vh,env(safe-area-inset-bottom));align-self:end}
+ #out #result{font-size:clamp(28px,5vh,56px)}
+ #out.portrait #laurels{width:12vh}
+ #medallion{bottom:1.5vh}
+ #winnerName{font-size:clamp(24px,7.5vw,48px)}
+ #winnerCreature{font-size:clamp(12px,3vw,16px)}
+ #out #stats{padding:1vh 0}
+}
+@media(max-aspect-ratio:11/10) and (max-height:700px){
+ #out{--space:3px}
+ #out.portrait #summary{padding-bottom:max(8px,env(safe-area-inset-bottom))}
+ #out #stats{padding:4px 0}
+ #out #stats b{font-size:16px}
+ #out #replay button{min-height:32px;font-size:11px}
+ #out #replay #again{min-height:34px}
+ #medallion{bottom:.6vh}
+}
+@media(prefers-reduced-motion:reduce){#out.portrait{animation:none}}
+
 </style>
 <dialog id=shareDialog aria-label="Copy AETHERBORN invite"><b>Copy your AETHERBORN invite</b><input id=shareLink readonly aria-label="Invitation link"><button class=gold id=shareClose>Done</button></dialog>
 <button id=sound>SFX ON</button>
@@ -336,6 +414,36 @@ body:has(#home:not([hidden])) #sound{right:max(12px,env(safe-area-inset-right));
 <div class=row><strong id=room></strong><button id=copy>Copy invite</button><button id=watch hidden title="Enable a read-only Unreal spectator key">UE view</button><button id=revoke hidden>Revoke</button><button class=gold id=ready>Ready</button><button id=back>Leave</button></div></div>
 <div id=note></div></div></section>
 <section id=hud hidden><button id=leave>Exit</button><button id=view title="Switch between the duel and full arena (V)" aria-pressed=false>Full map</button><div id=call0 class=moveCall hidden></div><div id=call1 class=moveCall hidden></div><div id=meters></div><div id=link></div><div id=feedback></div><div id=banner></div><div id=stick><div id=knob></div></div><button id=skip>Skip intro</button><div id=arrow hidden></div><div id=you hidden>YOU</div><div id=aimPoint hidden></div><div id=fps></div>
-<div id=viewHint hidden><span>Drag to rotate · Pinch to zoom · Full map for a wider view</span><b>WASD move · 1–4 attack · Hold 2 to channel · Shift dodge<br>Space fly or dive · Q/E altitude · C aim · V map · R reset</b></div><div id=aux><button id=lock aria-pressed=true title="Toggle free aim (C). Drag to orbit, pinch or scroll to zoom. R resets the camera.">Tracking</button></div><div id=skills></div></section>
-<section hidden id=out><small id=label></small><h1 id=result></h1><div id=stats></div><div id=record></div><div id=series></div><div id=detail></div><div class=row><button id=change hidden></button><button id=again class=gold>Rematch</button><button id=return>Return to lobby</button></div></section>
+<div id=viewHint hidden><span>Drag to rotate · Pinch to zoom · Full map for a wider view</span><b>WASD move · 1–4 attack · Hold 2 for a 5-pulse burst · Shift dodge<br>Space fly or dive · Q/E altitude · C aim · V map · R reset</b></div><div id=aux><button id=lock aria-pressed=true title="Toggle free aim (C). Drag to orbit, pinch or scroll to zoom. R resets the camera.">Tracking</button></div><div id=skills></div></section>
+<section hidden id=out aria-labelledby=result>
+ <div id=champion>
+  <svg id=laurels viewBox="0 0 204 62" aria-hidden="true">
+   <defs>
+    <linearGradient id=champGold x2="0%" y2="100%"><stop stop-color="#fffae3"/><stop offset=".53" stop-color="#ffdb77"/><stop offset="1" stop-color="#dc8c2e"/></linearGradient>
+    <g id=sprig fill="url(#champGold)">
+     <path d="M74 45C43 51 22 37 9 11 24 33 45 45 74 45ZM20 26Q6 22 4 5 18 12 20 26M32 36Q16 35 8 23 24 24 32 36M44 43Q28 48 17 37 31 35 44 43M58 47Q44 56 30 48 44 43 58 47M73 46Q63 57 47 55 58 46 73 46M26 30Q19 21 24 11 30 22 26 30M38 38Q29 28 35 20 42 30 38 38M50 41Q43 38 45 26 56 34 50 41M64 44Q54 38 56 29 66 35 64 44Z"/>
+    </g>
+   </defs>
+   <use href="#sprig"/><use href="#sprig" transform="translate(204) scale(-1 1)"/>
+   <path fill="url(#champGold)" stroke="#965018" stroke-width=".8" d="M78 18L93 28 102 8 111 28 126 18 120 43H84ZM85 46H119V51H85Z"/>
+   <path d="M102 26l4 7-4 6-4-6Z" fill="#8a4123"/>
+   <g fill="#fff1c8"><circle cx="77" cy="16" r="3"/><circle cx="127" cy="16" r="3"/><path d="M102 0l4 5-4 5-4-5Z"/></g>
+  </svg>
+  <div id=medallion aria-live=polite><small id=titleRole>WINNER</small><b id=winnerName dir=auto></b><span id=winnerCreature></span></div>
+ </div>
+ <div id=summary>
+   <small id=label></small><h1 id=result></h1>
+   <div id=roundline><span id=scoreA></span><b id=score></b><span id=scoreB></span></div>
+   <div id=series></div>
+   <div id=stats>
+    <span><b id=totalDamage></b>Damage</span>
+    <span><b id=totalAccuracy></b>Accuracy</span>
+    <span><b id=totalDodges></b>Dodges</span>
+   </div>
+   <div id=record></div>
+   <div id=detail role=status></div>
+   <div id=replay><button id=again class=gold>Rematch</button>
+   <div id=secondary><button id=change hidden></button><button id=return>Return to lobby</button></div></div>
+ </div>
+</section>
 <script>/*GAME*/</script></html>

@@ -375,6 +375,12 @@ function combatKey(e){
 }
 const resetPointers=[];
 function canAct(){return playing&&!disconnected&&!round?.rest}
+function spentBurst(){
+ const p=round?.players[seatNo];
+ if(!p||(!p.beamRelease&&!(p.beamHeat>=beamLimit)))return false;
+ feedback(p.cd[0]?'Burst cooling · Try another move':'Release before firing again');
+ return true
+}
 function controls(){
  $('meters').innerHTML=[0,1].map(j=>'<article><img alt="" id="badge'+j+'"><b id="tag'+j+'"></b><div class="bar"><i id="hp'+j+'"></i></div><div class="bar en"><i id="ep'+j+'"></i></div><div class="bar st"><i id="st'+j+'"></i></div></article>').join('');
  actions.forEach(k=>{
@@ -387,7 +393,7 @@ function controls(){
    if(id!==null&&b.hasPointerCapture(id))b.releasePointerCapture(id)
  });
  b.onpointerdown=e=>{
-  if(owner!==null||!canAct())return;
+  if(owner!==null||!canAct()||k===0&&spentBurst())return;
   owner=e.pointerId;e.preventDefault();b.setPointerCapture(owner);b.classList.add('down');
   if(k===0)held=true;
   if(k===3)lastTap=-1000;
@@ -440,7 +446,7 @@ function controls(){
      return
    }
    if(k>=0||key.startsWith('arrow'))e.preventDefault();
-   if(e.repeat||!canAct())return;
+   if(e.repeat||!canAct()||k===0&&spentBurst())return;
    keys.add(key);
    if(k>=0)press(k);else if(['w','a','s','d','q','e','arrowup','arrowdown','arrowleft','arrowright'].includes(key))expedite?.();
  });
@@ -459,7 +465,7 @@ function release(preserve=false){
  if(keyboard)keys.add('2')
 }
 function press(k){
- if(!canAct())return;
+ if(!canAct()||k===0&&spentBurst())return;
  let p=round.players[seatNo],why=k===3&&p.kind&&!p.dive&&!lake(round,p)?'Enter a blue lagoon':p.cd[k]&&!(k===7&&p.cd[7]<=4)?'Recharging':k===7&&p.stamina<24?'Low stamina':p.energy<(k===3&&p.kind&&!p.dive?15:costs[k])?'Low energy':'';
  if(why){feedback(why);return}if(k===7&&navigator.vibrate)navigator.vibrate(12);
  if(k===7&&!pending.some(a=>a.key===7))pending=[];
@@ -573,7 +579,11 @@ function roomPacket(op){
  // newer movement frame replaces an unsent frame. The server filters IDs.
  const actions=pending.slice(0,3).map(({key,action,dx,dz})=>
    key===7?{key,action,dx,dz}:{key,action});
- return {...auth,op,kind:pick,seq:++seq,...input(),actions,receipt:state?.ack||0,
+ const u=input();
+ // A neutral frame during a transport pause is not a physical release.
+ if(!u.held&&(state?.paused||typeof disconnected!=='undefined'&&disconnected)&&
+    (typeof held!=='undefined'&&held||typeof keys!=='undefined'&&keys.has('2')))u.physicalHold=true;
+ return {...auth,op,kind:pick,seq:++seq,...u,actions,receipt:state?.ack||0,
    matchId:state?.matchId,roundNo:round?.number}
 }
 function roomError(d){
@@ -732,7 +742,12 @@ function apply(d){
  }
  if(!d.game)return;
  if(d.phase==='over'&&prev!=='over')finishAt=performance.now();
- if(!solo&&(!prev||prev==='lobby'||prev==='over'&&d.phase!=='over'))restoreSelection(d.people[seatNo].kind);
+ if(!solo&&(!prev||prev==='lobby'||prev==='over'&&d.phase!=='over')){
+   // On reload the finished fighter still owns the stats, while nextKind
+   // is the selection for the next game. Keep later local edits intact.
+   const seat=d.people[seatNo];
+   restoreSelection(d.phase==='over'?(seat.nextKind??seat.kind):seat.kind)
+ }
  if(!solo&&d.rival&&!d.public&&d.people.length===2&&prev!==d.phase){
   try{
    lastRival={name:d.people[1-seatNo].name,key:d.rival};
@@ -754,29 +769,57 @@ function apply(d){
  show('home',false);show('hud',d.phase!=='over');show('out',d.phase==='over');
  $('out').classList.toggle('portrait',d.phase==='over'&&round.winner<2&&round.winner!==null);
  if(d.phase==='over'){
- const stats=round.stats[seatNo],won=round.winner===seatNo;
- $('stats').textContent=(round.winner===2?'Draw':d.people[round.winner].name+' wins')+' · '+stats.damage+' damage · '+stats.dodges+' dodges · '+Math.round(stats.hits*100/Math.max(1,stats.uses))+'% accuracy · '+round.history.map(w=>w===2?'D':w===seatNo?'W':'L').join(' ');
- if(prev!=='over'){
-  if(!d.cancelled)tone(won?330:250,won?880:77,.8);
-  showRecord(d,stats,won)
- }
- playing=false;$('result').textContent=round.winner===2?'DRAW':round.winner===seatNo?'VICTORY':'DEFEAT';
- $('label').textContent=d.reason||(round.timedOut?'TIME UP':'RIFTFALL');$('detail').textContent=d.people[seatNo].ready?'Rematch requested':d.people[1-seatNo].ready?'Opponent wants a rematch':round.score[seatNo]+' – '+round.score[1-seatNo]+' · '+Math.ceil(round.t/30)+' seconds';
- if(d.cancelled){
-  $('result').textContent='CANCELLED';$('stats').textContent='Match ended before combat';
-  $('detail').textContent='No result recorded'
- }
- show('again',!d.reason);show('change',!solo&&!d.reason);
- $('return').textContent=solo?'Return to lobby':'Leave room';
- $('again').textContent=solo?'Rematch':d.people[seatNo].ready?'Cancel ready':'Rematch · '+names[pick];
- $('change').textContent='Switch to '+names[1-pick];
- $('change').disabled=!!d.people[seatNo].ready;
- $('series').textContent=!solo&&d.series?'MATCH '+d.matchNo+'   /   SERIES   '+d.series[seatNo]+' – '+d.series[1-seatNo]:'';
- return
+  const winner=round.winner,won=winner===seatNo,decided=winner===0||winner===1;
+  const stats=round.stats[seatNo],other=1-seatNo;
+  const seconds=Math.ceil(round.t/30);
+  const elapsed=Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
+  // When someone leaves after a knockout the final verdict has already
+  // been recorded. Closing the room must not turn it into a forfeit.
+  const forfeit=!!d.reason&&!d.cancelled&&(round.rest||round.history.length<round.number);
+  const verdict=d.cancelled?'NO CONTEST':forfeit?decided?'FORFEIT':'DISCONNECTED':
+    round.timedOut?'TIME UP':winner===2||round.history.at(-1)===2?'MATCH COMPLETE':'KNOCKOUT';
+  const title=d.cancelled?'CANCELLED':!decided?'DRAW':won?'VICTORY':'DEFEAT';
+  const set=(id,s)=>{const el=$(id);if(el.textContent!==s)el.textContent=s};
+  playing=false;
+  $('out').classList.toggle('lost',decided&&!won);
+  $('out').classList.toggle('tideWin',decided&&round.players[winner].kind===1);
+  show('champion',decided);show('stats',!d.cancelled);show('roundline',!d.cancelled&&!forfeit);
+  // Use the winning seat and its just-finished fighter. The selection in
+  // the lobby can change independently as soon as a rematch is requested.
+  if(decided){
+   const k=round.players[winner].kind;
+   set('titleRole','WINNER');
+   set('winnerName',d.people[winner].name);
+   set('winnerCreature',names[k]+'   ·   '+(won?'You':solo?'Computer':'Opponent'));
+  }else{
+   set('winnerName','');set('winnerCreature','')
+  }
+  set('label',d.cancelled?verdict:verdict+'   /   '+elapsed);
+  set('result',title);
+  set('scoreA','You');set('scoreB',solo?'CPU':'Rival');
+  set('score',round.score[seatNo]+' – '+round.score[other]);
+  set('totalDamage',String(stats.damage));
+  set('totalAccuracy',stats.uses?Math.round(stats.hits*100/stats.uses)+'%':'—');
+  set('totalDodges',String(stats.dodges));
+  if(prev!=='over'){
+   if(!d.cancelled)tone(won?330:250,won?880:77,.8);
+   showRecord(d,stats,won)
+  }
+  const history=round.history.map(w=>w===2?'D':w===seatNo?'W':'L').join(' · ');
+  set('detail',d.cancelled?'Match cancelled before combat':forfeit?(d.reason==='Disconnect'?'Connection lost':'Opponent left'):
+   d.people[seatNo].ready?'Rematch requested':d.people[other].ready?'Opponent wants a rematch':
+   history&&round.history.length>1?'Your rounds   '+history:'');
+  show('again',!d.reason);show('change',!solo&&!d.reason);
+  set('return',solo?'Return to lobby':'Leave room');
+  set('again',solo?'Rematch':d.people[seatNo].ready?'Cancel ready':'Rematch · '+names[pick]);
+  set('change','Switch to '+names[1-pick]);
+  $('change').disabled=!!d.people[seatNo].ready;
+  set('series',!solo&&!d.cancelled&&d.series?'MATCH '+d.matchNo+'   /   SERIES   '+d.series[seatNo]+' – '+d.series[other]:'');
+  return
  }
  show('skip',d.phase==='intro');show('viewHint',d.phase==='intro');
  $('banner').classList.toggle('start',d.phase==='fight'&&!d.game.rest&&!d.paused);
- const message=d.game.rest?(d.game.timedOut?'Time up · ':'')+(d.game.lastWin===2?'Draw':names[d.game.players[d.game.lastWin].kind]+' takes round '+d.game.number)+' · Next in '+Math.ceil(d.game.rest/30):d.paused?'Waiting for opponent…'+(d.reconnectMs?' '+Math.ceil(d.reconnectMs/1000)+'s':''):d.phase==='intro'?d.remaining>3000?names[d.people[d.remaining>3880?0:1].kind]+' · '+(d.people[d.remaining>3880?0:1].kind?'WATER':'FIRE'):Math.max(1,Math.ceil(d.remaining/1000)):round.t-(round.start||0)<20?(round.number===3?'FINAL ROUND · FIGHT':'ROUND '+round.number+' · FIGHT'):'';
+ const message=d.game.rest?(d.game.timedOut?'Time up · ':'')+(d.game.lastWin===2?'Draw':(d.game.lastWin===seatNo?'You win':d.people[d.game.lastWin].name+' wins')+' round '+d.game.number)+' · Next in '+Math.ceil(d.game.rest/30):d.paused?'Waiting for opponent…'+(d.reconnectMs?' '+Math.ceil(d.reconnectMs/1000)+'s':''):d.phase==='intro'?d.remaining>3000?names[d.people[d.remaining>3880?0:1].kind]+' · '+(d.people[d.remaining>3880?0:1].kind?'WATER':'FIRE'):Math.max(1,Math.ceil(d.remaining/1000)):round.t-(round.start||0)<20?(round.number===3?'FINAL ROUND · FIGHT':'ROUND '+round.number+' · FIGHT'):'';
  const banner=$('banner');if(banner.textContent!==String(message))banner.textContent=message;
  const left=Math.ceil((round.left??2250)/30);
  const info=(round.best?'R'+round.number+'  ':'')+round.score[seatNo]+'–'+round.score[1-seatNo]+'   '+Math.floor(left/60) +':'+String(left%60).padStart(2,'0')+'\n'+(solo?'SOLO':via+' · '+rtt+' ms');
@@ -861,20 +904,23 @@ function display(){
   const label=k===3?mobility:hudLabels[b.kind][k];
   if(action.label!==label){
    action.label=label;el.dataset.name=label;el.setAttribute('aria-label',label);
-   name.textContent=label==='Flamethrower'?'Flame':label;
    icon.setAttribute('d',icons[k][b.kind]||icons[k][0])
   }
   const streaming=k===0&&b.channel&&b.jet;
-  if(k===0){
-   const low=!!streaming&&b.energy<costs[0];
-   if(action.low!==low){
-    action.low=low;
-    name.textContent=low?'Low power':label==='Flamethrower'?'Flame':label
-   }
+  const waiting=k===0&&!streaming&&b.beamRelease&&!b.cd[0];
+  const queued=b.chain?.includes(k);
+  const caption=waiting?'Release':queued?'Queued':streaming&&b.energy<costs[0]?'Low power':label==='Flamethrower'?'Flame':label;
+  if(action.caption!==caption){
+   action.caption=caption;name.textContent=caption;
+   el.classList.toggle('hinted',!!(queued||waiting))
   }
-  const left=streaming?0:b.cd[k],dim=!streaming&&!!(left>0||b.wind&&k!==7||b.energy<(k===3&&b.kind&&!b.dive?15:costs[k])||k===7&&b.stamina<24||k===3&&b.kind&&!b.dive&&!water);
+  if(k===0&&action.heat!==b.beamHeat){
+   action.heat=b.beamHeat;
+   el.style.setProperty('--fuel',100*(beamLimit-(b.beamHeat||0))/beamLimit+'%')
+  }
+  const left=streaming?0:b.cd[k],dim=!streaming&&!!(waiting||left>0||b.wind&&k!==7||b.energy<(k===3&&b.kind&&!b.dive?15:costs[k])||k===7&&b.stamina<24||k===3&&b.kind&&!b.dive&&!water);
   if(action.dim!==dim){action.dim=dim;el.classList.toggle('cold',dim)}
-  const span=k===3?mobilityCooldown(b):timers[k];
+  const span=k===0&&b.beamHeat===beamLimit?beamRecovery+timers[0]:k===3?mobilityCooldown(b):timers[k];
   if(action.left===left&&action.span===span)continue;
   action.left=left;action.span=span;
   clock.style.setProperty('--cd',360*left/span+'deg');
@@ -1197,7 +1243,7 @@ function frame(now){
  // first acknowledgement. Never predict a hit, clash, damage or energy.
  const local=auth&&!solo&&i===seatNo&&canAct();
  const firing=local&&(held||keys.has('2'));
- b.localJet=local?Number(!!(firing&&(p.jet||!p.wind&&!p.dash&&!p.lock&&p.energy>=costs[0]&&pending.some(c=>c.key===0)))):undefined;
+ b.localJet=local?Number(!!(firing&&(p.jet||!p.beamRelease&&!(p.beamHeat>=beamLimit)&&!p.wind&&!p.dash&&!p.lock&&p.energy>=costs[0]&&pending.some(c=>c.key===0)))):undefined;
  b.jetAim=b.localJet?p.angle+headingInput():undefined;
  const face=round?(p.cut||p.wind?p.dir:b.jetAim??p.aim??p.angle):(i?-1:1)*(pick===i?.77:.98);
  const turnAngle=face-b.g.rotation.y;
@@ -1218,12 +1264,17 @@ function frame(now){
  b.g.rotation.y+=Math.atan2(Math.sin(turnAngle),Math.cos(turnAngle))*(snap||!round?1:1-Math.exp(-delta*25));
  b.v.set(p.vx,0,p.vz);
  Object.assign(b,{hp:p.hp,hit:p.hit/30,attack:p.attack/30,flying:p.flight||state?.phase==="intro"&&!p.kind&&dest.y>.4,cast:p.cast/30,inv:p.inv/10});
- if(!closing&&round&&state.phase==='over'&&round.winner===i){b.hp=100;
-   b.v.set(0,0,0);b.flying=false;b.hit=b.attack=0;b.age=10;
- }
  b.bank=Math.sign((p.dx||0)*Math.cos(p.angle)-(p.dz||0)*Math.sin(p.angle));b.wind=p.wind&&!solo&&playing?Math.max(1,p.wind-Math.max(0,time*30-round.t)):p.wind;b.swim=!!(p.swim||p.dive||p.kind&&state?.phase==='intro'&&lake(round,dest));b.evade=p.dash;b.jet=b.localJet??p.jet;b.jump=p.leap;
+ b.victoryPose=!closing&&state?.phase==='over'&&round?.winner===i;
+ if(b.victoryPose){
+   // Pose on land even after an aerial or underwater finish. Leave HP intact.
+   b.pos.set(0,0,0);b.g.rotation.y=b.i?-.51:.54;
+   b.v.set(0,0,0);b.flying=b.swim=b.afloat=false;
+   b.wind=b.hit=b.attack=b.inv=b.cast=b.evade=b.jet=b.jump=b.bank=b.turn=0;
+   b.drift=b.wade=b.paddle=b.airKick=b.launchLift=0;b.shoreAge=b.age=b.impact=10
+ }
  animate(b,delta);
- if(p.dive)b.halo.visible=b.shade.visible=false;
+ if(p.dive&&!b.victoryPose)b.halo.visible=b.shade.visible=false;
  if(!round)b.g.rotation.y+=.15*Math.sin(time*.93+i);
 
  let w=ripple[i];w.visible=!!round&&(p.swim||p.afloat||p.dive)&&!!lake(round,p);w.position.set(b.pos.x,.065,b.pos.z);w.scale.setScalar((p.dive?1.3:1)+.12*Math.sin(time*7));
@@ -1272,10 +1323,16 @@ function frame(now){
  for(const mesh of ripple)mesh.visible=false;
  for(const o of fxCache)o.visible=false;
  for(const e of effects)e.o.visible=false;
- win.pos.set(0,0,0);win.shade.position.set(0,.04,0);win.g.rotation.y=win.i?-.868:.762;
- const portrait=aspect<1.12;
- camera.position.set(0,2.93,portrait?Math.max(10,7.7/aspect):win.i?8.93:10.32);
- focus.set(0,portrait?.28:win.i?.57:.97,0)
+ // Keep the pose on the lit side of the stage. Moving camera and
+ // target together avoids skew and preserves the CPU ground projection.
+ const stacked=aspect<=1.1,half=Math.tan(camera.fov*pi/360);
+ const range=stacked?Math.max(win.i?14.9:17.9,(win.i?6.4:8.8)/aspect):
+   Math.max(win.i?10.95:12.5,(win.i?12.2:16.85)/aspect);
+ const offset=stacked?0:range*half*aspect*.467;
+ const eye=win.i?2.13:2.65;
+ const y=eye-2*half*range*(stacked?.281:.107);
+ camera.position.set(offset,2.84,range);
+ focus.set(offset,y,0)
  }else if(!round){
  // Keep the menu camera inside the mountain ring even in tall portrait.
  const tall=aspect<1,near=tall?16:Math.min(15,Math.max(12.4,18.7/aspect));

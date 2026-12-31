@@ -13,15 +13,22 @@ async function prepare(db){
  await initialized
 }
 function seat(m,now){return {name:String(m.name||"Pilot").trim().slice(0,16)||"Pilot",kind:+(m.kind===1),ready:false,token:session(),seen:now,...(m.receipts===true?{confirmedAt:now,confirmed:0}:{}),seq:0,action:0,cmd:idle(),pending:[]}}
-function stopInput(p){p.pending=[];p.cmd=idle()}
+function stopInput(p){p.pending=[];p.cmd={...idle(),beamStale:true}}
+// KOs, time decisions and forfeits share one scoring transition. An exit
+// after the result can close the room, but must not award a second win.
+function finishMatch(r,winner){
+ if(r.phase==='over')return;
+ r.g.winner=winner;r.phase='over';
+ if((winner===0||winner===1)&&r.series)r.series[winner]++
+}
 function closeRoom(r,reason,winner){
  if(r.reason)return;
  if(!r.g){r.phase="closed";if(r.public)r.requeue=winner}
  else {
    if(r.phase==='intro'||r.phase==='fight'&&!r.g.t){
-     r.cancelled=true;r.g.winner=2
-   }else if(r.phase!=="over")r.g.winner=winner;
-   r.phase="over"
+     r.cancelled=true;winner=2
+   }
+   finishMatch(r,winner)
  }
  r.pause=0;r.reason=reason;
  for(const p of r.people){p.ready=false;stopInput(p)}
@@ -82,10 +89,14 @@ function advance(r,now,inbox){
      const leased=p.confirmed>0&&r.last-freshAt(p)<=1250;
      const off=fresh&&!msg.held&&r.last>=(msg.released??msg.arrived)+40;
      if(p.cmd.held&&!off&&(leased||fresh&&msg.held&&now-p.seen<=(p.confirmed>0?1600:900)))return {...idle(),aim:p.cmd.aim,held:true};
-     stopInput(p);return idle()
+     stopInput(p);return p.cmd
    }
    while(p.pending.length&&p.pending[0].at<=r.last){
-     let c=p.pending.shift();p.cmd={x:c.x,z:c.z,lift:c.lift,run:c.run,aim:c.aim,held:c.held,key:-1};u={...p.cmd,key:c.key};
+     let c=p.pending.shift();
+     // A lift and a fresh press can both land in one simulation tick.
+     // Only a real lift may re-arm the trigger. It never changes cooldown.
+     if(c.lifted||!c.held&&!c.beamStale&&c.key!==0)r.g.players[i].beamRelease=false;
+     p.cmd={x:c.x,z:c.z,lift:c.lift,run:c.run,aim:c.aim,held:c.held,beamStale:c.beamStale,key:-1};u={...p.cmd,key:c.key};
      if(c.key===7&&Number.isFinite(c.dx)&&Number.isFinite(c.dz)){u.dx=c.dx;u.dz=c.dz}
      if(c.key>=0)break
    }
@@ -94,7 +105,7 @@ function advance(r,now,inbox){
   const between=r.g.rest;
   step(r.g,inputs);
   if(between&&!r.g.rest)r.people.forEach(stopInput);
-  if(r.g.winner!==null){r.phase='over';if(r.g.winner<2&&r.series)r.series[r.g.winner]++;break}
+  if(r.g.winner!==null){finishMatch(r,r.g.winner);break}
  }
 }
 function view(r,i,now){
@@ -132,10 +143,15 @@ function stampInput(m,stream){
  // When several packets are coalesced during a database write, retain
  // the first release time. Never accept a timestamp from a client.
  const held=m.held===true;
- const released=valid&&m.op==='input'&&!held&&m.seq>previous.seq?
+ const stale=!held&&(m.physicalHold===true||m.held!==false);
+ // Track the last explicit release even if a newer press replaces it
+ // in the busy socket's single mailbox. Never accept a client sequence
+ // as a lift without observing its physical release in this stream.
+ const liftSeq=m.op==='input'&&!held&&!stale?m.seq:valid?previous.liftSeq:undefined;
+ const released=valid&&m.op==='input'&&!held&&!stale&&m.seq>previous.seq?
    (previous.held?arrived:previous.released):undefined;
- if(stream)stream.arrival={token:m.token,code:m.code,matchId:m.matchId,roundNo:m.roundNo,actions,seq:m.seq,held,released};
- return {arrived,actions,released}
+ if(stream)stream.arrival={token:m.token,code:m.code,matchId:m.matchId,roundNo:m.roundNo,actions,seq:m.seq,held,released,liftSeq};
+ return {arrived,actions,released,liftSeq,beamStale:stale||undefined}
 }
 // Each update repeats the short unacknowledged suffix. Merge in order, so
 // coalescing frames cannot lose an attack. Only the simulation accepts casts.
@@ -147,6 +163,8 @@ function queueInput(r,j,msg,now){
  // Only unsimulated ticks are eligible. Bound clock skew and late delivery.
  const at=t=>Math.max(r.last+.01,(Number.isFinite(t)?Math.max(now-350,Math.min(now,t)):now)+40+delay);
  const command={x:msg.x,z:msg.z,lift:msg.lift,aim:msg.aim,held:msg.held,at:at(msg.arrived)};
+ if(msg.beamStale)command.beamStale=true;
+ if(command.held&&msg.liftSeq>p.seq&&msg.liftSeq<msg.seq)command.lifted=true;
  const roomForInput=()=>{
   if(p.pending.length<8)return true;
   const disposable=p.pending.findIndex(a=>a.key<0);
@@ -168,8 +186,8 @@ function queueInput(r,j,msg,now){
  }
  if(!added&&roomForInput())p.pending.push({...command,key:-1})
 }
-function packCommand(m,ping,{arrived,actions,released}){
-  return JSON.stringify({arrived,released,op:m.op,kind:m.kind,skip:m.skip===true,lift:clip(m.lift),x:clip(m.x),z:clip(m.z),
+function packCommand(m,ping,{arrived,actions,released,liftSeq,beamStale}){
+  return JSON.stringify({arrived,released,liftSeq,beamStale,op:m.op,kind:m.kind,skip:m.skip===true,lift:clip(m.lift),x:clip(m.x),z:clip(m.z),
     aim:clip(m.aim),held:m.held===true,seq:m.seq,receipt:m.receipt,matchId:m.matchId,roundNo:m.roundNo,actions,ping});
 }
 function mailCommand(db,m,code,tok,packet){

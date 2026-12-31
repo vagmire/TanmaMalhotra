@@ -1,6 +1,9 @@
 // Authoritative simulation. All durations are 30 Hz ticks.
 const clip=(v,n=1)=>Math.min(n,Math.max(-n,Number.isFinite(v)?v:0));
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
+// One thermal budget spans taps, a held cast and interruptions. The fifth
+// pulse gets its full five-tick tail, followed by 66 ticks of recovery.
+const beamLimit=5,beamRecovery=66;
 const timers=[5,14,29,8,0,115,0,10],costs=[4,7,11,0,0,27,0,0];
 // Keep the enlarged fighters clear of one another while leaving room for a melee approach.
 const bodyGap=4.7,cutReach=6.15,roundTicks=75*30;
@@ -10,7 +13,7 @@ function cueAlive(t,e){
  return t-e.t<=18||t-e.t<=45&&(e.k===1||e.k===5||e.k===11||e.k===12)
 }
 function fighter(i,kind,offset=0){
- return {kind,x:i?5:-5,z:i?offset:-offset,y:0,vx:0,vz:0,angle:i?-Math.PI/2:Math.PI/2,hp:100,energy:100,stamina:100,flight:false,afloat:false,height:3.7,dive:0,exposed:false,chain:[],inv:0,hit:0,attack:0,cast:0,jet:0,dash:0,lock:0,wind:0,cd:Array(8).fill(0)}
+ return {kind,x:i?5:-5,z:i?offset:-offset,y:0,vx:0,vz:0,angle:i?-Math.PI/2:Math.PI/2,hp:100,energy:100,stamina:100,flight:false,afloat:false,height:3.7,dive:0,exposed:false,chain:[],inv:0,hit:0,attack:0,cast:0,jet:0,beamHeat:0,beamCool:0,beamRelease:false,dash:0,lock:0,wind:0,cd:Array(8).fill(0)}
 }
 // Arena 1 restores the first basalt arena's pools and four cover positions.
 // Share the same measurements with both renderers and the server.
@@ -72,7 +75,19 @@ function step(g,inputs){
   for(const name of ['lock','inv','dive','hit','attack','cast','jet'])if(p[name])p[name]--;
   if(!p.inv)p.stamina=Math.min(100,p.stamina+.54);
   p.chain??=[];
-  if(!u.held&&k!==0){p.jet=0;p.channel=false}
+  // Initialize pre-upgrade rooms without changing any other cooldown.
+  p.beamHeat??=0;p.beamCool??=0;p.beamRelease??=false;
+  if(!u.held&&k!==0){
+    p.jet=0;p.channel=false;
+    // Transport timeouts may stop a jet but never count as a finger lift.
+    if(u.held===false&&!u.beamStale)p.beamRelease=false
+  }
+  if(p.beamCool&&!--p.beamCool)p.beamHeat=0;
+  if(p.beamHeat===beamLimit&&!p.jet){p.channel=false;p.pulse=false}
+  // A partial burst cools after 66 unused ticks. An exhausted one cannot
+  // shorten its recovery by tapping, switching moves or dodging.
+  if(p.beamHeat<beamLimit&&!p.jet&&!p.channel&&p.beamCool>beamRecovery)
+   p.beamCool=beamRecovery;
   if(p.dive<=1)p.exposed=false;
   if(!p.jet)p.energy=Math.min(100,p.energy+.47);
   const water=lake(g,p);
@@ -184,6 +199,7 @@ function step(g,inputs){
   while(p.chain.length&&(p.cd[p.chain[0]]||p.energy<costs[p.chain[0]]))p.chain.shift();
   const k=p.chain.length?p.chain.shift():u.held||u.key===0?0:-1;
   if(k<0||p.cd[k]||p.energy<costs[k])return -1;
+  if(k===0&&(p.beamRelease||p.beamHeat>=beamLimit))return -1;
   if(p.dive){
    // Shooting from depth immediately removes immunity and forces a surface
    // within 0.6 s. This remains a real underwater attack during that time.
@@ -224,7 +240,14 @@ function step(g,inputs){
   }else if(k===1){
    event(i,1);g.shots.push({id:++g.serial,k:0,i,x:p.x,z:p.z,y:p.y+2.4,a:p.aim,life:32})
   }else if(k===2){event(i,12);p.cut=3;p.dir=p.aim;p.vx+=Math.sin(p.aim)*10;p.vz+=Math.cos(p.aim)*10}
-  else{p.jet=5;p.pulse=true;event(i,0)}
+  else{
+    p.jet=timers[0];p.pulse=true;event(i,0);
+    p.beamCool=timers[0]+beamRecovery;
+    if(++p.beamHeat===beamLimit){
+      p.cd[0]=p.beamCool;
+      p.beamRelease=true
+    }
+  }
  }
  const on=P.map((p,i)=>{
   // At low energy keep the channel open while the next pulse charges.
@@ -326,7 +349,7 @@ function step(g,inputs){
 function botInput(g,level,brain,random=Math.random){
  const [p,b]=g.players,t=g.t,d=dist(p,b),a=b.angle;
  const ai={x:0,z:0,key:-1,held:false};
- if(g.rest){brain.next=t+28;brain.held=brain.react=brain.dive=brain.flank=brain.strafe=brain.cross=0;return ai}
+ if(g.rest){brain.volley=null;brain.next=t+28;brain.breakUntil=brain.pressure=brain.held=brain.react=brain.dive=brain.flank=brain.strafe=brain.cross=0;return ai}
  const forward=Math.sin(a),along=Math.cos(a);
  function move(toward,side=0){ai.x=forward*toward+along*side;ai.z=along*toward-forward*side}
  function sidestep(){return b.x*along-b.z*forward>0?-1:1}
@@ -335,6 +358,20 @@ function botInput(g,level,brain,random=Math.random){
  // Estimate lateral velocity over several visible frames. A turn, a dive
  // or a dodge breaks the estimate. Never read future movement or inputs.
  const obscured=hidden||g.zones.some(z=>z.type==='steam'&&dist(z,p)<z.r);
+ // Easy normally waits seven ticks to react. Learn only an unmistakable
+ // repeated volley from one location, using already visible cast events.
+ // Changing attacks, losing sight, moving or pausing resets the read.
+ if(!level){
+   let v=brain.volley;
+   if(obscured||blocked||v&&(dist(p,v)>1.25||t-v.t>25))v=null;
+   if(!obscured&&!blocked)for(const e of g.events){
+     if(e.i!==0||e.t!==t)continue;
+     if(e.k===1)v={t,x:p.x,z:p.z,count:(v?.count||0)+1};
+     else if([0,3,7,11,12].includes(e.k))v=null
+   }
+   brain.volley=v
+ }
+ const repeated=!level&&brain.volley?.count>=3;
  const cross=clip(p.vx*along-p.vz*forward,10);
  brain.cross=obscured||p.dash?0:.75*(brain.cross||0)+.25*cross;
  const orbit=level>0&&Math.abs(brain.cross)>4.5;
@@ -363,8 +400,18 @@ function botInput(g,level,brain,random=Math.random){
   }else if(!b.exposed&&b.dive<49&&!b.cd[3]&&!hazard){ai.key=3;brain.next=t+3}
   return ai
  }
- const ready=k=>!b.cd[k]&&b.energy>=costs[k];
+ const ready=k=>!b.cd[k]&&b.energy>=costs[k]&&(k!==0||!b.beamRelease);
  const close=Math.abs(p.y-b.y)<3.4&&ready(2);
+ // Recognize a pursuing opponent from visible closing velocity and
+ // contact at melee range. Keep a short memory when contact stops motion.
+ const closing=-(p.vx*forward+p.vz*along);
+ if(hidden)brain.pressure=0;
+ else if(level&&!obscured&&!blocked&&d<11&&Math.abs(p.y-b.y)<3.55&&
+         (closing>3.5||d<6.2&&(p.jet||p.cut||p.attack))){
+   if(!(t<brain.pressure))brain.next=Math.min(brain.next,t+(level===2?3:7));
+   brain.pressure=t+37
+ }
+ const pressured=!obscured&&!blocked&&t<brain.pressure;
  const rush=(g.seed+g.number+(brain.turn||0))%3!==0&&close&&b.energy>14&&!b.wind&&!hidden&&!blocked&&brain.next-t<15;
  const retreat=b.energy<15||b.hp<28&&d<6&&!close;
  const range=rush?5.05:p.flight?9:7.4;
@@ -390,6 +437,36 @@ function botInput(g,level,brain,random=Math.random){
   move(.15,brain.side)
  }
  if(hazard){ai.x=clip(b.x-hazard.x);ai.z=clip(b.z-hazard.z)}
+ if(pressured&&!hazard&&!retreat){
+   // Retreat along a diagonal while the claw strike is unavailable.
+   // At the edge turn tangentially instead of walking into the wall.
+   if((!close||!b.cd[1]&&!p.cd[2])&&d<8.1)move(Math.hypot(b.x,b.z)>12?.05:-.86,.65*sidestep());
+   if(!b.wind&&!b.lock&&close&&d<cutReach-.35)
+     brain.next=Math.min(brain.next,t+(level===2?0:2))
+ }
+ // When a foe with a ready slash charges, sidestep before the
+ // three-tick contact window and regain room to fire a counter.
+ if(pressured&&!p.cd[2]&&closing>3.5&&d<7.5&&d>6&&
+     !b.wind&&!b.dash&&!b.cd[7]&&b.stamina>=34&&t>=(brain.breakUntil||0)){
+   brain.breakUntil=t+28;
+   if(random()<(level===2?.79:.56)){
+     move(-.57,sidestep());ai.key=7;brain.held=0;brain.next=t+(level===2?6:9);return ai
+   }
+ }
+ if(pressured&&p.cut&&!b.wind&&!b.dash&&!b.cd[7]&&b.stamina>=24&&d<6.5&&
+    p.cut===(level===2?2:1)&&random()<(level===2?.82:.58)){
+    move(0,sidestep());ai.key=7;brain.held=0;brain.next=t+(level===2?6:9);return ai
+ }
+ if(repeated&&!hazard&&!b.wind&&!b.dash){
+   // Strafe the predictable firing lane. Save the dodge for an actual
+   // incoming shot and close with a short counter instead of a blind rush.
+   const side=sidestep();
+   move(d>11?.48:d<7?-.42:0,.92*side);
+   if(shot&&!b.cd[7]&&b.stamina>=24&&t-brain.volley.t===2){
+     move(.16,side);ai.key=7;brain.held=0;
+     brain.next=Math.min(brain.next,t+8);return ai
+   }
+ }
  if(b.dash)return ai;
  if(danger&&brain.react<=t){
   brain.react=t+18;
@@ -399,7 +476,8 @@ function botInput(g,level,brain,random=Math.random){
    brain.next=Math.min(brain.next,t+9);brain.held=0;return ai
   }
  }
- ai.held=t<brain.held&&!blocked&&d<=14&&!b.wind;
+ if(b.beamRelease&&b.jet<=1)brain.held=0;
+ ai.held=t<brain.held&&!blocked&&d<=14&&!b.wind&&(!b.beamRelease||b.jet>1);
  if(b.wind||b.lock||t<brain.next&&!(punish&&brain.next-t<=7))return ai;
  // Do not spend a heavy on an airborne, submerged or lake-protected target.
  const heavyClear=ready(5)&&d<=(b.kind?18:16)&&b.energy>=32&&
@@ -408,7 +486,9 @@ function botInput(g,level,brain,random=Math.random){
   ai.key=3;brain.dive=t+165
  }else if(!b.kind&&!b.cd[3]&&(!b.flight&&(hazard||blocked||random()<.12)||b.flight&&d<6&&!hazard))ai.key=3;
  else if(!blocked&&close&&d<cutReach-.3)ai.key=2;
- else if(heavyClear&&!p.inv)ai.key=5;
+ else if(pressured&&ready(1))ai.key=1;
+ else if(pressured&&ready(0)&&d<12)ai.key=0;
+ else if(heavyClear&&!p.inv&&(!level||d>9||p.cd[2]>17||!p.attack&&!pressured))ai.key=5;
  else if(!blocked&&punish&&ready(1))ai.key=1;
  else if(!blocked){
   if(ready(1)&&(d>12||p.wind||random()<.5))ai.key=1;
@@ -420,7 +500,7 @@ function botInput(g,level,brain,random=Math.random){
  if([1,2,5].includes(ai.key))ai.aim=lead(ai.key);
  if(ai.key===0){brain.held=t+13+level*3;ai.held=true}
  else{brain.held=0;ai.held=false}
- const delay=ai.key===3?10:[46,30,19][level];
+ const delay=ai.key===3?10:repeated?15:pressured?(level===2?7:9):[46,30,19][level];
  brain.next=t+delay+Math.floor(random()*9);
  return ai
 }

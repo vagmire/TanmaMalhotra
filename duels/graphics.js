@@ -1162,7 +1162,7 @@ function consolidate(root){
       // Attacks are evaluated from authoritative phase and elapsed time. No
       // joint integrates a rotation, so a skipped frame cannot accumulate drift.
       const water=!!b.i,swim=water&&!!b.swim;
-      const injured=b.hp<=0,alive=!!round&&!round.rest&&!injured&&state.phase==='fight';
+      const injured=b.hp<=0&&!b.victoryPose,alive=!!round&&!round.rest&&!injured&&state.phase==='fight';
       const k=b.move;let u=Math.min(1,b.age/(b.duration||1));
       const curve=(v,a,b)=>T.MathUtils.smoothstep(v,a,b);
       const windowed=(a,peak,end)=>curve(u,a,peak)*(1-curve(u,peak,end));
@@ -1236,7 +1236,7 @@ function consolidate(root){
         +(water?1:-1)*(.174*spit-.138*snapBack)+.09*wave*swimPhase-.24*bank;
       body.position.y=1.451-.17*starting-.22*land-.17*spring+.04*breath+stepping*(.054*Math.sin(2*stride)-.055)+.225*release-.274*pull-.14*settle-.095*jet
         +.129*flight*Math.sin(8.62*t-1.07)+.077*follow+.026*recoilPulse;
-      b.roll=T.MathUtils.lerp(b.roll||0,injured?(water?-1.21:1.46):0,1-Math.exp(-dt*6));
+      b.roll=b.victoryPose?0:T.MathUtils.lerp(b.roll||0,injured?(water?-1.21:1.46):0,1-Math.exp(-dt*6));
       body.rotation.z=b.roll-.095*pivot*(1+flight)+.17*twist+.12*recoil-.092*stepping*across-.27*flight*across*m
         +.048*stepping*Math.sin(stride)+.059*jet*Math.sin(t*5);
       body.rotation.x=stepping*(.083+.049*forward)-.216*recoil+flight*(.185+.138*m*forward)-.149*crest;
@@ -1296,12 +1296,12 @@ function consolidate(root){
       head.position.z=(water?1.062:.76)+.191*thrust+.06*jet-.1*recoil;
       jaw.rotation.x=.032+.026*breath+.32*strike+.08*pull+.25*release+.16*spit+.064*recoil;
       if(b.fan)b.fan.rotation.set(.075*Math.sin(t*4)+thrust*.33,.23*Math.sin(t*3.3)-twist*.64,0);
-      const champion=round&&state.phase==='over'&&round.winner!==2&&actors[round.winner]===b;
-      if(b.hp<=0&&b.i){head.position.z=.47;head.rotation.x=.61;body.rotation.x=.33}
+      const champion=round&&state.phase==='over'&&round.winner!==2&&actors[round.winner]===b&&b.victoryPose!==false;
+      if(injured&&b.i){head.position.z=.47;head.rotation.x=.61;body.rotation.x=.33}
       const preview=!round||champion;
       const selected=champion||preview&&pick===b.i;
       const hello=selected?Math.max(0,1-(performance.now()-b.chosenAt)/1120):0;
-      const bounce=champion?.5+.5*Math.cos(t*4):Math.sin(pi*hello);
+      const bounce=champion?0:Math.sin(pi*hello);
       const glance=preview?(b.i?1:-1)*(selected?.294:.18):0;
       head.rotation.y+=glance;
       if(preview){
@@ -1427,19 +1427,54 @@ function consolidate(root){
           wings.forEach((w,j)=>{w.rotation.y+=(j?1:-1)*drop*.78;w.scale.x*=1-.39*drop})
         }
       }
-      b.wonTime=champion?Math.min(1.8,(b.wonTime||0)+dt):0;
+      // The camera hands off after the knockout. Start the gesture here
+      // so its peak cannot be spent while the winner is still off centre.
+      b.wonTime=champion?Math.min(2.4,(b.wonTime||0)+dt):0;
       if(champion){
-        const salute=Math.sin(pi*curve(b.wonTime,.02,1.72));
+        const w=b.wonTime,beat=(a,b,c,d)=>curve(w,a,b)*(1-curve(w,c,d));
+        const gather=beat(0,.29,.3,.58),rise=beat(.24,.63,.94,1.63);
+        const proud=curve(w,.49,1.78),settle=beat(1.04,1.32,1.33,1.86);
+        // Keep the ankle solve downstream of the pose, including the recoil.
+        body.position.y+=-.205*gather+.048*rise-.059*settle;
+        body.rotation.x+=.151*gather-.087*rise+.052*settle;
         if(water){
-          legs[1].rotation.z-=.9*salute;legs[1].rotation.x-=.88*salute;
-          head.rotation.z-=.163*salute;b.fan.rotation.x+=.4*salute;
+          // Aquoro dips its crest, flicks the near flipper up in a salute
+          // and returns the spectator's gaze with a flick of the tail.
+          const sweep=beat(.32,.69,.94,1.53),flick=beat(.65,.91,.99,1.29);
+          const nod=beat(1.24,1.46,1.5,1.79);
+          legs[3].rotation.z+=1.44*sweep+.24*flick+.255*proud-.11*gather;
+          legs[3].rotation.y+=.83*sweep-.12*flick+.056*proud;
+          legs[3].rotation.x-=.21*rise;
+          legs[1].rotation.z-=.49*rise+.111*proud;
+          legs[1].rotation.y-=.24*rise;
+          body.rotation.y+=.21*gather-.116*rise+.04*proud*Math.sin(t*2);
+          body.rotation.z+=.087*rise-.064*gather;
+          head.rotation.z+=-.151*rise-.079*proud+.11*nod;
+          head.rotation.y+=.17*rise+.094*proud;
+          head.rotation.x+=.12*gather-.11*sweep+.134*nod;
+          jaw.rotation.x+=.153*rise+.032*proud;
+          b.fan.rotation.x+=.39*flick+.17*proud;
+          b.fan.rotation.y-=.41*rise;
+          for(let j=0;j<2;j++)b.ears[j].rotation.z+=(j?1:-1)*(.31*flick-.127*gather+.08*proud)
         }else{
-          head.rotation.x-=.21*salute;jaw.rotation.x+=.33*salute;
-          wings.forEach((w,j)=>{w.rotation.z-=(j?1:-1)*salute*.71;w.scale.x+=.126*salute})
+          // Vulkar loads the shoulders before the opening beat. Stagger
+          // the membrane and claws, then settle into a broad resting stance.
+          const spread=beat(.24,.6,1.05,1.8),sail=beat(.34,.77,1.12,1.91);
+          const roar=beat(.37,.68,1.11,1.47);
+          head.rotation.x+=.146*gather-.29*roar+.065*settle-.087*proud;
+          head.rotation.y+=-.146*roar-.108*proud;
+          jaw.rotation.x+=roar*(.493+.037*Math.sin(w*29))+.061*proud;
+          body.rotation.y+=-.109*rise-.046*proud*Math.sin(t*1.82);
+          for(let j=0;j<2;j++){
+            const sign=j?1:-1,wing=wings[j],paw=b.paws[j];
+            wing.rotation.y+=sign*(.226*gather-.482*spread-.128*proud);
+            wing.rotation.z+=sign*(-.152*gather-.179*spread+.136*sail-.086*proud);
+            wing.rotation.x+=.195*sail;
+            b.sails[j].rotation.z+=sign*(.113*sail-.104*settle);
+            paw.rotation.z+=sign*(.56*rise+.17*proud-.146*gather);
+            paw.rotation.x-=.424*roar+.115*proud
+          }
         }
-        head.rotation.x-=(water?.122:.343)*bounce;body.rotation.y+=.18*Math.sin(t*3);
-        if(water)body.rotation.z+=.113*Math.sin(t*4);
-        else jaw.rotation.x+=.38*bounce
       }
       // Solve planted ankle targets in body space. The upper leg and shank
       // use the same lengths as their bind offsets, with the knee bending
