@@ -1,8 +1,20 @@
-# Aetherborn 2.7.3
+# Aetherborn 2.8.0
 
-[Play Aetherborn Duels](https://aetherborn-duels.cutebead8192.chatgpt.site/?v=2.7.3&build=24)
+[Play Aetherborn Duels](https://vagmire.github.io/TanmaMalhotra/aetherborn/)
 
 The duels directory contains the 3D game, its shared 30 Hz simulation and its authoritative two-player Worker. The standalone prototype at the repository root is a separate build.
+
+[Invitation page source](https://github.com/vagmire/TanmaMalhotra/tree/main/aetherborn)
+
+**Copy invite** uses the game's GitHub Pages address followed by the room code. The link shares no player token or spectator key. The page opens the live game in a full-window frame with its own social preview. The multiplayer service remains on its existing host. Previous visits to the direct address may have separate local records or saved rivals because browsers can partition embedded storage. Use the same address on subsequent visits.
+
+## Choose your fighter and arena
+
+Tap a fighter or its nameplate, then open the **Alpine Grove** selector to choose a battlefield. The forest has two broad lagoons. **Ember Ring** restores the first basalt circle, with smaller pools near the edge, a compass inlay and cover at four different positions. The creator sets the arena in a private game. The first queued player chooses it in public matchmaking or a returning-rival game. A rematch keeps that layout. Leave the room to pick another map.
+
+The menu uses transparent Blender Cycles portraits of the actual articulated models, over an original illustrated backdrop. In a multiplayer lobby both fighters are live 3D again. A hit adds welts and scratches below 100, 75, 46 and 24 HP. Returning to full health clears them. Each fighter projects a soft ground shadow from its animated joints, with no ground shadow while submerged.
+
+Heavy grounded impacts can throw rock fragments. The browser loads an integrity-checked MIT Jolt Physics 1.1.2 module on demand and steps up to 12 rigid bodies in a worker. The server continues to decide player positions, collisions and damage. When the CDN, worker or WebAssembly is unavailable, the ordinary impact effect still plays.
 
 ## Sustained attacks
 
@@ -56,16 +68,28 @@ The graphics menu offers Low (20 FPS), Mid (30), High (60) and Fast 3D (30). Fas
 
 Use Node 22.13 or later. Inside duels run `npm install`, `npm test` and `npm run build`. The build generates worker/index.js. Serve it as an ES module Worker with WebSocketPair and a D1 database binding named DB. The server creates its room table on demand. A static host alone cannot run online battles.
 
+## Rendering new portraits
+
+Generate the neutral poses with `node export-poses.mjs actors.json` in the duels directory. Use Blender with Cycles to render each transparent still and save the corresponding editable scene. The cover images are embedded in page.html as WebP data.
+
+```sh
+blender -b -t 5 -P portraits.py -- actors.json 0 /tmp/vulkar 1152
+blender -b -t 5 -P portraits.py -- actors.json 1 /tmp/aquoro 900
+```
+
 ## Reproducing the audit
 
 Run these checks from the duels directory. [Audit findings and results](AUDIT.md) describe the baseline, test environment and remaining limits.
 
+- Use `npm run test:opening` for the built menu and `npm run test:jolt` for the real WebAssembly module and the offline fallback. Use `MAP=1 npm run test:duel-stress` with the QA server for the basalt circle.
 - Run `npm test` for combat, room lifecycle and decision tests. Use `SOAK=1 node service-checks.cjs` for a ten-minute virtual room.
 - Install Chromium with `npx playwright install chromium` or set `CHROMIUM` to an installed executable. Run `npm run test:browser` for cameras, controls, rig deformation, attack timing, aim and visible feedback. Probes are inserted into an in-memory build only.
 - Run `npm run build`, then `npm run qa:host`. In another terminal, run `npm run test:online`. The adapter uses an isolated in-memory database and the compiled Worker RPC. The suite matches two real browser contexts in an empty public queue and also plays a private match.
 - Run `SECONDS_TEST=10 TIER=-1 node performance.mjs` to time the default renderer on virtual Chromium. Use `TIER=1` for WebGL Mid and `TIER=3` for Fast 3D. Set `WIDTH`, `HEIGHT` and `KIND` to change the viewport and fighter. Use NO_GPU=1 for CPU-only Chromium without a WebGL context. Run these benchmarks one at a time.
 
 Run `WEBKIT=1 npm run test:online` to exercise Chromium against a WebKit guest using the local QA server. The default uses two Chromium sessions. The WebKit run needs Playwright’s WebKit browser and its Linux libraries.
+
+`npm run test:invite:live` launches two independent browsers and creates one private room on the public deployment. It checks the copied address, the manual copy fallback, guest autofill, selection and held combat on both seats.
 
 ## Measuring simultaneous attacks
 

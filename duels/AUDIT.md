@@ -1,3 +1,41 @@
+# Aetherborn 2.8.0 • Build 26
+
+[Play AETHERBORN](https://vagmire.github.io/TanmaMalhotra/aetherborn/) · [Game code](https://github.com/vagmire/TanmaMalhotra/tree/b11b1d545c7759c5f23baa320d3385be88efcc16/duels) · [Invitation page](https://github.com/vagmire/TanmaMalhotra/tree/d9683772ee4a770888de27baa97da9ecef0d74a6/aetherborn)
+
+## Changes and checks
+
+| Finding | Change | Evidence |
+| --- | --- | --- |
+| The old selection screen stretched a low-resolution canvas over the viewport. On the 844 × 390 CPU test it was 402 × 185. | The opening uses full-resolution WebP art generated from the game meshes in Blender, with a separate backdrop and touch targets. The game warms its shaders once while the menu is open. | The three pictures decoded at 527 × 561, 898 × 814 and 1913 × 822. Ten layouts passed control hit tests, from 320 × 568 through 1366 × 1024. |
+| The old battle resolution floor was low for both creatures. There was also a thick reflective layer near the pool and a heavy tint over a submerged fighter. | Mid raises the mobile resolution floor, keeps facial surfaces intact, and no longer automatically switches native touch WebGL2 devices to the CPU renderer. Water reflections use the map's actual pool locations and a tighter depth test. | Two Aquoros submerged together and remained present through both maps and a return to the forest. At 844 × 390 and emulated pixel ratio 3 the initial Mid buffer measured 1012 × 468, Fast 3D 692 × 319 and High 1308 × 604. Rendering can still scale down under load. |
+| A static contact patch and small marks were easy to miss. | Animated body, limb and wing joints project into per-fighter soft shadow masks. HP drives surface stains and scratch meshes on the appropriate joint. | At 100, 92, 70, 38 and 11 HP both fighters progressed through clean and four wear stages. Full health cleared the marks. The mirror isolation, deformation and moving-shadow checks passed. |
+| A delayed frame could skip ahead of the next projectile snapshot, then move backward. | Estimate travel at the start of each frame with a ceiling of 0.94 simulation ticks. Keep the first release on the jaw. | After reproducing a reversal in the cancel test, all 24 motion scenarios passed using 316 samples. |
+| The former stone map was missing. | One optional arena identifier determines pool and cover locations, foreground visibility, the floor atlas and water reflections. The first player fixes the layout through a series. | SQLite tests passed both arena selections, mismatched guest settings, invalid input, round resets, reconnects, rematches, public pairing and returning rivals. |
+| Impact debris lacked physical collisions. | The optional Jolt WASM worker uses fixed 1/60 second steps, floor and cover colliders and a pool of 12 dynamic fragments. Match physics, hits and damage stay server-side. | The actual module passed bounce, water, cap, expiry and reset tests. A separate blocked-CDN test kept the fight functional. |
+
+The camera suite passed 110 layouts and 750 moving samples. Control tests passed eight sizes including joystick, camera, hold, dodge, flight, diving and release checks. The WebGL clash checked 102 calls, 42,258 triangles, 550 points and zero new shader compilations during the two-beam sequence. This is a workload count. It cannot establish real-device frame pacing.
+
+The simulation suite completed 726 seeded games, 774 rounds and 171,976 ticks. The separate ten-minute virtual clock test processed 12,000 commands with zero retries. Local browser sessions covered private and public rooms, a same-creature duel, independent cameras and aim, Water Gun, diving, an underwater dodge, socket closure, one-way loss and recovery, rematching and joining a saved rival after reload. The invite regression also checked the copied GitHub Pages URL.
+
+## Timing limits
+
+Two separate Chromium sessions shared one virtual host in Fast 3D at an 810 × 395 viewport. The private Ember Ring test held Flamethrower on the keyboard and Hydro Cannon by touch for 12 seconds. There were zero missing dual-channel snapshots after onset. Local dual-beam averages were 13.89 and 12.91 FPS. The local test used the pinned module file because a proxy interfered with localhost. In another run the browser control suite needed its normal navigation deadline to load the game, with the original four-second deadline unchanged for individual control interactions.
+
+The following measurements came from the [published build](https://vagmire.github.io/TanmaMalhotra/aetherborn/). Both clients matched the compiled bundle. See the [raw local and published measurements](benchmarks/duels-2.8.0.json).
+
+| Seat | Paired updates | Dropouts after onset | Both beams FPS | p95 frame time | Heavy phase FPS |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Keyboard | 46 | 0 | 29.37 | 45.3 ms | 30.09 |
+| Touch | 45 | 0 | 29.29 | 44.6 ms | 29.33 |
+
+These are browser canvas submissions on a virtual CPU. Stable 30 FPS was not established. No physical iPhone, mobile GPU, Safari, mobile network or thermal soak was available for this release.
+
+## Live invite verification
+
+The existing GitHub Pages root remains intact. The new path and preview JPEG returned HTTP 200 and matched their committed file hashes. The public private-room test opened the actual copied URL in another browser context, verified the room code and host map, exercised a blocked clipboard fallback and checked both holds and releases. No interior gaps appeared in that run. Individual messaging apps can cache or suppress preview images. Keep using the same address for returning rivals, as local browser storage can be partitioned between embedded and direct pages.
+
+---
+
 # Aetherborn 2.7.3 • Held attacks and simultaneous casting
 
 [Play build 24](https://aetherborn-duels.cutebead8192.chatgpt.site/?v=2.7.3&build=24) · [Game source](https://github.com/vagmire/TanmaMalhotra/tree/cf55cd0cb932e5f5f6bbc8cdeaf174676fc79649/duels)
