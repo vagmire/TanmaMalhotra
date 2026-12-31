@@ -221,6 +221,11 @@ function step(g,inputs){
   else{p.jet=5;p.pulse=true;event(i,0)}
  }
  const on=P.map((p,i)=>{
+  // At low energy keep the channel open while the next pulse charges.
+  // Expire this one-tick tail before energy regen. Only paid pulses hit,
+  // and a recharging stream cannot block a powered stream.
+  p.lowPower=!!(!p.jet&&p.channel&&inputs[i].held);
+  if(p.lowPower){p.jet=1;p.pulse=false}
   if(!p.jet){delete p.jetRange;return false}
   const q=P[1-i],d=dist(p,q);
   const range=Math.min(14,d),end={x:p.x+Math.sin(p.aim)*range,z:p.z+Math.cos(p.aim)*range,y:q.y};
@@ -231,7 +236,7 @@ function step(g,inputs){
   return p.jetRange>=d&&dx*ax+dz*az>=0&&Math.abs(dx*az-dz*ax)<1.35&&
     !Number.isFinite(coverDistance(g,p,q))
  });
- g.clash=!!(on[0]&&on[1]&&P[0].kind!==P[1].kind);
+ g.clash=!!(on[0]&&on[1]&&P[0].kind!==P[1].kind&&P[0].lowPower===P[1].lowPower);
  function steam(x,z){if(!g.zones.some(a=>a.type==='steam'&&dist(a,{x,z})<2))zone('steam',x,z,2.15,34)}
  if(g.clash)steam((P[0].x+P[1].x)/2,(P[0].z+P[1].z)/2);
  for(let i=0;i<2;i++){
@@ -290,7 +295,7 @@ function step(g,inputs){
  for(let i=0;i<2;i++)if(D[i]){
   const p=P[i];g.stats[1-i].damage+=Math.min(p.hp,D[i]);p.hp=Math.max(0,p.hp-D[i]);p.hit=6;
   if(D[i]>=15){
-   p.chain.length=p.cut=p.jet=0;p.channel=false;
+   p.chain.length=p.cut=p.jet=0;p.channel=p.lowPower=false;
    // A heavy is committed in the last 100 ms. No invulnerability:
    // damage and displacement still apply. Earlier hits cancel as usual.
    if(!p.hp||p.wind>3)p.wind=0

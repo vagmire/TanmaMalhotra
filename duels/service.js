@@ -73,12 +73,15 @@ function advance(r,now,inbox){
   let inputs=r.people.map((p,i)=>{
    let u={...p.cmd,key:-1};
    if(r.last-p.seen>500){
-     // Bridge a late channel only when a newer authenticated command
-     // confirms the hold. Never extend movement or infer a new press.
+     // A late heartbeat must not cancel a confirmed hold while the other
+     // socket advances the room. Motion and taps still expire at 500 ms.
+     // A matching continued hold can bridge one late inbox delivery.
      const msg=inbox?.[i];
-     if(now-p.seen<=900&&p.cmd.held&&msg?.op==='input'&&msg.held&&
-        Number.isSafeInteger(msg.seq)&&msg.seq>p.seq&&
-        msg.matchId===r.matchId&&msg.roundNo===r.g.number)return {...idle(),aim:p.cmd.aim,held:true};
+     const fresh=msg?.op==='input'&&Number.isSafeInteger(msg.seq)&&msg.seq>p.seq&&
+       msg.matchId===r.matchId&&msg.roundNo===r.g.number;
+     const leased=p.confirmed>0&&r.last-freshAt(p)<=1250;
+     const off=fresh&&!msg.held&&r.last>=(msg.released??msg.arrived)+40;
+     if(p.cmd.held&&!off&&(leased||fresh&&msg.held&&now-p.seen<=(p.confirmed>0?1600:900)))return {...idle(),aim:p.cmd.aim,held:true};
      stopInput(p);return idle()
    }
    while(p.pending.length&&p.pending[0].at<=r.last){
@@ -126,8 +129,13 @@ function stampInput(m,stream){
    const old=valid&&previous.actions.find(b=>a.action===b.action&&a.key===b.key);
    a.arrived=old?old.arrived:arrived
  }
- if(stream)stream.arrival={token:m.token,code:m.code,matchId:m.matchId,roundNo:m.roundNo,actions};
- return {arrived,actions}
+ // When several packets are coalesced during a database write, retain
+ // the first release time. Never accept a timestamp from a client.
+ const held=m.held===true;
+ const released=valid&&m.op==='input'&&!held&&m.seq>previous.seq?
+   (previous.held?arrived:previous.released):undefined;
+ if(stream)stream.arrival={token:m.token,code:m.code,matchId:m.matchId,roundNo:m.roundNo,actions,seq:m.seq,held,released};
+ return {arrived,actions,released}
 }
 // Each update repeats the short unacknowledged suffix. Merge in order, so
 // coalescing frames cannot lose an attack. Only the simulation accepts casts.
@@ -145,6 +153,11 @@ function queueInput(r,j,msg,now){
   if(disposable<0)return false;
   p.pending.splice(disposable,1);return true
  };
+ // Apply the release to unsimulated ticks without also backdating the
+ // latest movement or a different attack. The newer command follows it.
+ const prior=p.pending.at(-1)||p.cmd;
+ if(prior.held&&!msg.held&&Number.isFinite(msg.released)&&msg.released<msg.arrived&&p.pending.length<7)
+   p.pending.push({...prior,key:-1,held:false,at:at(msg.released)});
  let added=false;
  for(const a of msg.actions??[msg]){
   const key=readAction(a);
@@ -176,8 +189,8 @@ async function handle(db,m,ping,stream,stamp){
  if(m.op!=='join'&&!queue&&!paired){
   const tok=typeof m.token==='string'?m.token:'';
   if(!tok)return {error:"Session expired"};
-  const {arrived,actions}=stamp;
-  const packet=JSON.stringify({arrived,op:m.op,kind:m.kind,skip:m.skip===true,lift:clip(m.lift),x:clip(m.x),z:clip(m.z),
+  const {arrived,actions,released}=stamp;
+  const packet=JSON.stringify({arrived,released,op:m.op,kind:m.kind,skip:m.skip===true,lift:clip(m.lift),x:clip(m.x),z:clip(m.z),
     aim:clip(m.aim),held:m.held===true,seq:m.seq,receipt:m.receipt,matchId:m.matchId,roundNo:m.roundNo,actions,ping});
   // Each authenticated seat owns a single inbox. Commit simulation snapshots
   // separately so that a faster writer can also consume its rival's commands.
