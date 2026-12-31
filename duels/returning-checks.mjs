@@ -23,7 +23,7 @@ try{
   await p.addInitScript(()=>Object.defineProperty(navigator,'clipboard',{value:{writeText:async t=>{window.observerKey=t}}}))
   p.on('pageerror',e=>errors.push(e.message))
   p.on('websocket',ws=>ws.on('framereceived',e=>{const d=JSON.parse(e.payload);if(d.game&&d.people)frames[i].push([d.matchId,d.phase,d.game.players.map(p=>p.kind),d.series,d.game.players.map(p=>p.hp)])}))
-  await p.goto(url,{timeout:75000});assert.equal(await p.title(),'Aetherborn 2.8.0')
+  await p.goto(url,{timeout:75000});assert.equal(await p.title(),'Aetherborn 2.8.1')
   await p.selectOption('#quality',{index:3});return p
  }))
  await a.selectOption('#format','quick');await a.fill('#name','Vega');await a.click('#private');await a.click('#create')
@@ -62,10 +62,22 @@ try{
  await fight()
  if(live){const meta=await watch(a,code);assert.deepEqual(meta,['fight','game,matchId,paused,phase',2]);console.log('PASS published read-only private feed during combat')}
  for(let n=0;n<2;n++){
-  await a.keyboard.down('2')
+  // A full burst needs a real key release and about three seconds from
+  // onset to the next cast. An endless keydown should never win this test.
+  const finished=()=>frames.every(f=>f.at(-1)?.[1]==='over'&&f.at(-1)[3][0]===n+1)
+  for(let attempt=0;attempt<10&&!finished();attempt++){
+   await a.keyboard.down('2')
+   try{await a.waitForTimeout(1200)}finally{await a.keyboard.up('2')}
+   const until=Date.now()+2050
+   while(!finished()&&Date.now()<until)await a.waitForTimeout(75)
+  }
+  assert(finished(),'repeated release and re-press failed to end match')
   await both(p=>p.waitForSelector('#out',{state:'visible'}))
   await Promise.all([wait(a,'result','VICTORY'),wait(b,'result','DEFEAT')])
-  await a.keyboard.up('2')
+  await both(async p=>{
+   assert.equal(await p.textContent('#winnerName'),'Vega')
+   assert.match(await p.textContent('#winnerCreature'),/Vulkar/i)
+  })
   await both(p=>wait(p,'series','MATCH '+(n+1)))
   assert(frames.every(f=>f.some(t=>t[1]==='over'&&t[3][0]===n+1&&t[4][1]===0)))
   console.log('PASS match',n+1,'both results')

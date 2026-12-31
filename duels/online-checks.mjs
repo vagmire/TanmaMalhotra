@@ -36,14 +36,23 @@ await until(()=>both(g=>Math.abs(g.players[0].aim-g.players[0].angle)>.6&&Math.a
 await a.keyboard.press('r');
 await a.keyboard.press('Space');await until(()=>both(g=>g.players[0].flight),'flight');await c.reload();await wait(c,'tag0','100 HP');const seenAfterReload=frames[1].at(-1).t
 await until(()=>now(g=>g.t>seenAfterReload+7),'server resumed after rejoin')
-console.log('rejoined');console.log('host banner before stream',await text(a,'banner'));await a.keyboard.down('2');await until(()=>both(g=>g.players[0].jet>0),'stream');await a.keyboard.up('2');await until(()=>frames.every(f=>!f.at(-1).players[0].jet),'release');await a.keyboard.down('2')
-await until(()=>both(g=>g.number===1&&g.players[1].hp<=0),'round 1')
-await a.keyboard.up('2')
+console.log('rejoined');console.log('host banner before stream',await text(a,'banner'));await a.keyboard.down('2');await until(()=>both(g=>g.players[0].jet>0),'stream');await a.keyboard.up('2');await until(()=>frames.every(f=>!f.at(-1).players[0].jet),'release')
+const burstWin=async number=>{
+ const defeated=()=>both(g=>g.number===number&&g.players[1].hp<=0)
+ for(let attempt=0;attempt<10&&!defeated();attempt++){
+   await a.keyboard.down('2')
+   try{await a.waitForTimeout(1200)}finally{await a.keyboard.up('2')}
+   const until=Date.now()+2050
+   while(!defeated()&&Date.now()<until)await a.waitForTimeout(75)
+ }
+ assert(defeated(),'no knockout after ten real bursts in round '+number)
+ console.log('PASS burst knockout round',number)
+}
+await burstWin(1)
 await until(()=>now(g=>g.number===2&&!g.rest),'round 2 starts')
-assert(now(g=>g.players.every(p=>p.hp===100&&!p.jet&&p.cd.every(v=>v===0))))
-await a.keyboard.down('2')
-await until(()=>both(g=>g.number===2&&g.players[1].hp<=0),'round 2 won')
-await wait(a,'result','VICTORY');await wait(c,'result','DEFEAT');await a.keyboard.up('2')
+assert(now(g=>g.players.every(p=>p.hp===100&&!p.jet&&!p.beamHeat&&!p.beamRelease&&!p.beamCool&&p.cd.every(v=>v===0))))
+await burstWin(2)
+await wait(a,'result','VICTORY');await wait(c,'result','DEFEAT')
 await Promise.all([a.click('#again'),c.tap('#again')]);await until(()=>frames.every(f=>f.at(-1)?.number===1),'rematch')
 await a.click('#leave');await c.waitForSelector('#out');await c.tap('#return');await a.click('#tide');await c.tap('#tide')
 frames.forEach(f=>f.length=0)

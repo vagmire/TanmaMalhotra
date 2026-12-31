@@ -16,6 +16,7 @@ const hostArena=Number(selected)
 const touch=process.env.TOUCH!=='0'
 const seconds=Number(process.env.BENCH_SEC||12)
 assert(seconds>=10&&seconds<=20)
+const bursts=Math.round(seconds/3.2)
 const width=Number(process.env.WIDTH||810),height=Number(process.env.HEIGHT||395)
 const round=x=>+x.toFixed(2)
 const errors=[],seats=[]
@@ -88,6 +89,7 @@ async function prepare(b,i,expected){
    const at=(timestamp-s.origin)*1000
    const v={at,arena:g.arena,roomArena:data.arena,echo:data.echo,ack:data.ack,action:data.action,uses:g.stats.map(r=>r.uses),t:g.t,n:g.number,seat:data.me,phase:data.phase,paused:data.paused,
      fight:data.phase==='fight'&&!data.paused&&!g.rest,
+     heat:g.players.map(a=>a.beamHeat),release:g.players.map(a=>a.beamRelease),cool:g.players.map(a=>a.cd[0]),
      jets:g.players.map(a=>a.jet),both:g.players.every(a=>a.jet>0),clash:!!g.clash,
      kind:g.players.map(a=>a.kind),energy:g.players.map(a=>round(a.energy)),
      hp:g.players.map(a=>a.hp),free:g.players.every(a=>!a.lock&&!a.jet&&!a.wind)}
@@ -157,17 +159,39 @@ async function report(s){
  if(!s.snaps.length){errors.push([s.i,'no battle snapshots']);return}
  const d=await s.p.evaluate(()=>({...window.__bench,end:performance.now(),link:document.getElementById('link').textContent}))
  const key=(n,type='keydown')=>d.keys.find(x=>x[1]===type&&x[2]==='Digit'+n)?.[0]
- const start=key(2),end=key(2,'keyup')
- if(start==null||end==null){errors.push([s.i,'missing physical hold or release']);return}
+ const edges=type=>d.keys.filter(x=>x[1]===type&&x[2]==='Digit2').map(x=>x[0])
+ const downs=edges('keydown'),ups=edges('keyup')
+ if(downs.length!==bursts||ups.length!==bursts){errors.push([s.i,'missing physical hold or release']);return}
+ const start=downs[0],end=ups.at(-1)
  const hold=s.snaps.filter(v=>v.at>=start&&v.at<=end)
- const first=hold.findIndex(v=>v.both),steady=first<0?[]:hold.slice(first)
- const off=s.snaps.find(x=>x.at>=end&&!x.jets.some(Boolean))
- const continuity={input:s.i&&touch?'touch':'keyboard',paired:steady.length,
-   gaps:steady.filter(v=>!v.both).length,durationMs:round(end-(steady[0]?.at??end)),
-   onsetMs:round((steady[0]?.at??end)-start),releaseMs:off?round(off.at-end):null}
- if(!steady.length||continuity.gaps||continuity.durationMs<(end-start)*.65||
-   steady.some(v=>v.uses.some(n=>n!==1))||!off||continuity.releaseMs>2000)
-   errors.push([s.i,'interrupted, delayed or duplicate channel',continuity])
+ const continuity={input:s.i&&touch?'touch':'keyboard',paired:hold.filter(v=>v.both).length,gaps:0,casts:[]}
+ for(let j=0;j<bursts;j++){
+   const samples=hold.filter(v=>v.at>=downs[j]&&v.at<=ups[j])
+   const off=s.snaps.find(v=>v.at>=ups[j]&&v.at<(downs[j+1]??Infinity)&&!v.release.some(Boolean)&&!v.jets.some(Boolean))
+   const paired=samples.filter(v=>v.both)
+   const cast={paired:paired.length,onsetMs:round((paired[0]?.at??ups[j])-downs[j]),
+     releaseMs:off?round(off.at-ups[j]):null,gaps:0}
+   // Reconstruct each player's first tick independently. Packet cadence
+   // varies and the two casts need not have begun on the same server tick.
+   for(const i of [0,1]){
+     const first=samples.find(v=>v.uses[i]===j+1&&v.jets[i])
+     if(!first){cast.gaps++;continue}
+     const onset=first.t-first.heat[i]*5+first.jets[i]
+     for(const v of samples){
+       const t=v.t-onset
+       if(t<0)continue
+       // Remote fingers can lift before this page receives its own up
+       // event. After the cap, validate each release on its source page.
+       if(v.uses[i]!==j+1||v.jets[i]!== (t<25?5-t%5:0)||
+          v.heat[i]!== (t<91?Math.min(5,1+Math.floor(t/5)):0)||
+          (i===s.i||t<25)&&v.release[i]!== (t>=20)||
+          t>=20&&v.cool[i]!==Math.max(0,91-t))cast.gaps++
+     }
+   }
+   continuity.casts.push(cast);continuity.gaps+=cast.gaps
+   if(!paired.length||cast.gaps||!off||cast.releaseMs>2000)
+     errors.push([s.i,'interrupted, delayed or duplicate channel',j+1,cast])
+ }
  const both=periods(s.snaps,start,end,x=>x.both),clash=periods(s.snaps,start,end,x=>x.clash&&x.both)
  // Distinct from strict overlap: a slow connection can leave an old jet pose onscreen.
  // Measure the last reported state up to the next snapshot or connection warning.
@@ -195,11 +219,11 @@ async function report(s){
  const sizes=d.sizes.sort((a,b)=>a[0]-b[0])
  const m={seat:s.i,arena:s.snaps.at(-1)?.arena,continuity,link:d.link,canvasMin:sizes[0],canvasMax:sizes.at(-1),visibilityChanges:d.visibility.length,
    forcedWebGLDiagnostics:s.forcedWebGLDiagnostics,
-   sockets:s.socketCount,closed:s.closures,holdMs:round(end-start),
+   sockets:s.socketCount,closed:s.closures,cycleMs:round(end-start),holdMs:round(ups.reduce((sum,t,j)=>sum+t-downs[j],0)),
    snapshots:hold.length,pairedSnapshots:hold.filter(v=>v.both).length,clashSnapshots:hold.filter(v=>v.clash).length,
    paused:hold.filter(v=>v.paused).length,
    net,latestBothJets:stats(d.frames,latest),
-   hold:stats(d.frames,[[start,end]]),bothJets:stats(d.frames,both),clashing:stats(d.frames,clash),
+   cycles:stats(d.frames,[[start,end]]),hold:stats(d.frames,downs.map((t,j)=>[t,ups[j]])),bothJets:stats(d.frames,both),clashing:stats(d.frames,clash),
    windowsMsFromPress:both.map(x=>x.map(t=>round(t-start))),
    energyAfterHold:hold.at(-1)?.energy,hpAfterHold:hold.at(-1)?.hp,
    projectiles:key(3)&&stats(d.frames,[[key(3),key(1)||d.end]]),
@@ -241,10 +265,20 @@ async function run(){
    const rect=await c.locator('#fire').boundingBox()
    const finger=down=>seats[1].cdp.send('Input.dispatchTouchEvent',{
     type:down?'touchStart':'touchEnd',touchPoints:down?[{x:rect.x+rect.width/2,y:rect.y+rect.height/2,id:5}]:[]})
-   await Promise.all([a.keyboard.down('2'),touch?finger(true):c.keyboard.down('2')])
-   await delay(seconds*1000)
-   await Promise.all([a.keyboard.up('2'),touch?finger(false):c.keyboard.up('2')])
-   await until((s,x)=>x.fight&&x.free&&Math.min(...x.energy)>39,'release and recharge')
+   for(let n=1;n<=bursts;n++){
+     await Promise.all([a.keyboard.down('2'),touch?finger(true):c.keyboard.down('2')])
+     try{
+       await delay(1200)
+       // The first press stays down well beyond the cooldown. Recovery
+       // alone must never fire another burst without a new press.
+       await until((s,x)=>x.fight&&x.uses.every(k=>k===n)&&x.release.every(Boolean)&&
+         !x.jets.some(Boolean)&&(n>1||!x.cool.some(Boolean)),'burst cap '+n,6000)
+       if(n===1)await delay(250)
+     }finally{await Promise.all([a.keyboard.up('2'),touch?finger(false):c.keyboard.up('2')])}
+     await until((s,x)=>x.fight&&x.free&&x.uses.every(k=>k===n)&&!x.release.some(Boolean)&&
+       !x.cool.some(Boolean)&&!x.heat.some(Boolean)&&Math.min(...x.energy)>39,'release and recharge '+n,6000)
+     await delay(160)
+   }
    console.log('Both streams ended, casting paired projectiles')
    await both(p=>p.keyboard.press('3'))
    await until((s,x)=>x.fight&&seen(s,1)&&x.free,'both projectiles acknowledged',3400).catch(e=>errors.push(e.message))

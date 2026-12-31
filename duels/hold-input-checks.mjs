@@ -51,14 +51,23 @@ window.pauseTest=paused=>{
 window.dualHold=()=>{
  const beam=$('fire'),clock=beam.querySelector('strong'),label=beam.querySelector('span');
  const rival={...idle(),held:true};
- let low=0;
+ let active=0;
  for(let tick=1;tick<=360;tick++){
    step(round,[packet,rival]);display();
-   if(!round.players.every(p=>p.jet&&p.channel))throw Error('channel dropped at '+tick);
-   if(clock.textContent||beam.classList.contains('cold'))throw Error('false cooldown at '+tick);
-   if(label.textContent==='Low power')low++
+   const player=round.players[0];
+   if(beam.style.getPropertyValue('--fuel')!==(5-player.beamHeat)*20+'%')throw Error('wrong remaining charges');
+   if(tick>25&&tick<92&&(clock.textContent!==((Math.ceil((92-tick)/3))/10).toFixed(1)||!beam.classList.contains('cold')))throw Error('bad cooldown at '+tick);
+   if(tick>=92&&(label.textContent!=='Release'||!beam.classList.contains('cold')))throw Error('missing release prompt');
+   if(tick<=25){
+     if(!round.players.every(p=>p.jet===5-(tick-1)%5&&p.channel))throw Error('channel dropped at '+tick);
+     if(clock.textContent||beam.classList.contains('cold')||label.textContent==='Low power')throw Error('false cooldown at '+tick);
+     active++
+   }else{
+     if(!round.players.every(p=>!p.jet&&!p.channel&&p.beamRelease&&p.cd[0]===Math.max(0,92-tick)))
+       throw Error('burst restarted while held or wrong recovery at '+tick)
+   }
  }
- return {low,uses:round.stats.map(s=>s.uses)}
+ return {active,uses:round.stats.map(s=>s.uses)}
 }
 window.stepPacket=()=>{
  step(round,[packet,idle()]);
@@ -187,9 +196,14 @@ try{
  await restore(true,true)
  const sustained=await p.evaluate(()=>window.dualHold())
  assert.deepEqual(sustained.uses,[1,1])
- assert.ok(sustained.low>0,'depleted beam must communicate reduced output')
+ assert.equal(sustained.active,25)
  await touch('touchEnd')
  await stopped()
- console.log('PASS 360 simultaneous simulation ticks, one use each, no false cooldown or missing beam')
+ await touch('touchStart',fire)
+ await restore(true,true)
+ assert.deepEqual(await step(),{active:true,uses:2})
+ await touch('touchEnd')
+ await stopped()
+ console.log('PASS 25 continuous ticks, no automatic restart in 360 ticks, release and re-press')
  assert.deepEqual(errors,[])
 }finally{await browser.close()}

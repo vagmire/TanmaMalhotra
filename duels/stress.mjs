@@ -10,19 +10,30 @@ const seconds=+(process.env.DURATION||12),gpu=process.env.GPU==='1'
 const profile=process.env.PROFILE==='1',tier=+(process.env.TIER??-1)
 const client=read('client.js').replace('Date.now()%3','0')
  .replace("const ai=botInput(round,$('level').selectedIndex,brain);","const ai=drive(1);")
- .replace('let u=input();if(u.key>=0)pending.shift();step(round,[u,ai])','let u=drive(0);step(round,[u,ai])')
+ .replace('let u=input();if(u.key>=0)pending.shift();step(round,[u,ai])','let u=drive(0);step(round,[u,ai]);checkBurstTick()')
  .replace('function frame(now){','function frame(now){window.started=performance.now();')
 assert(client.includes('let u=drive(0)'))
 const code='import * as T from "./three.js";\n'+read('arena.js')+'\n'+read('graphics.js')+'\n'+client+`
-let records=[],resizes=0;
+let records=[],resizes=0,burstTicks=0;
 function drive(i){
  const t=round.t%330;
  // Warm the scene, then clash twice, once at rest and once while moving.
  // Heavy attacks and quick shots are cast by both players on the same tick.
- const held=t>=36&&t<114||t>=245&&t<272;
+ // Each cast runs past the last pulse. Release during recovery and
+ // re-press for the moving clash. Never blend cooldown frames into it.
+ const held=t>=36&&t<72||t>=245&&t<281;
  const z=t>=78&&t<108?.6:t>=114&&t<144?-.6:t>=240&&t<285?.45:0;
  const key=t===129?5:t===172||t===216?1:t===293?7:-1;
  return {x:0,z,key,held}
+}
+function checkBurstTick(){
+ const t=(round.t-1)%330;
+ if(round.rest||round.winner!==null)return;
+ const offset=t>=245?t-245:t-36;
+ if(offset<0||offset>=36)return;
+ const active=offset<25;
+ if(round.players.some(p=>!!p.jet!==active))throw Error('unexpected channel at tick '+round.t);
+ if(active)burstTicks++
 }
 window.begin=()=>{
  const render=renderer.render.bind(renderer);
@@ -41,7 +52,7 @@ window.begin=()=>{
  };
  startSolo();intro=0
 };
-window.fetchRun=()=>({records,stats:round.stats,phase:state.phase,mode:$('quality').value,software:!!renderer.software})
+window.fetchRun=()=>({records,burstTicks,stats:round.stats,phase:state.phase,mode:$('quality').value,software:!!renderer.software})
 `
 const js=buildSync({stdin:{contents:code,resolveDir:process.cwd()},bundle:true,write:false,minify:!profile}).outputFiles[0].text
 const useWebKit=process.env.WEBKIT==='1'
@@ -57,7 +68,7 @@ try{
  if(profile){dev=await p.context().newCDPSession(p);await dev.send('Profiler.enable');await dev.send('Profiler.start')}
  await p.evaluate(()=>window.begin())
  await p.waitForTimeout(seconds*1000)
- const {records,stats,phase,mode,software}=await p.evaluate(()=>window.fetchRun())
+ const {records,burstTicks,stats,phase,mode,software}=await p.evaluate(()=>window.fetchRun())
  if(dev){
   const {profile}=await dev.send('Profiler.stop'),sums={}
   for(const n of profile.nodes){const k=n.callFrame.functionName||'anonymous';sums[k]=(sums[k]||0)+n.hitCount}
@@ -73,8 +84,9 @@ try{
   const average=a.reduce((s,r)=>s+r.elapsed,0)/a.length;
   console.log(name,JSON.stringify({frames:a.length,fps:fmt(1000/average),p50:pct('elapsed',.5),p95:pct('elapsed',.95),worst:pct('elapsed',1),over50:a.filter(x=>x.elapsed>50).length,draw50:pct('draw',.5),draw95:pct('draw',.95),js95:pct('js',.95),maxFX:pct('fx',1),minWidth:pct('width',0),maxWidth:pct('width',1),...(!software?{calls:pct('calls',1),tri:pct('triangles',1)}:{})}))
  }
- console.log({width,height,mode,software,phase,ticks:records.at(-1)?.t,resizes:records.at(-1)?.resizes,uses:stats.map(s=>s.uses),errors})
- report('whole',r=>true);report('clash',r=>r.clash&&r.both);report('heavy',r=>r.heavy);report('moving',r=>r.t>=79&&r.t<=109)
+ console.log({width,height,mode,software,phase,burstTicks,ticks:records.at(-1)?.t,resizes:records.at(-1)?.resizes,uses:stats.map(s=>s.uses),errors})
+ report('whole',r=>true);report('clash',r=>r.clash&&r.both);report('heavy',r=>r.heavy);report('moving clash',r=>r.both&&r.clash&&r.t%330>=246&&r.t%330<=270)
  assert.deepEqual(errors,[]);assert(records.some(x=>x.both&&x.clash));assert(stats.every(s=>s.uses>0))
+ if(seconds>=7)assert(burstTicks>=25,'first 25 ticks missing')
  if(seconds>=7)assert(stats.every(s=>s.heavy>0))
 }finally{await b.close()}
