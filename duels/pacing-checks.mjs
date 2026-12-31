@@ -41,6 +41,16 @@ window.runBudget=()=>{
  tier.selectedIndex=3;tier.onchange();playing=false;
  return {initial,afterSingle,held,fallback,floor,low,first,recovered,pinned}
 }
+window.clashBudget=()=>{
+ const tier=$('quality');tier.selectedIndex=1;tier.onchange();
+ playing=true;round=duel([0,1]);round.players.forEach(p=>p.jet=1);
+ const ratio=()=>renderer.getPixelRatio(),start=ratio();
+ for(let i=0;i<7;i++)trackFrame(50,22,1000/30);
+ const before=ratio();trackFrame(50,22,1000/30);const early=ratio();
+ for(let i=0;i<16;i++)trackFrame(50,22,1000/30);
+ const end=ratio();round=null;playing=false;
+ return {start,before,early,end}
+}
 window.checkPass=()=>{
  $('quality').selectedIndex=1;$('quality').onchange();compactMode=true;
  round=duel([0,1]);state={phase:'fight'};actors=[duo[0][0],duo[1][1]];
@@ -51,10 +61,11 @@ window.checkPass=()=>{
  const count=drawn;beginPass();
  const groups=Array.from(instanceSets.values()).filter(s=>s.mesh.count);
  const singles=count-fxCache.slice(0,count).filter(o=>!o.visible).length;
+ const painted=groups.filter(s=>s.mesh.material===flamePaint&&s.mesh.geometry.attributes.color).reduce((n,s)=>n+s.mesh.count,0);
  const total=groups.reduce((n,s)=>n+s.mesh.count,0);
  finishPass();
  const restored=fxCache.slice(0,count).every((o,i)=>o.visible&&o.geometry===original[i])&&groups.every(s=>!s.mesh.visible&&!s.mesh.count);
- return {count,groups:groups.length,total,singles,restored}
+ return {count,groups:groups.length,total,singles,restored,painted}
 }
 `
 const src='import * as T from "./three.js";\n'+read('arena.js')+'\n'+read('graphics.js')+'\n'+read('client.js').replaceAll('requestAnimationFrame(frame)','')+hooks
@@ -74,7 +85,11 @@ try{
  assert.equal(a.initial,a.afterSingle);assert.equal(a.held,1);assert.equal(a.fallback,3)
  assert.equal(a.low,a.floor);assert.equal(a.first,a.low);assert(a.recovered>a.low);assert.equal(a.pinned,1)
  console.log('PASS resolution hysteresis, gesture safety, auto fallback and manual override',a)
+ const r=await p.evaluate(()=>window.clashBudget())
+ assert(r.start===r.before&&r.early<r.start&&r.end===r.early)
+ console.log('PASS early dual-cast adjustment without repeated resizes',r)
  const m=await p.evaluate(()=>window.checkPass())
+ assert.equal(m.painted,8,'batch all eight flame tongues while preserving their vertex colours')
  assert(m.total>m.groups&&m.singles+m.total===m.count&&m.restored)
  assert.deepEqual(errors,[])
  console.log('PASS clash batching and restoration',m)

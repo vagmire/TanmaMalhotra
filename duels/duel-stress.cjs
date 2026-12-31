@@ -8,6 +8,7 @@ const target=new URL(process.env.BENCH_URL||'http://127.0.0.1:4599/')
 const local=['localhost','127.0.0.1'].includes(target.hostname)
 assert(local||target.protocol==='https:')
 assert(!target.searchParams.has('room'),'Start from the menu, never an invitation.')
+const touch=process.env.TOUCH!=='0'
 const seconds=Number(process.env.BENCH_SEC||12)
 assert(seconds>=10&&seconds<=20)
 const width=Number(process.env.WIDTH||810),height=Number(process.env.HEIGHT||395)
@@ -63,6 +64,7 @@ async function prepare(b,i,expected){
    w.on('close',()=>s.closures++)
  })
  const cdp=await p.context().newCDPSession(p)
+ s.cdp=cdp
  await cdp.send('Network.enable')
  await cdp.send('Performance.enable')
  const arena=new Set()
@@ -92,6 +94,15 @@ async function prepare(b,i,expected){
    document.addEventListener('visibilitychange',()=>measure.visibility.push([performance.now(),document.visibilityState]))
    for(const event of ['keydown','keyup'])window.addEventListener(event,e=>{
       if(!e.repeat&&/^Digit[123]$/.test(e.code))measure.keys.push([performance.now(),event,e.code])
+   },true)
+   // Timestamp the real on-screen press and lift on the touch seat.
+   let finger=null
+   document.addEventListener('pointerdown',e=>{
+     if(e.pointerType!=='touch'||!e.target.closest?.('#fire'))return
+     finger=e.pointerId;measure.keys.push([performance.now(),'keydown','Digit2'])
+   },true)
+   document.addEventListener('pointerup',e=>{
+     if(e.pointerId===finger){finger=null;measure.keys.push([performance.now(),'keyup','Digit2'])}
    },true)
    const native=CanvasRenderingContext2D.prototype.putImageData
    CanvasRenderingContext2D.prototype.putImageData=function(...args){
@@ -133,8 +144,16 @@ async function report(s){
  const d=await s.p.evaluate(()=>({...window.__bench,end:performance.now(),link:document.getElementById('link').textContent}))
  const key=(n,type='keydown')=>d.keys.find(x=>x[1]===type&&x[2]==='Digit'+n)?.[0]
  const start=key(2),end=key(2,'keyup')
- if(start==null||end==null)return
+ if(start==null||end==null){errors.push([s.i,'missing physical hold or release']);return}
  const hold=s.snaps.filter(v=>v.at>=start&&v.at<=end)
+ const first=hold.findIndex(v=>v.both),steady=first<0?[]:hold.slice(first)
+ const off=s.snaps.find(x=>x.at>=end&&!x.jets.some(Boolean))
+ const continuity={input:s.i&&touch?'touch':'keyboard',paired:steady.length,
+   gaps:steady.filter(v=>!v.both).length,durationMs:round(end-(steady[0]?.at??end)),
+   onsetMs:round((steady[0]?.at??end)-start),releaseMs:off?round(off.at-end):null}
+ if(!steady.length||continuity.gaps||continuity.durationMs<(end-start)*.65||
+   steady.some(v=>v.uses.some(n=>n!==1))||!off||continuity.releaseMs>2000)
+   errors.push([s.i,'interrupted, delayed or duplicate channel',continuity])
  const both=periods(s.snaps,start,end,x=>x.both),clash=periods(s.snaps,start,end,x=>x.clash&&x.both)
  // Distinct from strict overlap: a slow connection can leave an old jet pose onscreen.
  // Measure the last reported state up to the next snapshot or connection warning.
@@ -160,7 +179,7 @@ async function report(s){
    ackStep:describe(hold.slice(1).map((v,i)=>v.ack-hold[i].ack)),
    serverTickStep:describe(hold.slice(1).map((v,i)=>v.t-hold[i].t))}
  const sizes=d.sizes.sort((a,b)=>a[0]-b[0])
- const m={seat:s.i,link:d.link,canvasMin:sizes[0],canvasMax:sizes.at(-1),visibilityChanges:d.visibility.length,
+ const m={seat:s.i,continuity,link:d.link,canvasMin:sizes[0],canvasMax:sizes.at(-1),visibilityChanges:d.visibility.length,
    forcedWebGLDiagnostics:s.forcedWebGLDiagnostics,
    sockets:s.socketCount,closed:s.closures,holdMs:round(end-start),
    snapshots:hold.length,pairedSnapshots:hold.filter(v=>v.both).length,clashSnapshots:hold.filter(v=>v.clash).length,
@@ -198,10 +217,13 @@ async function run(){
       !document.getElementById('skills').classList.contains('idle')&&
       document.getElementById('link').textContent.includes('WS')&&!document.getElementById('hud').hidden))
    await until((s,x)=>x.fight&&x.seat===s.i&&x.kind.join()==='0,1','private two-seat fight')
-   console.log('Both WebSocket clients in combat, holding Digit2')
-   await both(p=>p.keyboard.down('2'))
+   console.log('Both WebSocket clients in combat, holding keyboard and',touch?'touch':'keyboard')
+   const rect=await c.locator('#fire').boundingBox()
+   const finger=down=>seats[1].cdp.send('Input.dispatchTouchEvent',{
+    type:down?'touchStart':'touchEnd',touchPoints:down?[{x:rect.x+rect.width/2,y:rect.y+rect.height/2,id:5}]:[]})
+   await Promise.all([a.keyboard.down('2'),touch?finger(true):c.keyboard.down('2')])
    await delay(seconds*1000)
-   await both(p=>p.keyboard.up('2'))
+   await Promise.all([a.keyboard.up('2'),touch?finger(false):c.keyboard.up('2')])
    await until((s,x)=>x.fight&&x.free&&Math.min(...x.energy)>39,'release and recharge')
    console.log('Both streams ended, casting paired projectiles')
    await both(p=>p.keyboard.press('3'))

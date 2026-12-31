@@ -1,11 +1,12 @@
-import {chromium} from 'playwright';import assert from 'node:assert/strict';
+import {chromium,webkit} from 'playwright';import assert from 'node:assert/strict';
 // Run only with an isolated test database. Public matchmaking uses two test seats.
 const url='http://127.0.0.1:4599';
 let b=await chromium.launch({executablePath:process.env.CHROMIUM||undefined,args:['--disable-webgl','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+const mobile=process.env.WEBKIT==='1'?await webkit.launch({executablePath:process.env.WEBKIT_BIN||undefined}):null;
 const frames=[[],[]],errors=[];
 try{
 let [a,c]=await Promise.all([0,1].map(async i=>{
-let context=await b.newContext({isMobile:!!i,hasTouch:!!i,viewport:{width:i?640:680,height:i?360:435}});let p=await context.newPage();
+let context=await (i&&mobile?mobile:b).newContext({isMobile:!!i,hasTouch:!!i,viewport:{width:i?640:680,height:i?360:435}});let p=await context.newPage();
 await p.addInitScript(()=>{
  const Socket=window.WebSocket;
  window.WebSocket=class extends Socket {
@@ -80,4 +81,4 @@ await a.keyboard.press('3')
 await until(()=>now(g=>g.players[1].hp===90),'damage after reconnect')
 await a.click('#leave');await c.waitForSelector('#out')
 assert.deepEqual(errors,[])
-}finally{console.log(JSON.stringify(frames.map(f=>[f.length,f.at(-1)?.t,f.at(-1)?.players.map(p=>[p.hp,p.x,p.z]),f.at(-1)?.stats])),errors.slice(0,2));await b.close()}
+}finally{console.log(JSON.stringify(frames.map(f=>[f.length,f.at(-1)?.t,f.at(-1)?.players.map(p=>[p.hp,p.x,p.z]),f.at(-1)?.stats])),errors.slice(0,2));await mobile?.close();await b.close()}

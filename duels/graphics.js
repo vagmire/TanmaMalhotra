@@ -1939,24 +1939,26 @@ function terrain(){
 
    for(let j=0;j<3;j++)haloAt(V(p.x+Math.sin(time+j*2)*2,.23,p.z+Math.cos(time+j*2)*2),.74+.28*Math.sin(time*7+j),ice);
   }
-  if(!p.jet||p.dive&&!p.exposed||round.rest||state.phase!=='fight')continue;
+  const clashing=round.clash&&b.localJet!==0&&q.localJet!==0;
+  const heading=b.jetAim??p.aim??p.angle;
+  if(!(b.localJet??p.jet)||p.dive&&!p.exposed||round.rest||state.phase!=='fight')continue;
   const opponent=round.players[1-i];
   const distance=Math.hypot(p.x-opponent.x,p.z-opponent.z),reach=p.jetRange??14;
-  const d=Math.min(distance,reach)*(round.clash?.5:1);
+  const d=Math.min(distance,reach)*(clashing?.5:1);
   const start=b.jaw.localToWorld(V(0,.042,b.i?.78:1.137));
-  const end=V(p.x+Math.sin(p.aim)*d,q.pos.y+1.64,p.z+Math.cos(p.aim)*d);
+  const end=V(p.x+Math.sin(heading)*d,q.pos.y+1.64,p.z+Math.cos(heading)*d);
   if(opponent.dive&&!opponent.exposed)end.y=.19;
   if(reach<distance)end.y=T.MathUtils.lerp(p.y+2.4,end.y,reach/distance);
-  if(round.clash){
+  if(clashing){
     // Beams share one collision point, even at different altitudes or when
     // the combatants are closer than the combined length of both snouts.
     const other=q.jaw.localToWorld(V(0,.042,q.i?.78:1.137));
     end.copy(start).lerp(other,.5);
-    if((end.x-start.x)*Math.sin(p.aim)+(end.z-start.z)*Math.cos(p.aim)<0)start.copy(end)
+    if((end.x-start.x)*Math.sin(heading)+(end.z-start.z)*Math.cos(heading)<0)start.copy(end)
   }else if(distance>0&&d<Math.hypot(start.x-p.x,start.z-p.z))start.lerp(V(p.x,start.y,p.z),.76);
   const v=end.clone().sub(start),axis=aim(v),len=v.length();
   // Spray leaves the tip along the impact normal and falls away from the beam.
-  if(round.clash||reach<distance)for(let j=0;j<5;j++){
+  if(clashing||reach<distance)for(let j=0;j<5;j++){
     const t=(time*3+j*.23)%1,a=j*2.4;
     const spray=V(Math.sin(a)*t,Math.cos(a)*t,-t*t).applyQuaternion(axis).add(end);
     stamp(drop,palette[b.i][j%2],spray,.09,.12,.37*(1-t),axis)
@@ -1994,17 +1996,19 @@ function terrain(){
 }
 
 // Unlit, opaque burst and spell pieces differ in transform and tint only.
-// Group them for WebGL. Keep translucent water, steam, glows and strike
-// meshes with custom vertex colours in their original rendering passes.
+// Group them for WebGL. Keep translucent water, steam and glows in
+// their original rendering passes.
 const instanceSets=new Map(),batched=[],lodSwaps=[];
 const sharedFX=new T.MeshBasicMaterial({side:T.DoubleSide});
 function queueInstance(o){
  const m=o.material;
- if(!o.visible||!m.isMeshBasicMaterial||m.transparent||m.map||m.vertexColors||m.side!==T.DoubleSide)return;
+ if(!o.visible||!m.isMeshBasicMaterial||m.transparent||m.map||(m.vertexColors&&m!==flamePaint)||m.side!==T.DoubleSide)return;
  const g=o.geometry;
  let set=instanceSets.get(g);
  if(!set){
-   const mesh=new T.InstancedMesh(g,sharedFX,192);
+   // Flame tongues and the crest are vertex-painted. These geometries
+   // never use flat tint materials. Preserve the full colour gradient.
+   const mesh=new T.InstancedMesh(g,m===flamePaint?flamePaint:sharedFX,192);
    mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
    mesh.frustumCulled=false;mesh.visible=false;mesh.count=0;
    mesh.setColorAt(0,m.color);mesh.instanceColor.setUsage(T.DynamicDrawUsage);
@@ -2015,8 +2019,23 @@ function queueInstance(o){
  o.updateMatrix();batch.setMatrixAt(batch.count,o.matrix);batch.setColorAt(batch.count,m.color);
  batch.count++;batched.push(o);o.visible=false
 }
+// Compile the clash variants with the menu, before either player fires.
+// These proxy meshes never enter the scene or submit a draw.
+let clashPrepared=false;
+function primeClash(){
+ const preview=new T.Group();
+ for(const [geo,material] of [[fxBall,sharedFX],[flameGeometry,flamePaint]]){
+   const o=new T.InstancedMesh(geo,material,1);
+   o.setColorAt(0,material.color);
+   preview.add(o)
+ }
+ preview.add(new T.Mesh(fxBall,mistMat),new T.Mesh(planeGlow,glows[0]));
+ renderer.compile(preview,camera,scene);
+ clashPrepared=true
+}
 function beginPass(){
  if(renderer.software)return;
+ if(!clashPrepared&&!round)primeClash();
  for(let i=0;i<drawn;i++){
    const o=fxCache[i];
    const smaller=compactMode&&simpleFX.get(o.geometry);

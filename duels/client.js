@@ -273,12 +273,13 @@ const initialRenderer=renderer;
 let compactMode=false,resolutionLimit=1,resolutionFloor=.45,renderAt=0;
 let userQuality=false,slowWindows=0;
 $('quality').addEventListener('change',()=>{userQuality=true});
-const pacing={frames:0,missed:0,expensive:0,spare:0};
+const pacing={frames:0,missed:0,expensive:0,spare:0,adjusted:false};
 function resetBudget(level){
  const area=innerWidth*innerHeight;
  resolutionLimit=Math.min(devicePixelRatio,[.62,.92,1.35,.66][level],Math.sqrt([280000,650000,1500000,212000][level]/area));
  resolutionFloor=Math.min(resolutionLimit,renderer.software?Math.min(.44,Math.sqrt(85000/area)):Math.min(.5,Math.sqrt(235000/area)));
  pacing.frames=pacing.missed=pacing.expensive=pacing.spare=0;
+ pacing.adjusted=false;
  compactMode=level===0||renderer.software||level===1&&matchMedia('(pointer:coarse)').matches;
  document.body.classList.toggle('fast3d',!!renderer.software);
  slowWindows=0;
@@ -290,6 +291,14 @@ function trackFrame(elapsed,cost,interval){
  p.frames++;
  if(elapsed>interval*1.22)p.missed++;
  if(cost>interval*.60)p.expensive++;
+ // Recover within the first third of a budget window when both fighters
+ // are casting. Keep the geometry and avoid multiple resizes per window.
+ if(!p.adjusted&&p.frames>=8&&p.frames<24&&(p.missed>=3||p.expensive>=3)&&
+    round?.players.every(f=>f.jet||f.wind||f.cast||f.attack)){
+   const ratio=renderer.getPixelRatio();
+   compactMode=true;p.spare=0;p.adjusted=true;
+   if(ratio>resolutionFloor+.01)renderer.setPixelRatio(Math.max(resolutionFloor,ratio*.85))
+ }
  if(p.frames<24)return;
  const ratio=renderer.getPixelRatio();
  // A slow or unreported software GL driver can spend its time waiting
@@ -297,14 +306,14 @@ function trackFrame(elapsed,cost,interval){
  // automatic default may change renderer, never an explicit preference.
  if(!userQuality&&!renderer.software&&$('quality').selectedIndex===1){
    slowWindows=p.missed>=13?slowWindows+1:0;
-   if(slowWindows>=2&&gestures.size===0){
+   if(slowWindows>=2&&gestures.size===0&&!held&&!keys.has('2')){
     $('quality').selectedIndex=3;$('quality').onchange();
     feedback('Fast 3D enabled');return
    }
  }
- if(p.missed>=4||p.expensive>=4){
+ if(p.adjusted||p.missed>=4||p.expensive>=4){
    compactMode=true;p.spare=0;
-   if(ratio>resolutionFloor+.01)renderer.setPixelRatio(Math.max(resolutionFloor,ratio*.85))
+   if(!p.adjusted&&ratio>resolutionFloor+.01)renderer.setPixelRatio(Math.max(resolutionFloor,ratio*.85))
  }else if(p.missed<=1&&p.expensive<=1){
    if(++p.spare>=5){
     if(ratio<resolutionLimit-.01)renderer.setPixelRatio(Math.min(resolutionLimit,ratio*1.10));
@@ -312,7 +321,7 @@ function trackFrame(elapsed,cost,interval){
     p.spare=0
    }
  }else p.spare=0;
- p.frames=p.missed=p.expensive=0
+ p.frames=p.missed=p.expensive=0;p.adjusted=false
 }
 let fastRenderer=renderer.software?renderer:null;
 // On a software WebGL driver, the dedicated CPU renderer avoids
@@ -372,7 +381,8 @@ function controls(){
  const b=document.createElement('button');b.id=buttons[k];$('skills').append(b);
  b.innerHTML='<svg viewBox="0 0 24 24"><path/></svg><span></span><strong></strong>';
  let owner=null,landing=false;
- resetPointers.push(()=>{
+ resetPointers.push(preserve=>{
+   if(preserve&&k===0)return;
    const id=owner;owner=null;landing=false;b.classList.remove('down');
    if(id!==null&&b.hasPointerCapture(id))b.releasePointerCapture(id)
  });
@@ -398,7 +408,9 @@ function controls(){
    if(k===0){held=false;expedite?.()}
    if(k===3){lift=0;if(landing&&e.type==='pointerup')press(3)}
  };
- b.onclick=e=>{if(e.detail===0)press(k)}
+ // Some touch browsers deliver a zero-detail compatibility click on
+ // lift. Only keyboard/accessibility activation should use this path.
+ b.onclick=e=>{if(e.detail===0&&!e.pointerType&&!(e.pointerId>0))press(k)}
  });
  // Bind the original canvas even when software was chosen before controls ran.
  viewGestures(initialRenderer.domElement);
@@ -438,9 +450,13 @@ function controls(){
  document.addEventListener('visibilitychange',()=>{if(document.hidden)loseFocus()})
 }
 controls();
-function release(){
- for(const reset of resetPointers)reset();
- gestures.clear();lastTap=-1000;held=false;lift=0;keys.clear();pending=[]
+// Only a transport interruption may preserve a physical hold. Keep the
+// original pointer capture so lifting during a pause always cancels it.
+function release(preserve=false){
+ const keyboard=preserve&&keys.has('2');
+ for(const reset of resetPointers)reset(preserve&&held);
+ gestures.clear();lastTap=-1000;held=preserve&&held;lift=0;keys.clear();pending=[];
+ if(keyboard)keys.add('2')
 }
 function press(k){
  if(!canAct())return;
@@ -461,7 +477,7 @@ function input(){
  const has=(a,b)=>+(keys.has(a)||keys.has(b));
  const x=clip(stick[0]+has('d','arrowright')-has('a','arrowleft')),z=clip(stick[1]+has('s','arrowdown')-has('w','arrowup'));
  const offset=headingInput(),a=pi+rig.heading;
- return {aim:offset/pi,skip:skipVote,lift:lift+Number(keys.has('e'))-Number(keys.has('q')),x:-Math.cos(a)*x-Math.sin(a)*z,z:Math.sin(a)*x-Math.cos(a)*z,held:held||keys.has('2'),...(pending[0]||{key:-1,action:serial})}
+ return {aim:offset/pi,skip:skipVote,lift:lift+Number(keys.has('e'))-Number(keys.has('q')),x:-Math.cos(a)*x-Math.sin(a)*z,z:Math.sin(a)*x-Math.cos(a)*z,held:canAct()&&(held||keys.has('2')),...(pending[0]||{key:-1,action:serial})}
 }
 function setup(){
  release();unlock();music.play().catch(()=>{});$('name').blur();$('code').blur();$('inviteName').blur();
@@ -583,7 +599,7 @@ function playStream(id,sock){
  function resume(){
   if(finished)return;finished=true;clearInterval(interval);
   if(id!==epoch)return;
-  expedite=null;disconnected=true;release();$('banner').textContent='Reconnecting…';
+  expedite=null;disconnected=true;release(true);$('banner').textContent='Reconnecting…';
   if(requested)desired=requested;
   sock.close();connect();pump(id)
  }
@@ -592,7 +608,7 @@ function playStream(id,sock){
   const now=performance.now();
   if(sock.readyState!==1||now-received>3200)return resume();
   if(!disconnected&&now-received>1800){
-   disconnected=true;release();$('banner').textContent='Waiting for server…'
+   disconnected=true;release(true);$('banner').textContent='Waiting for server…'
   }
   if(!force&&now<next)return;
   if(desired){requested=desired;desired=null}
@@ -633,7 +649,7 @@ async function pump(id){
  }catch{
  if(id!==epoch)return;
  if(op!=='input'&&!desired)desired=op;
- disconnected=true;release();retry++;$('banner').textContent='Reconnecting…';note('Reconnecting…');if(retry%3===0)connect()
+ disconnected=true;release(true);retry++;$('banner').textContent='Reconnecting…';note('Reconnecting…');if(retry%3===0)connect()
  }
  if(id===epoch&&ws?.readyState===1&&state?.phase==='fight'&&!disconnected){playStream(id,ws);return}
  if(id===epoch)setTimeout(()=>pump(id),disconnected?500:Math.max(4,(state?.phase==='lobby'||state?.phase==='over'?400:65)-(performance.now()-t)))
@@ -705,7 +721,8 @@ function apply(d){
  if(lastRound!==d.game.number){
    resetView();clearFX();snap=true;lastRound=d.game.number;brain.held=0;release()
  }
- if(d.game.rest||d.paused&&!stateBeforePause||d.phase==='over'&&prev!=='over')release();
+ if(d.game.rest||d.phase==='over'&&prev!=='over')release();
+ else if(d.paused&&!stateBeforePause)release(true);
  stateBeforePause=!!d.paused;
  round=d.game;
  if(d.phase!=='intro'&&skipVote){skipVote=false;$('skip').textContent='Skip intro'}
@@ -823,7 +840,15 @@ function display(){
    name.textContent=label==='Flamethrower'?'Flame':label;
    icon.setAttribute('d',icons[k][b.kind]||icons[k][0])
   }
-  const left=b.cd[k],dim=!!(left>0||b.wind&&k!==7||b.energy<(k===3&&b.kind&&!b.dive?15:costs[k])||k===7&&b.stamina<24||k===3&&b.kind&&!b.dive&&!water);
+  const streaming=k===0&&b.channel&&b.jet;
+  if(k===0){
+   const low=!!streaming&&b.energy<costs[0];
+   if(action.low!==low){
+    action.low=low;
+    name.textContent=low?'Low power':label==='Flamethrower'?'Flame':label
+   }
+  }
+  const left=streaming?0:b.cd[k],dim=!streaming&&!!(left>0||b.wind&&k!==7||b.energy<(k===3&&b.kind&&!b.dive?15:costs[k])||k===7&&b.stamina<24||k===3&&b.kind&&!b.dive&&!water);
   if(action.dim!==dim){action.dim=dim;el.classList.toggle('cold',dim)}
   const span=k===3?mobilityCooldown(b):timers[k];
   if(action.left===left&&action.span===span)continue;
@@ -840,6 +865,7 @@ for(let j=0;j<2;j++){
  let pool=ring(scene,1.7,.12,ice,.08);ripple.push(pool)
 }
 function clearFX(){
+ for(const pair of duo)for(const b of pair)b.streamCall=null;
  for(const id of ['call0','call1'])$(id).hidden=true;
  for(const b of duo.flat()){b.age=b.impact=b.shoreAge=10;b.contactTick=b.shorePoint=null;b.swim=b.afloat=false;b.turn=b.drift=b.grip=b.wade=b.lastFacing=b.wonTime=b.defeatTime=b.launchLift=b.airKick=0;b.duration=b.sustain=b.roll=b.paddle=b.air=b.stridePhase=b.stroke=0;b.streamCall=-Infinity;b.launches?.clear();}for(let e of effects)scene.remove(e.o);effects.length=0}
 // Interpolate both poses first. Resolve collision constraints on the pair
@@ -915,11 +941,12 @@ function poseTime(now,dt){
 }
 let fpsAt=0,frameCount=0,lastRound=0;
 function frame(now){
- if(now+1<renderAt){requestAnimationFrame(frame);return}
+ if(now+2<renderAt){requestAnimationFrame(frame);return}
  const submitted=performance.now(),interval=1000/[20,30,60,30][$('quality').selectedIndex];
- // Keep phase on 60/90/120 Hz displays. Discard missed presentation
- // deadlines after long stalls instead of submitting a burst of old poses.
- renderAt=renderAt&&now-renderAt<interval*.94?renderAt+interval:now+interval;
+ // Small callback jitter must not cost a whole display refresh. Keep
+ // phase across a late vsync but never bank more than half a frame.
+ renderAt=!renderAt||now-renderAt>2*interval?now+interval:
+   Math.max(now+interval*.5,renderAt+interval);
  if(playing){
   frameCount++;
   if(!fpsAt){frameCount=0;fpsAt=now}
@@ -963,7 +990,13 @@ function frame(now){
  b.g.scale.setScalar(factor);b.halo.scale.setScalar(factor);b.shade.scale.setScalar(factor);
  const dest=locations[i];
  b.pos.copy(dest);
- const face=round?(p.cut||p.wind?p.dir:p.aim??p.angle):(i?-1:1)*(pick===i?.77:.98);
+ // Predict only the local beam pose while an input is awaiting its
+ // first acknowledgement. Never predict a hit, clash, damage or energy.
+ const local=auth&&!solo&&i===seatNo&&canAct();
+ const firing=local&&(held||keys.has('2'));
+ b.localJet=local?Number(!!(firing&&(p.jet||!p.wind&&!p.dash&&!p.lock&&p.energy>=costs[0]&&pending.some(c=>c.key===0)))):undefined;
+ b.jetAim=b.localJet?p.angle+headingInput():undefined;
+ const face=round?(p.cut||p.wind?p.dir:b.jetAim??p.aim??p.angle):(i?-1:1)*(pick===i?.77:.98);
  const turnAngle=face-b.g.rotation.y;
  b.turn=snap?0:T.MathUtils.lerp(b.turn||0,clip(wrapAngle(turnAngle)*2.2),1-Math.exp(-delta*10));
  b.shoreAge=(b.shoreAge??10)+delta;
@@ -985,7 +1018,7 @@ function frame(now){
  if(!closing&&round&&state.phase==='over'&&round.winner===i){b.hp=100;
    b.v.set(0,0,0);b.flying=false;b.hit=b.attack=0;b.age=10;
  }
- b.bank=Math.sign((p.dx||0)*Math.cos(p.angle)-(p.dz||0)*Math.sin(p.angle));b.wind=p.wind&&!solo&&playing?Math.max(1,p.wind-Math.max(0,time*30-round.t)):p.wind;b.swim=!!(p.swim||p.dive||p.kind&&state?.phase==='intro'&&lake(round,dest));b.evade=p.dash;b.jet=p.jet;b.jump=p.leap;
+ b.bank=Math.sign((p.dx||0)*Math.cos(p.angle)-(p.dz||0)*Math.sin(p.angle));b.wind=p.wind&&!solo&&playing?Math.max(1,p.wind-Math.max(0,time*30-round.t)):p.wind;b.swim=!!(p.swim||p.dive||p.kind&&state?.phase==='intro'&&lake(round,dest));b.evade=p.dash;b.jet=b.localJet??p.jet;b.jump=p.leap;
  animate(b,delta);
  if(p.dive)b.halo.visible=b.shade.visible=false;
  if(!round)b.g.rotation.y+=.15*Math.sin(time*.93+i);
@@ -1000,8 +1033,8 @@ function frame(now){
  const late=round.t-e.t>18;
  // Late launches get a brief label, not a second projectile, sound or hit.
  if(late&&(!playing||round.rest||round.events.some(n=>n.i===e.i&&n.id>e.id&&[0,1,11,12].includes(n.k))))continue;
- if([1,11,12].includes(e.k)||e.k===0&&now-(b.streamCall??-Infinity)>1150){
-   if(e.k===0)b.streamCall=now;
+ if([1,11,12].includes(e.k)||e.k===0&&b.streamCall!==round.stats[e.i].uses){
+   if(e.k===0)b.streamCall=round.stats[e.i].uses;
    const title=(b.i?['Hydro Cannon','Water Gun','Aqua Cut','Tsunami']:['Flamethrower','Ember','Fire Cut','Volcanic Hit'])[[0,1,12,11].indexOf(e.k)];
    const card=$('call'+(e.i===seatNo?0:1));card.textContent=title;
    card.style.setProperty('--call',tones[b.i]);card.hidden=false;
