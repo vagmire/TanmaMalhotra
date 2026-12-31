@@ -168,6 +168,35 @@ function queueInput(r,j,msg,now){
  }
  if(!added&&roomForInput())p.pending.push({...command,key:-1})
 }
+function packCommand(m,ping,{arrived,actions,released}){
+  return JSON.stringify({arrived,released,op:m.op,kind:m.kind,skip:m.skip===true,lift:clip(m.lift),x:clip(m.x),z:clip(m.z),
+    aim:clip(m.aim),held:m.held===true,seq:m.seq,receipt:m.receipt,matchId:m.matchId,roundNo:m.roundNo,actions,ping});
+}
+function mailCommand(db,m,code,tok,packet){
+  const terminal=+(m.op==='leave'),incomingSeq=Number.isSafeInteger(m.seq)?m.seq:-1;
+  return db.prepare(`UPDATE duels_v5 SET
+    box0=CASE WHEN json_extract(body,'$.people[0].token')=? AND
+      (? OR (?>COALESCE(json_extract(box0,'$.seq'),-1) AND COALESCE(json_extract(box0,'$.op'),'')!='leave')) THEN ? ELSE box0 END,
+    box1=CASE WHEN json_extract(body,'$.people[1].token')=? AND
+      (? OR (?>COALESCE(json_extract(box1,'$.seq'),-1) AND COALESCE(json_extract(box1,'$.op'),'')!='leave')) THEN ? ELSE box1 END
+    WHERE code=? AND (json_extract(body,'$.people[0].token')=? OR json_extract(body,'$.people[1].token')=?)
+    RETURNING rev,body,updated,queue,box0,box1`).bind(tok,terminal,incomingSeq,packet,tok,terminal,incomingSeq,packet,code,tok,tok).first();
+}
+// Do not leave a held press or lift behind a pending database round trip.
+// Only deposit a validated input. The normal room loop is the sole writer
+// of simulation state and replies, so snapshots stay ordered.
+function mailEdge(db,stream,queued,m,stamp,ping){
+ if(m.op!=='input'||typeof m.held!=='boolean'||!Number.isSafeInteger(m.seq)||
+   !stream.token||m.token!==stream.token||m.code!==stream.code||
+   m.matchId!==stream.match||m.roundNo!==stream.number)return;
+ const old=queued?.stamp.early;
+ if(old&&m.held===queued.msg.held&&m.seq>queued.msg.seq){
+  stamp.early=old;return
+ }
+ if(m.held===stream.held||stamp.arrived-(stream.edgeAt??-Infinity)<160)return;
+ stream.edgeAt=stamp.arrived;
+ stamp.early=mailCommand(db,m,stream.code,stream.token,packCommand(m,ping,stamp)).catch(()=>null)
+}
 async function handle(db,m,ping,stream,stamp){
  await prepare(db);
  let now=Date.now(),code=String(m.code||'').toUpperCase(),queue=m.op==='find';
@@ -190,8 +219,7 @@ async function handle(db,m,ping,stream,stamp){
   const tok=typeof m.token==='string'?m.token:'';
   if(!tok)return {error:"Session expired"};
   const {arrived,actions,released}=stamp;
-  const packet=JSON.stringify({arrived,released,op:m.op,kind:m.kind,skip:m.skip===true,lift:clip(m.lift),x:clip(m.x),z:clip(m.z),
-    aim:clip(m.aim),held:m.held===true,seq:m.seq,receipt:m.receipt,matchId:m.matchId,roundNo:m.roundNo,actions,ping});
+  const packet=packCommand(m,ping,stamp);
   // Each authenticated seat owns a single inbox. Commit simulation snapshots
   // separately so that a faster writer can also consume its rival's commands.
   // A live socket can calculate the next step from the last *committed*
@@ -207,14 +235,12 @@ async function handle(db,m,ping,stream,stamp){
     now-cached.updated<900&&m.matchId===stream.match&&m.roundNo===stream.number;
   // In-flight HTTP writes can finish out of order. A stale packet must
   // never overwrite a newer control or terminal leave before CAS consumes it.
-  const terminal=+(m.op==='leave'),incomingSeq=Number.isSafeInteger(m.seq)?m.seq:-1;
-  let row=fast?cached:await db.prepare(`UPDATE duels_v5 SET
-    box0=CASE WHEN json_extract(body,'$.people[0].token')=? AND
-      (? OR (?>COALESCE(json_extract(box0,'$.seq'),-1) AND COALESCE(json_extract(box0,'$.op'),'')!='leave')) THEN ? ELSE box0 END,
-    box1=CASE WHEN json_extract(body,'$.people[1].token')=? AND
-      (? OR (?>COALESCE(json_extract(box1,'$.seq'),-1) AND COALESCE(json_extract(box1,'$.op'),'')!='leave')) THEN ? ELSE box1 END
-    WHERE code=? AND (json_extract(body,'$.people[0].token')=? OR json_extract(body,'$.people[1].token')=?)
-    RETURNING rev,body,updated,queue,box0,box1`).bind(tok,terminal,incomingSeq,packet,tok,terminal,incomingSeq,packet,code,tok,tok).first();
+  // An input edge can already be in the mailbox when the previous
+  // simulation write returns. Reuse its revision and mail any newer
+  // movement alongside the usual compare-and-swap.
+  const delivered=stamp.early?await stamp.early:null;
+  const early=delivered&&(delivered.rev>=cached?.rev||!cached);
+  let row=early?delivered:fast?cached:await mailCommand(db,m,code,tok,packet);
   if(!row)return {error:"Session expired"};
   for(let pass=0;pass<3;pass++){
    let r=JSON.parse(row.body),i=r.people.findIndex(p=>p.token===tok);
@@ -295,7 +321,7 @@ async function handle(db,m,ping,stream,stamp){
      // Return the winning revision in the same database round trip, also
      // when the other socket just won. Its inbox remains available for the
      // next step. A conflict must not overwrite the winner or its timestamp.
-     const sn=fast&&Number.isSafeInteger(m.seq)?m.seq:-1;
+     const sn=(early||fast)&&Number.isSafeInteger(m.seq)?m.seq:-1;
      const result=await db.prepare(`UPDATE duels_v5 SET
        box0=CASE WHEN ?=0 AND ?>COALESCE(json_extract(box0,'$.seq'),-1) AND COALESCE(json_extract(box0,'$.op'),'')!='leave' THEN ? ELSE box0 END,
        box1=CASE WHEN ?=1 AND ?>COALESCE(json_extract(box1,'$.seq'),-1) AND COALESCE(json_extract(box1,'$.op'),'')!='leave' THEN ? ELSE box1 END,
@@ -384,7 +410,10 @@ export default {async fetch(req,env){
       if(busy){
         // Coalesce movement while a database write is in progress. Preserve
         // control operations over periodic input; unacknowledged actions retry.
-        if(!queued||queued.msg.op==='input'||msg.op!=='input')queued={msg,stamp};
+        if(!queued||queued.msg.op==='input'||msg.op!=='input'){
+          mailEdge(env.DB,stream,queued,msg,stamp,ping);
+          queued={msg,stamp}
+        }
         return
       }
       busy=true;try{do{let reply=await rpc(env,msg,ping,stream,stamp);reply.echo=msg.seq;if(Date.now()-sent>2500){probe=session();sent=Date.now();reply.probe=probe}server.send(JSON.stringify(reply));msg=queued?.msg;stamp=queued?.stamp;queued=null}while(msg&&server.readyState===1)}catch{server.close()}finally{busy=false}
