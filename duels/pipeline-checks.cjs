@@ -29,7 +29,7 @@ class Pair{
 }
 const read=f=>fs.readFileSync(__dirname+'/'+f,'utf8')
 const {worker,rpc}=Function('Date','WebSocketPair','Response',read('arena.js')+'\n'+read('service.js').replace('export default','const worker=')+';return {worker,rpc}')({now:()=>now},Pair,class {})
-async function play(seat){
+async function play(seat,lag=0,first=false,cached=false){
  const seats=[]
  seats.push(await rpc({DB},{op:'create',kind:0,receipts:true}))
  seats.push(await rpc({DB},{op:'join',code:seats[0].code,kind:1,receipts:true}))
@@ -44,8 +44,44 @@ async function play(seat){
  const other=1-seat
  for(const extra of [{op:'ready'},{skip:true}])for(const i of [0,1])await rpc({DB},input(i,extra))
  await worker.fetch(new Request('https://test.invalid/arena',{headers:{Upgrade:'websocket'}}),{DB})
- const peer=()=>rpc({DB},input(other))
+ const stream=cached?{}:null
+ const peer=()=>rpc({DB},input(other),0,stream)
  now+=410;await peer();await receive(input(seat))
+
+ if(lag){
+  // Both players tap their heavy at the same instant. One socket's
+  // preceding heartbeat has committed but its database reply is delayed.
+  // The other writer can advance the match while that reply is pending.
+  let resume,start;
+  const busy=new Promise(r=>start=r)
+  wait={busy:start,next:new Promise(r=>resume=r)}
+  const current=receive(input(seat))
+  await busy
+  now+=20
+  const tap={actions:[{key:5,action:1}]}
+  const rival=()=>rpc({DB},input(other,tap),0,stream)
+  const before=mail
+  if(first)await rival()
+  await receive(input(seat,tap))
+  if(!first)await rival()
+  for(let t=75;t<=lag;t+=75){
+   now+=75;await receive(input(seat,tap));await peer()
+  }
+  const cost=mail-before-(cached?0:Math.floor(lag/75))-1
+  resume();await current
+  for(let t=0;t<9;t++){
+   now+=75;await receive(input(seat,tap));await peer()
+  }
+  const g=game().g
+  const cues=k=>[0,1].map(i=>g.events.find(e=>e.i===i&&e.k===k)?.t)
+  const started=cues(11),fired=cues(5)
+  assert.equal(cost,1,'tap retries should issue one early mailbox update')
+  assert.deepEqual(g.stats.map(s=>s.uses),[1,1])
+  assert(Number.isFinite(started[0]))
+  assert.equal(started[0],started[1],'simultaneous windups desynchronised')
+  assert(fired.every(Number.isFinite),'database latency cancelled a release')
+  return
+ }
  const actor=()=>game().g.players[seat]
  for(const held of [true,false]){
   now+=150;await peer()
@@ -72,5 +108,7 @@ async function play(seat){
  assert(!replies.some(d=>d.error||d.retry))
 }
 ;(async()=>{for(const i of [0,1])await play(i)
+ for(const lag of [150,300,450])for(const seat of [0,1])for(const first of [true,false])for(const cached of [false,true])await play(seat,lag,first,cached)
+ console.log('PASS 24 simultaneous heavy taps with 150–450 ms delayed replies, both orders and rival cache paths, equal windup tick and both releases')
  console.log('PASS both seats, press and release admitted while previous write waits, one mailbox update per edge and no duplicate use')
 })().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>db.close())

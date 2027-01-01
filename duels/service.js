@@ -190,30 +190,46 @@ function packCommand(m,ping,{arrived,actions,released,liftSeq,beamStale}){
   return JSON.stringify({arrived,released,liftSeq,beamStale,op:m.op,kind:m.kind,skip:m.skip===true,lift:clip(m.lift),x:clip(m.x),z:clip(m.z),
     aim:clip(m.aim),held:m.held===true,seq:m.seq,receipt:m.receipt,matchId:m.matchId,roundNo:m.roundNo,actions,ping});
 }
-function mailCommand(db,m,code,tok,packet){
+function mailCommand(db,m,code,tok,packet,invalidate=false){
   const terminal=+(m.op==='leave'),incomingSeq=Number.isSafeInteger(m.seq)?m.seq:-1;
+  // A cached rival can otherwise commit past this edge using an outdated
+  // inbox. Force its CAS to fetch the new revision instead of advancing
+  // without the competing input. Never invalidate a stalled room indefinitely
+  // under repeated taps. Ordinary movement retains the fast path.
   return db.prepare(`UPDATE duels_v5 SET
+    ${invalidate?'rev=rev+(updated>=?),':''}
     box0=CASE WHEN json_extract(body,'$.people[0].token')=? AND
       (? OR (?>COALESCE(json_extract(box0,'$.seq'),-1) AND COALESCE(json_extract(box0,'$.op'),'')!='leave')) THEN ? ELSE box0 END,
     box1=CASE WHEN json_extract(body,'$.people[1].token')=? AND
       (? OR (?>COALESCE(json_extract(box1,'$.seq'),-1) AND COALESCE(json_extract(box1,'$.op'),'')!='leave')) THEN ? ELSE box1 END
     WHERE code=? AND (json_extract(body,'$.people[0].token')=? OR json_extract(body,'$.people[1].token')=?)
-    RETURNING rev,body,updated,queue,box0,box1`).bind(tok,terminal,incomingSeq,packet,tok,terminal,incomingSeq,packet,code,tok,tok).first();
+    RETURNING rev,body,updated,queue,box0,box1`).bind(...(invalidate?[Date.now()-500]:[]),tok,terminal,incomingSeq,packet,tok,terminal,incomingSeq,packet,code,tok,tok).first();
 }
-// Do not leave a held press or lift behind a pending database round trip.
+// Do not leave attacks, dodges or lifts behind a pending database round trip.
 // Only deposit a validated input. The normal room loop is the sole writer
 // of simulation state and replies, so snapshots stay ordered.
-function mailEdge(db,stream,queued,m,stamp,ping){
+function mailEdge(db,stream,queued,busy,m,stamp,ping){
  if(m.op!=='input'||typeof m.held!=='boolean'||!Number.isSafeInteger(m.seq)||
    !stream.token||m.token!==stream.token||m.code!==stream.code||
    m.matchId!==stream.match||m.roundNo!==stream.number)return;
- const old=queued?.stamp.early;
- if(old&&m.held===queued.msg.held&&m.seq>queued.msg.seq){
-  stamp.early=old;return
+ // A retry repeats the still-unacknowledged suffix. Compare with the last
+ // *sent* command, not just the last acknowledgement, so one tap costs at
+ // most one early write. Bound tap traffic separately from hold edges.
+ const pending=queued?.stamp.early;
+ const prior=pending||busy;
+ if(m.seq<=prior.seq)return;
+ const edge=m.held!==prior.held&&stamp.arrived-(stream.edgeAt??-Infinity)>=160;
+ const tap=stamp.arrived-(stream.tapAt??-Infinity)>=160&&stamp.actions.some(a=>
+   a.action>stream.action&&a.action-stream.action<=4096&&
+   !prior.actions.some(b=>b.action===a.action));
+ if(!edge&&!tap){
+   if(pending&&m.held===pending.held)stamp.early=pending;
+   return
  }
- if(m.held===stream.held||stamp.arrived-(stream.edgeAt??-Infinity)<160)return;
- stream.edgeAt=stamp.arrived;
- stamp.early=mailCommand(db,m,stream.code,stream.token,packCommand(m,ping,stamp)).catch(()=>null)
+ if(edge)stream.edgeAt=stamp.arrived;
+ if(tap)stream.tapAt=stamp.arrived;
+ stamp.early={seq:m.seq,held:m.held,actions:stamp.actions,
+   reply:mailCommand(db,m,stream.code,stream.token,packCommand(m,ping,stamp),true).catch(()=>null)}
 }
 async function handle(db,m,ping,stream,stamp){
  await prepare(db);
@@ -256,7 +272,7 @@ async function handle(db,m,ping,stream,stamp){
   // An input edge can already be in the mailbox when the previous
   // simulation write returns. Reuse its revision and mail any newer
   // movement alongside the usual compare-and-swap.
-  const delivered=stamp.early?await stamp.early:null;
+  const delivered=stamp.early?await stamp.early.reply:null;
   const early=delivered&&(delivered.rev>=cached?.rev||!cached);
   let row=early?delivered:fast?cached:await mailCommand(db,m,code,tok,packet);
   if(!row)return {error:"Session expired"};
@@ -429,12 +445,20 @@ export default {async fetch(req,env){
         // Coalesce movement while a database write is in progress. Preserve
         // control operations over periodic input; unacknowledged actions retry.
         if(!queued||queued.msg.op==='input'||msg.op!=='input'){
-          mailEdge(env.DB,stream,queued,msg,stamp,ping);
+          mailEdge(env.DB,stream,queued,busy,msg,stamp,ping);
           queued={msg,stamp}
         }
         return
       }
-      busy=true;try{do{let reply=await rpc(env,msg,ping,stream,stamp);reply.echo=msg.seq;if(Date.now()-sent>2500){probe=session();sent=Date.now();reply.probe=probe}server.send(JSON.stringify(reply));msg=queued?.msg;stamp=queued?.stamp;queued=null}while(msg&&server.readyState===1)}catch{server.close()}finally{busy=false}
+      try{
+        do{
+          busy={seq:msg.seq,held:msg.held,actions:stamp.actions};
+          let reply=await rpc(env,msg,ping,stream,stamp);reply.echo=msg.seq;
+          if(Date.now()-sent>2500){probe=session();sent=Date.now();reply.probe=probe}
+          server.send(JSON.stringify(reply));
+          msg=queued?.msg;stamp=queued?.stamp;queued=null
+        }while(msg&&server.readyState===1)
+      }catch{server.close()}finally{busy=false}
     });
     return new Response(null,{status:101,webSocket:client})
    }
