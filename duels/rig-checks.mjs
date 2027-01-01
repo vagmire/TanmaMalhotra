@@ -5,8 +5,8 @@ import {buildSync} from 'esbuild'
 const read=n=>fs.readFileSync(n,'utf8')
 const code='import * as T from "./three.js";\n'+read('arena.js')+'\n'+read('graphics.js')+'\n'+read('client.js').replaceAll('requestAnimationFrame(frame)','')+`
 window.rigCheck=kind=>{
- const b=duo[0][kind];
- actors=[b,duo[1][1-kind]];round=duel([kind,1-kind]);state={phase:'fight'};time=.6;
+ const b=modelFor(0,kind);
+ actors=[b,modelFor(1,kind^1)];round=duel([kind,kind^1]);state={phase:'fight'};time=.6;
  Object.assign(b,{hp:100,hit:0,attack:0,jet:0,impact:10,age:10,duration:0,evade:0});
  const joints=kind?[b.fan,b.legs[1],b.legs[3]]:[...b.sails,...b.paws];
  const parts=joints.flatMap(j=>j.children.filter(m=>m.isMesh).flatMap(m=>[m.geometry,reducedBodies.get(m.geometry)]));
@@ -62,7 +62,7 @@ try{
  const url='http://localhost:4587/'
  await p.route(url,r=>r.fulfill({contentType:'text/html',body:read('page.html').replace('/*GAME*/',()=>js)}))
  await p.goto(url)
- for(const kind of [0,1]){
+ for(const kind of [0,1,2,3]){
    const r=await p.evaluate(i=>window.rigCheck(i),kind)
    assert.equal(r.bad,0)
    assert.equal(r.moved,kind?6:8)

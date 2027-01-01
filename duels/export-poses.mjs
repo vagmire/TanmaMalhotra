@@ -1,5 +1,5 @@
 // Run from the game source directory with node export-poses.mjs poses.json.
-// Exports [Vulkar, Aquoro] facing +Z, Y up, world-space xyz and linear RGB.
+// Exports [Vulkar, Aquoro, Voltra, Briar] facing +Z, Y up, world-space xyz and linear RGB.
 import {readFileSync, writeFileSync} from 'node:fs'
 import {buildSync} from 'esbuild'
 import {chromium} from 'playwright'
@@ -8,8 +8,8 @@ const read=name=>readFileSync(name,'utf8')
 const code=['import * as T from "./three.js"',read('arena.js'),read('graphics.js'),
  read('client.js').replaceAll('requestAnimationFrame(frame)',''),`
 window.exportPoses=()=>{
- actors=[duo[0][0],duo[1][1]]
- round=duel([0,1])
+ actors=[duo[0][0],duo[1][1],beast(2),beast(3)]
+ round=duel([0,1]);round.players.push(fighter(0,2),fighter(1,3))
  state={phase:'fight'}
  time=1.684
  return actors.map(b=>{
