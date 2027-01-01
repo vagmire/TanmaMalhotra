@@ -12,7 +12,8 @@ async function prepare(db){
  if(!initialized)initialized=db.prepare("CREATE TABLE IF NOT EXISTS duels_v5 (code TEXT PRIMARY KEY,rev INTEGER,queue INTEGER,updated INTEGER,body TEXT,box0 TEXT,box1 TEXT)").run().catch(e=>{initialized=null;throw e});
  await initialized
 }
-function seat(m,now){return {name:String(m.name||"Pilot").trim().slice(0,16)||"Pilot",kind:+(m.kind===1),ready:false,token:session(),seen:now,...(m.receipts===true?{confirmedAt:now,confirmed:0}:{}),seq:0,action:0,cmd:idle(),pending:[]}}
+const validKind=(k,limit)=>Number.isInteger(k)&&k>=0&&k<limit;
+function seat(m,now){return {name:String(m.name||"Pilot").trim().slice(0,16)||"Pilot",kind:validKind(m.kind,4)?m.kind:0,ready:false,token:session(),seen:now,...(m.receipts===true?{confirmedAt:now,confirmed:0}:{}),seq:0,action:0,cmd:idle(),pending:[]}}
 function stopInput(p){p.pending=[];p.cmd={...idle(),beamStale:true}}
 // KOs, time decisions and forfeits share one scoring transition. An exit
 // after the result can close the room, but must not award a second win.
@@ -121,7 +122,7 @@ function view(r,i,now){
  const queuedJet=r.phase==='fight'&&!r.pause&&!game.rest&&!p.jet&&!p.beamRelease&&
    !p.cd[0]&&p.beamHeat<beamLimit&&!p.wind&&!p.dash&&!p.lock&&p.energy>=costs[0]&&
    queue.at(-1)?.held&&queue.some(c=>c.held&&c.key===0);
- return {queuedJet:queuedJet||undefined,public:!!r.public,paired:!!r.paired,rival:r.rival,series:r.series,matchNo:r.matchNo,
+ return {roster:r.roster??2,queuedJet:queuedJet||undefined,public:!!r.public,paired:!!r.paired,rival:r.rival,series:r.series,matchNo:r.matchNo,
    watchKey:i===0?r.watchKey:undefined,readyMs:r.deadline?Math.max(0,r.deadline-now):0,
    reconnectMs:r.pause?Math.max(0,30000-now+Math.min(...r.people.map(freshAt))):0,
    arena:r.arena||0,best:r.best,code:r.code,me:i,matchId:r.matchId,cancelled:!!r.cancelled,phase:r.phase,reason:r.reason,remaining:Math.max(0,r.start-(r.pause||now))||0,paused:!!r.pause,people:r.people.map(p=>({name:p.name,kind:p.kind,nextKind:p.nextKind,ready:p.ready,waiting:now-freshAt(p)>pauseGrace})),game,ack:r.people[i].seq,action:r.people[i].action}
@@ -247,16 +248,19 @@ function mailEdge(db,stream,queued,busy,m,stamp,ping){
 async function handle(db,m,ping,stream,stamp){
  await prepare(db);
  let now=Date.now(),code=String(m.code||'').toUpperCase(),queue=m.op==='find';
- const paired=m.op==='rival';
+ const paired=m.op==='rival',roster=m.roster===4||m.kind===2||m.kind===3?4:2;
  if(paired&&(typeof m.rival!=='string'||!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(m.rival)))return {error:'Saved rival unavailable'};
  if(paired||queue||m.op==='create'){
- const listing=paired?"queue=2 AND json_extract(body,'$.rival')=? AND updated>? AND json_extract(body,'$.people[0].seen')>?":available;
+ // An older renderer has only two rigs. Never match an old tab to a
+ // four-fighter lobby, including a saved-rival automatic rematch.
+ const listing=(paired?"queue=2 AND json_extract(body,'$.rival')=? AND updated>? AND json_extract(body,'$.people[0].seen')>?":available)+" AND COALESCE(json_extract(body,'$.roster'),2)=?";
  const filter=paired?[m.rival,now-30000,now-30000]:[+(m.best!==false),now-pauseGrace,now-pauseGrace];
+ filter.push(roster);
  await db.prepare('DELETE FROM duels_v5 WHERE updated<?').bind(now-3600000).run();
  for(let attempt=0;attempt<4;attempt++){
    if(queue||paired){let match=await db.prepare("SELECT code FROM duels_v5 WHERE "+listing+" ORDER BY updated LIMIT 1").bind(...filter).first();if(match){code=match.code;break}}
    code=session().replaceAll('-','').slice(0,8).toUpperCase();
-   let p=seat(m,now),r={arena:m.arena===1?1:0,best:m.best!==false,code,public:queue,paired,rival:paired?m.rival:undefined,people:[p],phase:'lobby'};
+   let p=seat(m,now),r={roster,arena:m.arena===1?1:0,best:m.best!==false,code,public:queue,paired,rival:paired?m.rival:undefined,people:[p],phase:'lobby'};
    let ins=await db.prepare("INSERT OR IGNORE INTO duels_v5(code,rev,queue,updated,body) SELECT ?,1,?,?,? WHERE ?=0 OR NOT EXISTS(SELECT 1 FROM duels_v5 WHERE "+listing+")").bind(code,paired?2:+queue,now,JSON.stringify(r),+(queue||paired),...filter).run();
    if(ins.meta.changes)return {...view(r,0,now),token:p.token}
  }
@@ -348,13 +352,13 @@ async function handle(db,m,ping,stream,stamp){
      }
      if(r.phase==='lobby'&&(msg.op==='select'||msg.op==='ready')){
        // The client can choose and immediately ready within one network tick.
-       if(msg.kind===0||msg.kind===1)p.kind=msg.kind;
+       if(validKind(msg.kind,r.roster??2))p.kind=msg.kind;
        p.ready=msg.op==='ready'
      }
      if(!r.public&&j===0&&r.phase==='lobby'&&msg.op==='enableView')r.watchKey??=session();
      if(j===0&&msg.op==='disableView')delete r.watchKey;
      if((msg.op==='ready'||msg.op==='select')&&r.phase==='over'&&!r.reason&&(!msg.matchId||msg.matchId===r.matchId)){
-       if(msg.kind===0||msg.kind===1)p.nextKind=msg.kind;
+       if(validKind(msg.kind,r.roster??2))p.nextKind=msg.kind;
        p.ready=msg.op==='ready'
      }
      if(!queued[j]&&r.phase==='fight'&&!r.pause&&!r.g.rest&&msg.op==='input')queueInput(r,j,msg,now)
@@ -401,6 +405,7 @@ async function handle(db,m,ping,stream,stamp){
   if(!row||Date.now()-row.updated>30000)return queue||paired?{retry:true}:{error:'Room inactive. Ask the host for a new invite.'};
   let r=JSON.parse(row.body);
   if(r.people.length!==1||r.phase!=='lobby')return queue||paired?{retry:true}:{error:'Room full or closed'};
+  if((r.roster??2)!==roster)return {error:'Different game versions. Both players should reload and create a fresh room.'};
   if(paired&&(row.queue!==2||r.rival!==m.rival))return {retry:true};
   if(!queue&&!paired&&(row.queue||r.public||r.paired))return {error:'Use matchmaking to join this room'};
   if(row.queue===1)r.public=true;

@@ -22,7 +22,16 @@ function pools(arena=0){
  return [-1,1].map(i=>({x:x*i,z:z*i,type:'lake',r,life:999999}))
 }
 function lake(g,p){return g.zones.find(a=>a.type==='lake'&&dist(a,p)<a.r-.7)}
-function mobilityCooldown(p){return p.kind?(p.dive?8:46):4}
+function mobilityCooldown(p){return p.kind===2?51:p.kind===3?60:p.kind===1?(p.dive?8:46):4}
+function mobilityCost(p){return p.kind===3?12:p.kind===2||p.kind===1&&!p.dive?15:0}
+function beamReach(kind){return kind===2?15.5:kind===3?12.5:14}
+function windTicks(kind){return kind===2?15:kind===3?13:kind===1?14:16}
+function waveUser(kind){return kind===1||kind===3}
+function moveSpeed(p){
+ const ground=p.kind===2?8.1:p.kind===3?(p.stride?10.65:7.15):7.5;
+ const base=p.flight?9:p.dive?11:p.swim?9.7:p.afloat?5.8:p.shallows?ground*.79:ground;
+ return base*(p.wind?.46:p.jet?.78:1)
+}
 // A ray against the arena's short stone columns. Low strikes stop at the
 // near face. Attacking over the top and breaking cover remain viable.
 function coverDistance(g,p,q){
@@ -46,7 +55,7 @@ function duel(types,best=true,seed=0,arena=0){
  const offset=[0,1.8,-1.8][seed%3];
  return {best,seed,arena,left:roundTicks,timedOut:false,history:[],stats:types.map(()=>({hits:0,uses:0,damage:0,dodges:0,heavy:0})),number:1,score:[0,0],rest:0,t:0,serial:0,players:types.map((k,i)=>fighter(i,k,offset)),zones:pools(arena),pillars:arena?[[-7,5],[7,-5],[0,9],[0,-9]]:[[-8,4],[8,-4],[0,10],[0,-10]],events:[],shots:[],winner:null}
 }
-function shotSpeed(s,kind){return s.k?.61:kind?1.18:1.02}
+function shotSpeed(s,kind){return s.k?(kind===3?.76:.61):kind===2?1.39:kind===3?.95:kind===1?1.18:1.02}
 // Both the server and the bounded visual preview use this sweep. Only
 // the server supplies live projectiles and damage or terrain callbacks.
 function advanceShots(g,zone,steam,hit){
@@ -61,7 +70,7 @@ function advanceShots(g,zone,steam,hit){
   if(!s.k&&Number.isFinite(coverDistance(g,prev,{x:s.x,z:s.z,y:s.y-1.8}))){s.life=0;continue}
   if(s.k){
    wave=true;
-   if(s.life%6===0)zone('water',s.x,s.z,2,68,s.i)
+   if(P[s.i].kind===1&&s.life%6===0)zone('water',s.x,s.z,2,68,s.i)
   }
  }
  // All low shots test the same cover this tick. Breaking a pillar mid-loop
@@ -83,7 +92,18 @@ function advanceShots(g,zone,steam,hit){
  g.shots=g.shots.filter(s=>{
   if(!s.life||Math.hypot(s.x,s.z)>18)return false;
   let q=P[1-s.i];
-  if((s.k?dist(q,s)<(s.crest?2.4:3.3)&&q.y<(s.crest?7.35:3.25):Math.hypot(s.x-q.x,s.z-q.z,s.y-q.y-1.8)<1.52)){hit(s.i,s.k?(s.crest?24:30):P[s.i].kind?10:12,s.k?27:P[s.i].kind?8:3,true,s.a);return false}
+  const kind=P[s.i].kind;
+  if(s.k){
+   // Thorn Surge is faster but follows a narrower line. Both waves
+   // can be aimed high at a flying target when the windup begins.
+   const reach=kind===3?(s.crest?2.2:2.85):(s.crest?2.4:3.3);
+   if(dist(q,s)<reach&&q.y<(s.crest?7.35:3.25)){
+    hit(s.i,kind===3?(s.crest?23:28):(s.crest?24:30),kind===3?14:27,true,s.a);
+    return false
+   }
+  }else if(Math.hypot(s.x-q.x,s.z-q.z,s.y-q.y-1.8)<1.52){
+   hit(s.i,[12,10,9,12][kind],[3,8,2,0][kind],true,s.a);return false
+  }
   return true
  });
 }
@@ -137,11 +157,27 @@ function step(g,inputs){
   if(p.dive<=1)p.exposed=false;
   if(!p.jet)p.energy=Math.min(100,p.energy+.47);
   const water=lake(g,p);
+  if(p.kind>=2){
+   p.flight=false;p.dive=0;p.exposed=false;p.shallows=!!water;
+   if(p.stride)p.stride--
+  }
   // Expire the dive before accepting fresh input. The same lockout applies
   // to manual and automatic resurfacing.
   if(p.dive===1){p.dive=0;p.cd[3]=mobilityCooldown(p);event(i,10)}
   if(k===3&&!p.cd[3]){
    if(!p.kind){p.flight=!p.flight;p.cd[3]=mobilityCooldown(p);event(i,3)}
+   else if(p.kind>=2){
+    // Blink crosses three short collision-checked segments. Vine Stride
+    // boosts ordinary steering. Neither grants dodge invulnerability.
+    if(p.energy>=mobilityCost(p)&&!p.dash&&!p.wind){
+     p.energy-=mobilityCost(p);p.cd[3]=mobilityCooldown(p);p.stride=p.kind===2?3:30;
+     if(p.kind===2){
+      p.blinkX=n>.1?x/Math.hypot(x,z):Math.sin(p.angle);
+      p.blinkZ=n>.1?z/Math.hypot(x,z):Math.cos(p.angle)
+     }
+     event(i,3)
+    }
+   }
    else if(p.dive){p.exposed=false;p.dive=0;p.cd[3]=mobilityCooldown(p);event(i,10)}
    else if(water&&p.energy>=15){p.energy-=15;p.dive=75;p.exposed=p.channel=false;p.cd[3]=mobilityCooldown(p);p.chain.length=p.cut=p.jet=p.wind=0;event(i,3)}
   }
@@ -156,6 +192,7 @@ function step(g,inputs){
    p.buffer=g.t+4
   }
   if(p.buffer>=g.t&&!p.cd[7]&&p.stamina>=24){
+   if(p.kind===2)p.stride=0;
    p.dx=p.evadeX;p.dz=p.evadeZ;
    p.stamina-=24;p.inv=7;p.dash=6;p.saved=p.channel=false;p.cd[7]=10;
    p.chain.length=p.cut=p.wind=p.jet=p.lock=p.buffer=0;event(i,7)
@@ -165,8 +202,8 @@ function step(g,inputs){
   // contact on the simulation clock, including knockback and air landings.
   const floating=!p.kind&&!p.flight&&!!water,wasWet=p.afloat||p.swim;
   const air=p.y>.11;
-  p.swim=!!(water&&p.kind);
-  const floor=p.dive?-1.6:p.swim?-.55:floating?-1.02:0;
+  p.swim=!!(water&&p.kind===1);
+  const floor=p.dive?-1.6:p.swim?-.55:floating?-1.02:p.shallows?-.23:0;
   if(!p.kind&&!p.flight&&air&&water){
    // A descending dragon gains momentum then brakes with the wings.
    p.sink=Math.min(.72,(p.sink||.13)+.065);
@@ -181,8 +218,9 @@ function step(g,inputs){
   }else if(wasWet&&!p.afloat&&!p.swim){
    p.touch=g.t;p.splash=3
   }
-  const speed=(p.flight?9:p.dive?11:p.swim?9.7:p.afloat?5.8:7.5)*(p.wind?.46:p.jet?.78:1);
+  const speed=moveSpeed(p);
   p.vx+=(x*speed-p.vx)*.36;p.vz+=(z*speed-p.vz)*.36;
+  if(p.kind===2&&p.stride){p.vx=24*p.blinkX;p.vz=24*p.blinkZ}
   if(p.dash){p.vx=p.dx*(12+3*p.dash);p.vz=p.dz*(12+3*p.dash);p.dash--}
   p.x+=p.vx/30;p.z+=p.vz/30;
   if(p.dive&&water){
@@ -257,17 +295,19 @@ function step(g,inputs){
   const p=P[i],q=P[1-i],u=inputs[i],d=dist(p,q);
   const pool=lake(g,p);
   const wetBefore=p.swim||p.afloat;
-  p.swim=!!(p.kind&&pool);
+  p.swim=!!(p.kind===1&&pool);
+  if(p.kind>=2)p.shallows=!!pool;
   p.afloat=!!(!p.kind&&!p.flight&&p.y<=.11&&pool);
   if(wetBefore!==(p.swim||p.afloat)){
     p.touch=g.t;p.splash=wetBefore?3:1
   }
   if(!hidden(q)&&!g.zones.some(a=>a.type==='steam'&&dist(a,q)<a.r))p.angle=Math.atan2(q.x-p.x,q.z-p.z);
   p.aim=p.angle+clip(u.aim)*Math.PI;
-  if(p.cut&&!--p.cut){event(i,2);if(d<cutReach&&Math.abs(p.y-q.y)<3.6&&coverDistance(g,p,q)>d&&Math.cos(p.dir-Math.atan2(q.x-p.x,q.z-p.z))>.39)hit(i,p.kind?18:20,19,true,p.dir)}
+  if(p.cut&&!--p.cut){event(i,2);if(d<cutReach&&Math.abs(p.y-q.y)<3.6&&coverDistance(g,p,q)>d&&Math.cos(p.dir-Math.atan2(q.x-p.x,q.z-p.z))>.39)hit(i,[20,18,17,21][p.kind],[19,19,10,22][p.kind],true,p.dir)}
   if(p.wind&&!--p.wind){
    event(i,5,p.tx,p.tz);p.cast=18;p.lock=6;
-   if(p.kind)g.shots.push({id:++g.serial,k:1,i,x:p.x,z:p.z,y:1,a:p.dir,life:49,crest:!!p.crest});
+   if(waveUser(p.kind))g.shots.push({id:++g.serial,k:1,i,x:p.x,z:p.z,y:1,a:p.dir,life:p.kind===3?41:49,crest:!!p.crest});
+   else if(p.kind===2)zone('storm',p.tx,p.tz,4.4,50,i);
    else zone('lava',p.tx,p.tz,3.7,61,i);
    continue
   }
@@ -281,8 +321,8 @@ function step(g,inputs){
   if(k===5){
    // Lock the wave profile at windup so landing or climbing later does
    // not silently change its target area. The tall wave is narrower.
-   p.crest=!!p.kind&&q.y>=2.8;
-   p.wind=p.kind?14:16;p.dir=p.aim;p.tx=p.x+Math.sin(p.aim)*Math.min(17,d);p.tz=p.z+Math.cos(p.aim)*Math.min(17,d);g.stats[i].heavy++;event(i,11,p.tx,p.tz)
+   p.crest=waveUser(p.kind)&&q.y>=2.8;
+   p.wind=windTicks(p.kind);p.dir=p.aim;p.tx=p.x+Math.sin(p.aim)*Math.min(17,d);p.tz=p.z+Math.cos(p.aim)*Math.min(17,d);g.stats[i].heavy++;event(i,11,p.tx,p.tz)
   }else if(k===1){
    event(i,1);g.shots.push({id:++g.serial,k:0,i,x:p.x,z:p.z,y:p.y+2.4,a:p.aim,life:32})
   }else if(k===2){event(i,12);p.cut=3;p.dir=p.aim;p.vx+=Math.sin(p.aim)*10;p.vz+=Math.cos(p.aim)*10}
@@ -303,12 +343,12 @@ function step(g,inputs){
   if(p.lowPower){p.jet=1;p.pulse=false}
   if(!p.jet){delete p.jetRange;return false}
   const q=P[1-i],d=dist(p,q);
-  const range=Math.min(14,d),end={x:p.x+Math.sin(p.aim)*range,z:p.z+Math.cos(p.aim)*range,y:q.y};
+  const range=Math.min(beamReach(p.kind),d),end={x:p.x+Math.sin(p.aim)*range,z:p.z+Math.cos(p.aim)*range,y:q.y};
   p.jetRange=Math.min(range,coverDistance(g,p,end));
   const dx=q.x-p.x,dz=q.z-p.z,ax=Math.sin(p.aim),az=Math.cos(p.aim);
   // Fixed world-space width avoids a cone that grows to 3.7 units at max
   // range. A glancing ray cannot hit through cover protecting the target.
-  return p.jetRange>=d&&dx*ax+dz*az>=0&&Math.abs(dx*az-dz*ax)<1.35&&
+  return p.jetRange>=d&&dx*ax+dz*az>=0&&Math.abs(dx*az-dz*ax)<(p.kind===2?1.05:p.kind===3?1.6:1.35)&&
     !Number.isFinite(coverDistance(g,p,q))
  });
  g.clash=!!(on[0]&&on[1]&&P[0].kind!==P[1].kind&&P[0].lowPower===P[1].lowPower);
@@ -318,7 +358,9 @@ function step(g,inputs){
   let p=P[i],q=P[1-i];
   if(p.jet&&p.pulse&&on[i]&&!g.clash){
     const wet=lake(g,q)&&q.y<1;
-    hit(i,p.kind?4:wet?3:4,p.kind?6:0,!p.channelHit);
+    // Vine Lash pulls toward melee range. Arc Beam rewards precise
+    // tracking at distance without granting a permanent stun.
+    hit(i,p.kind?4:wet?3:4,p.kind===3?-4:p.kind===1?6:0,!p.channelHit);
     if(!hidden(q)&&!q.inv)p.channelHit=true;
     if(!p.kind&&!wet&&!q.dive&&!q.inv)q.burn=22;
     p.pulse=false;
@@ -333,6 +375,15 @@ function step(g,inputs){
   }
  }
  advanceShots(g,zone,steam,hit);
+ for(const a of g.zones)if(a.type==='storm'){
+  // A vertical, telegraphed strike also reaches high fliers. Secondary
+  // pulses at 0.5 and 1.0 s reward leaving the marked area promptly.
+  const q=P[1-a.owner];
+  if(dist(q,a)<a.r){
+   if(a.life===50)hit(a.owner,23,6,true,dist(q,a)>.15?Math.atan2(q.x-a.x,q.z-a.z):P[a.owner].dir);
+   else if(a.life===35||a.life===20)hit(a.owner,3,0,false)
+  }
+ }
  for(const a of g.zones.slice())if(a.type==='lava'){
   if(g.zones.some(b=>['water','lake'].includes(b.type)&&dist(a,b)<b.r)){a.type='stone';steam(a.x,a.z);event(a.owner,13,a.x,a.z);continue}
   let q=P[1-a.owner];if(dist(q,a)<a.r&&q.y<4.4){if(a.life===61)hit(a.owner,28,23,true,dist(q,a)>.15?Math.atan2(q.x-a.x,q.z-a.z):P[a.owner].dir);else if((61-a.life)%15===0)hit(a.owner,2,0,false)}
@@ -398,17 +449,17 @@ function botInput(g,level,brain,random=Math.random){
  const punish=level===2&&(p.cast||p.lock>2||p.cd[7]>0&&!p.inv);
  function lead(k){
   if(!level||obscured||blocked||d<2||Math.abs(brain.cross)<1.25)return 0;
-  const travel=k===1?d/(b.kind?35.4:30.6):k===5?(b.kind?14/30+d/18.3:16/30):.10;
+  const travel=k===1?d/(30*shotSpeed({k:0},b.kind)):k===5?windTicks(b.kind)/30+(waveUser(b.kind)?d/(30*shotSpeed({k:1},b.kind)):0):.10;
   const radians=clip(brain.cross*travel/d,k===5?.95:.30);
   return radians*(level===2?.93:.54)/Math.PI
  }
- const hazard=g.zones.find(z=>z.type==='lava'&&z.owner===0&&dist(b,z)<z.r&&b.y<4.4);
+ const hazard=g.zones.find(z=>z.owner===0&&dist(b,z)<z.r&&(z.type==='lava'&&b.y<4.4||z.type==='storm'&&z.life>=20));
  const shot=g.shots.find(s=>{
   if(s.i!==0||s.k&&b.y>=(s.crest?7.35:3.25))return false;
   const x=b.x-s.x,z=b.z-s.z,dx=Math.sin(s.a),dz=Math.cos(s.a),v=x*dx+z*dz;
   return v>0&&v<(s.k?7.4:10)&&Math.abs(x*dz-z*dx)<(s.k?3.65:2)
  });
- const heavy=p.wind>0&&p.wind<=10&&!p.kind&&Math.hypot(b.x-p.tx,b.z-p.tz)<4.5&&!wet;
+ const heavy=p.wind>0&&p.wind<=10&&!waveUser(p.kind)&&Math.hypot(b.x-p.tx,b.z-p.tz)<4.5&&(p.kind===2||!wet);
  const danger=hazard||heavy||shot||p.jet&&d<13&&!blocked||p.cut&&d<cutReach+.5;
  // One reaction check per danger window, rather than rerolling every frame.
  if(!danger)brain.react=0;
@@ -447,7 +498,7 @@ function botInput(g,level,brain,random=Math.random){
  if(orbit&&!retreat&&p.y-b.y<=3.55&&!b.wind)
   move(d>8?.82:d<5?-.35:.13,Math.sign(brain.cross)*.73);
  if(hidden){move(0,.68);return ai}
- const seek=b.kind&&!wet&&b.hp<50&&!b.cd[3]&&t>=(brain.dive||0)&&!rush;
+ const seek=b.kind===1&&!wet&&b.hp<50&&!b.cd[3]&&t>=(brain.dive||0)&&!rush;
  if(seek){
   const target=g.zones.filter(z=>z.type==='lake').sort((u,v)=>dist(u,b)-dist(v,b))[0];
   if(target){ai.x=clip(target.x-b.x);ai.z=clip(target.z-b.z)}
@@ -497,14 +548,20 @@ function botInput(g,level,brain,random=Math.random){
   }
  }
  if(b.beamRelease&&b.jet<=1)brain.held=0;
- ai.held=t<brain.held&&!blocked&&d<=14&&!b.wind&&(!b.beamRelease||b.jet>1);
+ ai.held=t<brain.held&&!blocked&&d<=beamReach(b.kind)&&!b.wind&&(!b.beamRelease||b.jet>1);
  if(b.wind||b.lock||t<brain.next&&!(punish&&brain.next-t<=7))return ai;
  // Do not spend a heavy on an airborne, submerged or lake-protected target.
- const heavyClear=ready(5)&&d<=(b.kind?18:16)&&b.energy>=32&&
+ const heavyClear=ready(5)&&d<=(waveUser(b.kind)?18:16)&&b.energy>=32&&
   (b.kind||p.y<4.4&&!g.zones.some(z=>['water','lake'].includes(z.type)&&dist(z,p)<z.r));
- if(b.kind&&wet&&b.hp<55&&b.energy>=24&&!b.cd[3]&&t>=(brain.dive||0)&&danger){
+ if(b.kind===1&&wet&&b.hp<55&&b.energy>=24&&!b.cd[3]&&t>=(brain.dive||0)&&danger){
   ai.key=3;brain.dive=t+165
  }else if(!b.kind&&!b.cd[3]&&(!b.flight&&(hazard||blocked||random()<.12)||b.flight&&d<6&&!hazard))ai.key=3;
+ else if(b.kind>=2&&!b.cd[3]&&!b.dash&&b.energy>=mobilityCost(b)+14&&
+    (retreat||hazard||!blocked&&rush&&d>6.6&&d<16||b.kind===3&&blocked)){
+   if(retreat)move(-.84,.45*sidestep());
+   else if(!blocked&&!hazard)move(.95,0);
+   ai.key=3
+ }
  else if(!blocked&&close&&d<cutReach-.3)ai.key=2;
  else if(pressured&&ready(1))ai.key=1;
  else if(pressured&&ready(0)&&d<12)ai.key=0;
@@ -512,7 +569,7 @@ function botInput(g,level,brain,random=Math.random){
  else if(!blocked&&punish&&ready(1))ai.key=1;
  else if(!blocked){
   if(ready(1)&&(d>12||p.wind||random()<.5))ai.key=1;
-  else if(ready(0)&&d<=14)ai.key=0;
+  else if(ready(0)&&d<=beamReach(b.kind))ai.key=0;
   else if(ready(1))ai.key=1
  }
  if(ai.key<0){brain.next=t+3;return ai}
