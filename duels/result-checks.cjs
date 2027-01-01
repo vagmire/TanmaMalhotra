@@ -3,13 +3,14 @@ const fsNative=require('fs')
 let prefix=fsNative.readFileSync(path+'service-checks.cjs','utf8').split('(async()=>{')[0]
 const client=fsNative.readFileSync(path+'client.js','utf8')
 const applyFn=client.slice(client.indexOf('function apply(d){'),client.indexOf('let intro=0'))
-const selectFn=client.slice(client.indexOf('function select(k){'),client.indexOf('select(0);'))
+const selectFn=client.slice(client.indexOf('const hudLabels='),client.indexOf('const actions='))+client.slice(client.indexOf('function modelFor('),client.indexOf("$('map').onchange="))
 const lobbyFns=client.slice(client.indexOf('let expedite=null'),client.indexOf('function playStream('))
 const code=`
 function miniClient(localStorage={}){
 let finishAt=0,state,seatNo,latest,round=null,solo=false,desired=null,selectPending=false,pick=0,seen=0,snap=true,lastRound=0,brain={},stateBeforePause=false,active,playing,skipVote,names=['Vulkar','Aquoro'],auth={},duo=[[{},{}],[{},{}]],pending=[],seq=0,via="WS",rtt=11;
 const canAct=()=>true,feedback=()=>{},tone=()=>{},show=()=>{},display=()=>{},release=()=>{},resetView=()=>{},clearFX=()=>{},input=()=>({key:-1});
-const html={format:{value:'best'},traits:{textContent:'Volcanic Hit · Flamethrower · Ember · Fire Cut'}},$=id=>html[id]??(html[id]={classList:{toggle:()=>{}}});
+const tones=['orange','blue','gold','green'];
+const html={format:{value:'best'},traits:{textContent:'Volcanic Hit · Flamethrower · Ember · Fire Cut'}},$=id=>html[id]??(html[id]={style:{setProperty(){}},dataset:{},classList:{toggle:()=>{}}});
 ${applyFn}
 ${selectFn}
 ${lobbyFns}

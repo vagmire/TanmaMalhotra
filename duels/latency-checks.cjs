@@ -2,7 +2,7 @@ const fsNative=require('fs')
 const prefix=fsNative.readFileSync(__dirname+'/service-checks.cjs','utf8').split('(async()=>{')[0]
 const client=fsNative.readFileSync(__dirname+'/client.js','utf8')
 const applyFn=client.slice(client.indexOf('function apply(d){'),client.indexOf('let intro=0'))
-const selectFn=client.slice(client.indexOf('function select(k){'),client.indexOf('select(0);'))
+const selectFn=client.slice(client.indexOf('const hudLabels='),client.indexOf('const actions='))+client.slice(client.indexOf('function modelFor('),client.indexOf("$('map').onchange="))
 const lobbyFns=client.slice(client.indexOf('let expedite=null'),client.indexOf('async function pump('))
 const code=`
 function miniClient(d){
@@ -10,7 +10,8 @@ let finishAt=0,state,seatNo,latest,round=null,solo=false,desired=null,selectPend
 const setTimeout=(fn,ms)=>{assert(!clock,'only one scheduled send');return clock={fn,due:now+ms}};
 const clearTimeout=timer=>{if(timer===clock)clock=null};
 const canAct=()=>true,feedback=()=>{},tone=()=>{},show=()=>{},display=()=>{},release=()=>{pending=[]},resetView=()=>{},clearFX=()=>{},input=()=>({key:-1});
-const html={format:{value:'best'},traits:{textContent:'Volcanic Hit · Flamethrower · Ember · Fire Cut'}},$=id=>html[id]??(html[id]={classList:{toggle:()=>{}}});
+const tones=['orange','blue','gold','green'];
+const html={format:{value:'best'},traits:{textContent:'Volcanic Hit · Flamethrower · Ember · Fire Cut'}},$=id=>html[id]??(html[id]={style:{setProperty(){}},dataset:{},classList:{toggle:()=>{}}});
 ${applyFn}
 ${selectFn}
 ${lobbyFns}

@@ -13,6 +13,8 @@ assert(!target.searchParams.has('room'),'Start from the menu, never an invitatio
 const selected=process.env.MAP??'0'
 assert(['0','1'].includes(selected),'MAP must be 0 or 1')
 const hostArena=Number(selected)
+const matchup=process.env.PICKS||'0,1'
+assert(/^[0-3],[0-3]$/.test(matchup))
 const touch=process.env.TOUCH!=='0'
 const seconds=Number(process.env.BENCH_SEC||12)
 assert(seconds>=10&&seconds<=20)
@@ -150,10 +152,10 @@ async function prepare(b,i,expected){
  assert.match(quality,/Fast 3D/)
  if(process.env.REQUIRE_BUILD==='1')assert(compiled,'Different build on server')
  const choice=String(i?1-hostArena:hostArena)
- await p.selectOption('#map',choice)
+ await p.click(choice==='1'?'#ringMap':'#gardenMap')
  assert.equal(await p.inputValue('#map'),choice)
  await p.fill('#name',i?'Guest':'Host')
- if(i)await p.tap('#tide')
+ await p.tap(['#lava','#tide','#spark','#leaf'][Number(matchup.split(',')[i])])
  return p
 }
 async function until(predicate,description,ms=10000){
@@ -271,7 +273,7 @@ async function run(){
    await both(p=>p.waitForFunction(()=>document.getElementById('skip').hidden&&
       !document.getElementById('skills').classList.contains('idle')&&
       document.getElementById('link').textContent.includes('WS')&&!document.getElementById('hud').hidden))
-   await until((s,x)=>x.fight&&x.seat===s.i&&x.kind.join()==='0,1','private two-seat fight')
+   await until((s,x)=>x.fight&&x.seat===s.i&&x.kind.join()===matchup,'private two-seat fight')
    console.log('Both WebSocket clients in combat, holding keyboard and',touch?'touch':'keyboard')
    const rect=await c.locator('#fire').boundingBox()
    const finger=down=>seats[1].cdp.send('Input.dispatchTouchEvent',{

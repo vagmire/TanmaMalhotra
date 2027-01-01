@@ -66,6 +66,8 @@ try{
  if(tier>=0)await p.selectOption('#quality',{index:tier})
  let dev
  if(profile){dev=await p.context().newCDPSession(p);await dev.send('Profiler.enable');await dev.send('Profiler.start')}
+ if(process.env.MAP==='0')await p.tap('#gardenMap')
+ if(process.env.PICKS==='2,3')await p.tap('#spark')
  await p.evaluate(()=>window.begin())
  await p.waitForTimeout(seconds*1000)
  const {records,burstTicks,stats,phase,mode,software}=await p.evaluate(()=>window.fetchRun())

@@ -12,14 +12,15 @@ try{
  await page.route(url,r=>r.fulfill({contentType:'text/html',body:html}))
  await page.goto(url)
  const sizes=[[844,390],[932,430],[640,360],[568,320],[390,844],[320,568],[744,1133],[1024,768],[1280,720],[1366,1024]]
- const decoded=await page.evaluate(()=>Promise.all(['--aquoro','--vulkar','--vista'].map(async name=>{
-   const img=new Image(),v=getComputedStyle(document.documentElement).getPropertyValue(name).trim()
+ const decoded=await page.evaluate(()=>Promise.all(['--aquoro','--vulkar','--vista','--garden','--voltra','--briar'].map(async name=>{
+   const img=new Image(),v=getComputedStyle(document.getElementById("home")).getPropertyValue(name).trim()
    img.src=v.slice(v.indexOf('data:'),v.lastIndexOf(')')).replace(/"$/,'')
    await img.decode()
    return [img.naturalWidth,img.naturalHeight]
  })))
  assert(decoded.every(([w,h])=>w>500&&h>500))
  console.log('Portrait and environment dimensions',decoded)
+ assert.equal(await page.inputValue('#map'),'1')
  for(const [width,height] of sizes){
    await page.setViewportSize({width,height})
    const check=async selectors=>{
@@ -30,19 +31,29 @@ try{
     }),selectors)
     assert.deepEqual(bad,[],width+'x'+height+' blocked '+bad)
    }
-   await check('lava tide private name format map level quality solo find sound')
+   await check('lava tide spark leaf private name format ringMap gardenMap level quality solo find sound')
+   const bg=()=>page.locator('#home').evaluate(n=>getComputedStyle(n).backgroundImage)
+   const first=await bg()
+   await page.tap('#gardenMap')
+   assert.equal(await page.inputValue('#map'),'0')
+   assert.notEqual(await bg(),first)
+   await page.tap('#ringMap')
+   assert.equal(await bg(),first)
+   for(const id of ['spark','leaf','lava']){
+     await page.tap('#'+id);assert.equal(await page.getAttribute('#'+id,'aria-pressed'),'true')
+   }
    await page.tap('#tide')
    assert.equal(await page.getAttribute('#tide','aria-pressed'),'true')
    if(process.env.QA_SHOTS)await page.screenshot({path:process.env.QA_SHOTS+'/opening'+width+'.png'})
    await page.tap('#private')
-   await check('lava tide cancel create code join inviteName map format quality')
+   await check('lava tide cancel create code join inviteName ringMap gardenMap spark leaf format quality')
    await page.tap('#cancel');await page.tap('#lava')
  }
  await page.tap('#tide')
- await page.selectOption('#map','1')
+ await page.tap('#ringMap')
  await page.tap('#solo');await page.waitForSelector('#skip');await page.tap('#skip')
  await page.waitForFunction(()=>!document.getElementById('skills').classList.contains('idle'))
  assert.match(await page.innerText('#skills'),/Water Gun/)
  assert.deepEqual(errors,[])
- console.log('PASS opening, both picks, accessible controls, private and solo entry across '+sizes.length+' sizes')
+ console.log('PASS opening, four picks, both arena previews, accessible controls, private and solo entry across '+sizes.length+' sizes')
 }finally{await browser.close()}

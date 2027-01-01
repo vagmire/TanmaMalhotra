@@ -19,7 +19,7 @@ await p.addInitScript(()=>{
 });
 p.setDefaultTimeout(48000);
 
-p.on('pageerror',e=>errors.push(e.message));await p.goto(url);await p.selectOption('#quality',{index:3});await p.fill('#name',i?'Mobile':'Desktop');return p}));
+p.on('pageerror',e=>errors.push(e.message));await p.goto(url);await p.selectOption('#quality',{index:3});await p.click('#gardenMap');await p.fill('#name',i?'Mobile':'Desktop');return p}));
 const text=(p,s)=>p.textContent('#'+s),wait=(p,id,t)=>p.waitForFunction(([id,t])=>document.getElementById(id).textContent.includes(t),[id,t]);
 const until=async(fn,title,ms=30000)=>{let start=Date.now();while(!fn()){if(Date.now()-start>ms)throw Error(title);await new Promise(r=>setTimeout(r,100))}console.log('PASS',title)};
 const both=fn=>frames.every(f=>f.some(fn));
