@@ -191,7 +191,7 @@ function fightShot(dt,set){
  const sx=Math.sin(rig.heading),cz=Math.cos(rig.heading);
  // The surge into a heavy attack stays continuous, including in network
  // matches. It never pauses input, changes damage or alters simulation time.
- const power=Math.max(0,...set.map((p,i)=>p.wind?1-p.wind/18:actors[i].move===5?Math.max(0,1-actors[i].age*3):0));
+ const power=Math.max(0,...set.map((p,i)=>p.wind?1-actors[i].wind/18:actors[i].move===5?Math.max(0,1-actors[i].age*3):0));
  shot.drive+=(power-shot.drive)*smooth(12);
  shot.impact=Math.max(0,shot.impact-dt*3.8);
  const arriving=state.phase==='intro'?clampView((state.remaining-2000)/2800,0,1):0;
@@ -1142,7 +1142,7 @@ const shatteredStone=(()=>{
 })();
 const moveCues=new WeakMap();
 function clearFX(){
- clearMeter();shatteredStone.reset();
+ clearMeter();shatteredStone.reset();forgetFlights();
  for(const pair of duo)for(const b of pair)b.streamCall=null;
  for(const id of ['call0','call1'])$(id).hidden=true;
  for(const b of duo.flat()){b.age=b.impact=b.shoreAge=10;b.contactTick=b.shorePoint=null;b.swim=b.afloat=false;b.turn=b.drift=b.grip=b.wade=b.lastFacing=b.wonTime=b.defeatTime=b.launchLift=b.airKick=0;b.duration=b.sustain=b.roll=b.paddle=b.air=b.stridePhase=b.stroke=0;b.streamCall=-Infinity;b.launches?.clear();}for(let e of effects)scene.remove(e.o);effects.length=0}
@@ -1364,21 +1364,28 @@ function frame(now){
  }
  snap=false;
  if(round){
+ let heardPulses=0;
  for(let e of round.events)if(e.id>seen){
  seen=e.id;let b=actors[e.i];if(!cueAlive(round.t,e))continue;
  const late=round.t-e.t>18;
  // Late launches get a brief label, not a second projectile, sound or hit.
  if(late&&(!playing||round.rest||round.events.some(n=>n.i===e.i&&n.id>e.id&&[0,1,11,12].includes(n.k))))continue;
- if([1,11,12].includes(e.k)||e.k===0&&b.streamCall!==round.stats[e.i].uses){
+ if(e.interrupted||[1,11,12].includes(e.k)||e.k===0&&b.streamCall!==round.stats[e.i].uses){
    if(e.k===0)b.streamCall=round.stats[e.i].uses;
-   const title=(b.i?['Hydro Cannon','Water Gun','Aqua Cut','Tsunami']:['Flamethrower','Ember','Fire Cut','Volcanic Hit'])[[0,1,12,11].indexOf(e.k)];
+   const title=e.interrupted?'Interrupted':(b.i?['Hydro Cannon','Water Gun','Aqua Cut','Tsunami']:['Flamethrower','Ember','Fire Cut','Volcanic Hit'])[[0,1,12,11].indexOf(e.k)];
    const card=$('call'+(e.i===seatNo?0:1));card.textContent=title;
    card.style.setProperty('--call',tones[b.i]);card.hidden=false;
-   card.expire=now+(e.k===11?1040:610);
+   card.expire=now+(e.interrupted?900:e.k===11?1040:610);
    moveCues.get(card)?.cancel();
    moveCues.set(card,card.animate([{opacity:0,transform:'translateY(5px)'},{opacity:1,transform:'translateY(0)',offset:.16},{opacity:1,offset:.79},{opacity:0}],{duration:card.expire-now,fill:'forwards'}))
  }
  if(late)continue;
+ // A packet may carry several paid beam pulses. Playing overlapping
+ // copies of one sound on this frame spikes both gain and audio work.
+ if(e.k===0){
+   if(heardPulses&(1<<e.i))continue;
+   heardPulses|=1<<e.i
+ }
  if(playing&&(e.k===5||e.k===8))shatteredStone.impact(e,round);
  if(e.k===13){textureAudio(true,true);burst(V(e.x,.68,e.z),fxIce,10,6)}
  if(e.k===1)tone(b.i?1240:382,b.i?510:71,.115,b.i?"sine":"triangle",.1);

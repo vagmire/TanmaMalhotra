@@ -1667,12 +1667,38 @@ function consolidate(root){
     function haloAt(p,size,material){
       stamp(fxRing,material,p,size,size,size).rotation.x=-pi/2
     }
-    function missile(s,actor,extra){
+    // Cache at most seven 30 Hz steps of *flight* per incoming snapshot.
+    // Stop before an uncertain hit, crossing, pillar or expiry. Never step
+    // the fighters, mutate server data, spawn speculative effects or damage.
+    const trailsById=new Map();
+    let flightPacket=null,flightTick=-1;
+    function forgetFlights(){
+      trailsById.clear();flightPacket=null;flightTick=-1
+    }
+    function traceFlights(){
+      if(round.shots===flightPacket&&round.t===flightTick)return;
+      flightPacket=round.shots;flightTick=round.t;
+      for(const id of trailsById.keys())if(!flightPacket.some(s=>s.id===id))trailsById.delete(id);
+      const path={players:round.players,pillars:round.pillars,shots:flightPacket.map(s=>({...s}))};
+      for(const s of path.shots){
+        const track=trailsById.get(s.id)??{y:new Float64Array(8),tick:round.t};
+        track.y[0]=s.y;track.end=0;trailsById.set(s.id,track)
+      }
+      const ignore=()=>{};
+      for(let tick=1;tick<=7&&path.shots.length;tick++){
+        advanceShots(path,ignore,ignore,ignore);
+        for(const s of path.shots){
+          const track=trailsById.get(s.id);
+          track.y[tick]=s.y;track.end=tick
+        }
+      }
+    }
+    function missile(s,actor,extra,altitude=s.y){
       const c=palette[actor.i],dir=fxPoint(Math.sin(s.a),0,Math.cos(s.a)),q=aim(dir);
       // Do not extrapolate the first visible release past the jaw on a
       // slow frame. Later snapshots start at their actual simulation tick.
       if(!s.k&&s.life===31&&!actor.launches?.has(s.id))extra=0;
-      let p=fxPoint(s.x,s.y,s.z).addScaledVector(dir,extra);
+      let p=fxPoint(s.x,extra?altitude:s.y,s.z).addScaledVector(dir,extra);
       // A travelling front at ground level should not snap back to the jaw.
       if(s.k){
         p.y=.1;
@@ -1885,12 +1911,28 @@ function consolidate(root){
       }
       chooseTerrain(round?.arena===1?1:0);
       if(round){terrain();surfaceMotion()}
-      // Extrapolating more than a tick let a fresh packet snap a projectile
-      // backwards. Sample at frame start so CPU/GPU stalls add no extra travel.
       if(round&&!round.rest&&state.phase==='fight'&&round.shots.length){
-        const fraction=playing?Math.max(0,Math.min(.94,(frameStart-latest)*.03)):0;
-        for(const s of round.shots)missile(s,actors[s.i],fraction*(s.k?.61:actors[s.i].i?1.18:1.02))
-      }
+        const elapsed=Math.max(0,(frameStart-latest)*.03);
+        if(!solo)traceFlights();
+        for(const s of round.shots){
+          const b=actors[s.i],speed=shotSpeed(s,b.i);
+          if(solo){missile(s,b,playing?speed*Math.min(.94,elapsed):0);continue}
+          const track=trailsById.get(s.id);
+          // A delayed or duplicate packet must not pull a shot back along
+          // its ray. Freeze on lost connections and at the prediction limit.
+          if(playing&&!disconnected){
+            // Don't jump straight from the jaw to the far end of a
+            // delayed packet. Bank only time since the last visible pose.
+            const dt=track.at===undefined?0:Math.max(0,frameStart-track.at)*.03;
+            const ahead=Math.min(round.t+Math.min(track.end,elapsed),track.tick+dt);
+            track.tick=Math.max(round.t,track.tick,ahead)
+          }
+          track.at=frameStart;
+          const offset=clampView(track.tick-round.t,0,track.end),index=Math.floor(offset);
+          const height=T.MathUtils.lerp(track.y[index],track.y[Math.min(track.end,index+1)],offset-index);
+          missile(s,b,offset*speed,height)
+        }
+      }else if(trailsById.size)forgetFlights();
       for(let i=drawn;i<fxCache.length;i++)fxCache[i].visible=fxCache[i].matrixWorldAutoUpdate=false;
     }
 const falls=light(0xbafaff),melt=light(0xff951c);
@@ -2144,7 +2186,7 @@ function terrain(){
   }
   if(p.wind){
    if(round.rest||state.phase!=='fight')continue;
-   const charge=1-p.wind/(p.kind?14:16),c=palette[p.kind];
+   const charge=1-b.wind/(p.kind?14:16),c=palette[p.kind];
    if(!p.kind){
     const focus=fxPoint(p.tx,.25,p.tz);
     stamp(attackRing,c[2],focus,3.7,3.7,1).rotation.x=-pi/2;
@@ -2235,6 +2277,7 @@ function terrain(){
 // their original rendering passes.
 const instanceSets=new Map(),batched=[],lodSwaps=[];
 const sharedFX=new T.MeshBasicMaterial({side:T.DoubleSide});
+const elementalFX=new T.MeshBasicMaterial({side:T.DoubleSide,fog:false});
 // Volcanic Hit can throw fifteen lit rocks on the same frame. They must
 // keep the Standard shader, including its normal and light response, and
 // must never enter the unlit drop group that shares this geometry.
@@ -2243,17 +2286,72 @@ stoneBatch.instanceMatrix.setUsage(T.DynamicDrawUsage);
 stoneBatch.frustumCulled=false;stoneBatch.visible=false;stoneBatch.count=0;
 scene.add(stoneBatch);
 function effectInstances(g,m){
- let set=instanceSets.get(g);
+ // A splash and a spell can use the same sphere. The first belongs in
+ // atmospheric fog, the second uses the palette's undimmed attack tint.
+ const key=m.fog?g:g.id;
+ let set=instanceSets.get(key);
  if(!set){
    // Flame tongues and the crest are vertex-painted. These geometries
    // never use flat tint materials. Preserve the full colour gradient.
-   const mesh=new T.InstancedMesh(g,m===flamePaint?flamePaint:sharedFX,192);
+   const mesh=new T.InstancedMesh(g,m===flamePaint?flamePaint:m.fog?sharedFX:elementalFX,192);
    mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
    mesh.frustumCulled=false;mesh.visible=false;mesh.count=0;
    mesh.setColorAt(0,m.color);mesh.instanceColor.setUsage(T.DynamicDrawUsage);
-   scene.add(mesh);set={mesh};instanceSets.set(g,set)
+   scene.add(mesh);set={mesh};instanceSets.set(key,set)
  }
  return set.mesh
+}
+// The only alpha-blended meshes in combat are root-level spell pieces
+// and the two contact shadows. Preserve their far-to-near ordering. Only
+// combine adjacent pieces of the same kind and geometry. Other surfaces,
+// including depth-writing pools, split runs without being batched.
+const blendOrder=[],blendBatches=[],blendView=new T.Matrix4(),blendPoint=V();
+const blendGlow=glows[0].clone(),blendMist=mistMat.clone(),blendFoam=foam[0].clone();
+for(const m of [blendGlow,blendMist,blendFoam])m.color.setHex(0xffffff);
+blendFoam.forceSinglePass=true;
+function blendMesh(geometry,material){
+ const mesh=new T.InstancedMesh(geometry,material,32);
+ mesh.visible=mesh.frustumCulled=false;mesh.count=0;
+ mesh.boundingSphere=new T.Sphere();mesh.setColorAt(0,material.color);
+ mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
+ mesh.instanceColor.setUsage(T.DynamicDrawUsage);
+ scene.add(mesh);instanceSets.set(mesh,{mesh});blendBatches.push(mesh)
+}
+function queueBlends(){
+ const list=blendOrder;
+ if(list.length<2){list.length=0;return}
+ for(const b of actors)if(b.shade.visible)list.push(b.shade);
+ camera.updateMatrixWorld();
+ blendView.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
+ for(const o of list){
+   o.updateMatrix();
+   const g=o.geometry,m=o.material;
+   if(!g.boundingSphere)g.computeBoundingSphere();
+   o.userData.blendZ=blendPoint.copy(g.boundingSphere.center).applyMatrix4(o.matrix).applyMatrix4(blendView).z;
+   o.userData.blendMat=m===mistMat?blendMist:glows.includes(m)?blendGlow:foam.includes(m)?blendFoam:null
+ }
+ list.sort((a,b)=>b.userData.blendZ-a.userData.blendZ||a.id-b.id);
+ let next=0;
+ for(let i=0;i<list.length;){
+   const first=list[i],m=first.userData.blendMat;
+   let end=i+1;
+   if(m)while(end<list.length&&list[end].userData.blendMat===m&&list[end].geometry===first.geometry)end++;
+   // Leave ambiguous depth ties and overflow as separate draws.
+   if(end-i>1&&end-i<=32&&next<blendBatches.length&&
+      (!i||list[i-1].userData.blendZ!==first.userData.blendZ)&&
+      (end===list.length||list[end].userData.blendZ!==list[end-1].userData.blendZ)){
+     const mesh=blendBatches[next++];
+     mesh.material=m;mesh.geometry=first.geometry;
+     mesh.boundingSphere.center.copy(first.geometry.boundingSphere.center).applyMatrix4(first.matrix);
+     for(let j=i;j<end;j++){
+       const o=list[j];
+       mesh.setMatrixAt(mesh.count,o.matrix);mesh.setColorAt(mesh.count++,o.material.color);
+       batched.push(o);o.visible=false
+     }
+   }
+   i=end
+ }
+ list.length=0
 }
 function queueInstance(o){
  if(compactMode&&o.visible&&o.geometry===drop&&o.material===boulder&&stoneBatch.count<stoneBatch.instanceMatrix.count){
@@ -2261,6 +2359,7 @@ function queueInstance(o){
    batched.push(o);o.visible=false;return
  }
  const m=o.material;
+ if(compactMode&&o.visible&&m.transparent){blendOrder.push(o);return}
  if(!o.visible||!m.isMeshBasicMaterial||m.transparent||m.map||(m.vertexColors&&m!==flamePaint)||m.side!==T.DoubleSide)return;
  const batch=effectInstances(o.geometry,m);
  if(batch.count>=batch.instanceMatrix.count)return;
@@ -2372,16 +2471,21 @@ let clashPrepared=false;
 function primeClash(){
  // Allocate the common stream, projectile and heavy groups while the
  // title is visible. No GPU readback, dummy draw or on-screen effects.
- for(const full of [fxBall,drop,coil,jetPulse,jetCore,fxRing,attackRing,rock,blade,breaker,flameGeometry]){
+ for(const full of [fxBall,drop,coil,jetPulse,jetCore,fxRing,attackRing,rock,blade,wake,breaker,flameGeometry]){
    const geo=compactMode&&simpleFX.get(full)||full;
-   effectInstances(geo,full===breaker||full===flameGeometry?flamePaint:sharedFX)
+   effectInstances(geo,full===breaker||full===flameGeometry?flamePaint:elementalFX);
+   if(full===fxBall||full===fxRing||full===rock)effectInstances(geo,sharedFX)
  }
+ for(let i=0;i<10;i++)blendMesh(fxBall,blendMist);
  const preview=new T.Group();
- for(const [geo,material] of [[fxBall,sharedFX],[flameGeometry,flamePaint]]){
+ for(const [geo,material] of [[fxBall,sharedFX],[fxBall,elementalFX],[flameGeometry,flamePaint],
+        [fxBall,blendFoam],[fxBall,blendMist],[planeGlow,blendGlow]]){
    const o=new T.InstancedMesh(geo,material,1);
    o.setColorAt(0,material.color);
    preview.add(o)
  }
+ // Fighter rings and destructible pillars first appear on battle entry.
+ preview.add(new T.Mesh(fxRing,hot),new T.Mesh(glacialRocks[0],glacialMaterial));
  preview.add(new T.Mesh(fxBall,mistMat),new T.Mesh(planeGlow,glows[0]));
  // The first tsunami and volcanic impact use different material
  // programs from the streams. Warm these behind the title as well.
@@ -2401,6 +2505,7 @@ function beginPass(){
  }
  for(const item of effects)queueInstance(item.o);
  for(const o of shatteredStone.meshes)if(o.visible)queueInstance(o);
+ queueBlends();
  if(stoneBatch.count){
    // Quality changes can update materials on objects already in the scene.
    stoneBatch.material=boulder;stoneBatch.visible=true;
@@ -2480,14 +2585,20 @@ function softwareRenderer(canvas,context){
     hazeRed[i]=base+224*a;hazeGreen[i]=base+249*a;hazeBlue[i]=base+255*a
   }
  }
- const mists=[];
+ const mists=[],puffCenter=V(),frontDepth=new Float32Array(256),hemisphere=new Float32Array(256);
+ for(let j=0;j<256;j++)hemisphere[j]=Math.sqrt(1-j/255);
  // Additive glows and vapour need alpha, unlike the opaque z buffer.
  function vapour(o){
-  const center=o.position.clone().project(camera),m=camera.projectionMatrix.elements;
-  const distance=-o.position.clone().applyMatrix4(camera.matrixWorldInverse).z;
+  const center=puffCenter.copy(o.position).applyMatrix4(camera.matrixWorldInverse),m=camera.projectionMatrix.elements;
+  const distance=-center.z;
   if(distance<.5)return;
+  center.applyMatrix4(camera.projectionMatrix);
   let x=(1+center.x)*width*.5,y=(1-center.y)*height*.5,r=o.scale.x*.58*height*m[5]/distance;
   if(r<1)return;
+  // Steam is translucent and must respect the opaque depth already
+  // written by bodies and scenery. Use the same radial bin as alpha
+  // for a rounded front edge. As on WebGL, vapour never writes depth.
+  for(let j=0;j<256;j++)frontDepth[j]=1/Math.max(camera.near,distance-o.scale.z*hemisphere[j]);
   // Blend into the same image. Drawing gradients on the canvas after a
   // putImageData used to require another series of browser paint operations.
   const l=Math.max(0,Math.floor(x-r)),end=Math.min(width,Math.ceil(x+r)),scale=255/(r*r);
@@ -2496,7 +2607,9 @@ function softwareRenderer(canvas,context){
    const half=Math.sqrt(Math.max(0,(255-row)/scale));
    const last=Math.min(end,Math.ceil(x+half));
    for(let px=Math.max(l,Math.floor(x-half)+1),i=py*width+px;px<last;px++,i++){
-    const k=(row+(px-x)**2*scale)<<8,c=pixels[i];
+    const bin=(row+(px-x)**2*scale)|0;
+    if(depth[i]>frontDepth[bin])continue;
+    const k=bin<<8,c=pixels[i];
     pixels[i]=0xff000000|hazeRed[k|(c&255)]|(hazeGreen[k|((c>>>8)&255)]<<8)|(hazeBlue[k|((c>>>16)&255)]<<16)
    }
   }

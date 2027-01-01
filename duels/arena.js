@@ -10,7 +10,7 @@ const bodyGap=4.7,cutReach=6.15,roundTicks=75*30;
 // Short-lived particles and channel pulses expire in 600 ms. Retain a
 // discrete launch cue across one delayed snapshot, never another hit.
 function cueAlive(t,e){
- return t-e.t<=18||t-e.t<=45&&(e.k===1||e.k===5||e.k===11||e.k===12)
+ return t-e.t<=18||t-e.t<=45&&(e.interrupted||e.k===1||e.k===5||e.k===11||e.k===12)
 }
 function fighter(i,kind,offset=0){
  return {kind,x:i?5:-5,z:i?offset:-offset,y:0,vx:0,vz:0,angle:i?-Math.PI/2:Math.PI/2,hp:100,energy:100,stamina:100,flight:false,afloat:false,height:3.7,dive:0,exposed:false,chain:[],inv:0,hit:0,attack:0,cast:0,jet:0,beamHeat:0,beamCool:0,beamRelease:false,dash:0,lock:0,wind:0,cd:Array(8).fill(0)}
@@ -46,6 +46,48 @@ function duel(types,best=true,seed=0,arena=0){
  const offset=[0,1.8,-1.8][seed%3];
  return {best,seed,arena,left:roundTicks,timedOut:false,history:[],stats:types.map(()=>({hits:0,uses:0,damage:0,dodges:0,heavy:0})),number:1,score:[0,0],rest:0,t:0,serial:0,players:types.map((k,i)=>fighter(i,k,offset)),zones:pools(arena),pillars:arena?[[-7,5],[7,-5],[0,9],[0,-9]]:[[-8,4],[8,-4],[0,10],[0,-10]],events:[],shots:[],winner:null}
 }
+function shotSpeed(s,kind){return s.k?.61:kind?1.18:1.02}
+// Both the server and the bounded visual preview use this sweep. Only
+// the server supplies live projectiles and damage or terrain callbacks.
+function advanceShots(g,zone,steam,hit){
+ const P=g.players;
+ const previous=[];
+ let wave=false;
+ for(let s of g.shots){
+  const q=P[1-s.i],v=shotSpeed(s,P[s.i].kind);
+  const prev={x:s.x,z:s.z,y:s.y-1.8};
+  previous.push(prev);
+  s.y+=(q.y+1.8-s.y)*Math.min(1,v/Math.max(.01,dist(q,s)));s.x+=Math.sin(s.a)*v;s.z+=Math.cos(s.a)*v;s.life--;
+  if(!s.k&&Number.isFinite(coverDistance(g,prev,{x:s.x,z:s.z,y:s.y-1.8}))){s.life=0;continue}
+  if(s.k){
+   wave=true;
+   if(s.life%6===0)zone('water',s.x,s.z,2,68,s.i)
+  }
+ }
+ // All low shots test the same cover this tick. Breaking a pillar mid-loop
+ // let Ember through only when the wave's owner was processed first.
+ if(wave)g.pillars=g.pillars.filter(([x,z])=>!g.shots.some(s=>s.k&&Math.hypot(x-s.x,z-s.z)<=(s.crest?2.1:2.8)));
+ // Sweep relative positions in 3D. A horizontal crossing alone must not
+ // cancel a shot flying well above the other, even while a dragon lands.
+ if(P[0].kind!==P[1].kind)for(let i=0;i<g.shots.length;i++)for(let j=i+1;j<g.shots.length;j++){
+  const s=g.shots[i],o=g.shots[j];
+  if(!s.life||!o.life||s.k||o.k||s.i===o.i)continue;
+  const a=previous[i],b=previous[j],x=a.x-b.x,y=a.y-b.y,z=a.z-b.z;
+  const dx=s.x-o.x-x,dy=s.y-o.y-y,dz=s.z-o.z-z;
+  const t=Math.max(0,Math.min(1,-(x*dx+y*dy+z*dz)/(dx*dx+dy*dy+dz*dz||1)));
+  if(Math.hypot(x+t*dx,y+t*dy,z+t*dz)<1.16){
+   s.life=o.life=0;
+   steam((a.x+b.x+(s.x+o.x-a.x-b.x)*t)/2,(a.z+b.z+(s.z+o.z-a.z-b.z)*t)/2)
+  }
+ }
+ g.shots=g.shots.filter(s=>{
+  if(!s.life||Math.hypot(s.x,s.z)>18)return false;
+  let q=P[1-s.i];
+  if((s.k?dist(q,s)<(s.crest?2.4:3.3)&&q.y<(s.crest?7.35:3.25):Math.hypot(s.x-q.x,s.z-q.z,s.y-q.y-1.8)<1.52)){hit(s.i,s.k?(s.crest?24:30):P[s.i].kind?10:12,s.k?27:P[s.i].kind?8:3,true,s.a);return false}
+  return true
+ });
+}
+
 function step(g,inputs){
  if(g.winner!==null)return;
  g.t++;
@@ -60,7 +102,11 @@ function step(g,inputs){
  g.left=Math.max(0,roundTicks-(g.t-(g.start||0)));
  const P=g.players,D=[0,0],K=[0,0],Z=[0,0];
  const hidden=p=>p.dive&&!p.exposed;
- function event(i,k,x=P[i].x,z=P[i].z){g.events.push({i,k,x,z,id:++g.serial,t:g.t});if(g.events.length>18)g.events.shift()}
+ function event(i,k,x=P[i].x,z=P[i].z){
+  const e={i,k,x,z,id:++g.serial,t:g.t};
+  g.events.push(e);if(g.events.length>18)g.events.shift();
+  return e
+ }
  function zone(type,x,z,r,life,owner){
   if(g.zones.length>=24)g.zones.splice(2,1);
   g.zones.push({type,x,z,r,life,owner})
@@ -286,35 +332,7 @@ function step(g,inputs){
     else if(!--p.burn)hit(1-i,2,0,false)
   }
  }
- const previous=[];
- for(let s of g.shots){
-  const q=P[1-s.i],v=s.k?.61:P[s.i].kind?1.18:1.02;
-  const prev={x:s.x,z:s.z,y:s.y-1.8};
-  previous.push(prev);
-  s.y+=(q.y+1.8-s.y)*Math.min(1,v/Math.max(.01,dist(q,s)));s.x+=Math.sin(s.a)*v;s.z+=Math.cos(s.a)*v;s.life--;
-  if(!s.k&&Number.isFinite(coverDistance(g,prev,{x:s.x,z:s.z,y:s.y-1.8}))){s.life=0;continue}
-  if(s.k)g.pillars=g.pillars.filter(([x,z])=>Math.hypot(x-s.x,z-s.z)>(s.crest?2.1:2.8));
-  if(s.k&&s.life%6===0)zone('water',s.x,s.z,2,68,s.i)
- }
- // Sweep relative positions in 3D. A horizontal crossing alone must not
- // cancel a shot flying well above the other, even while a dragon lands.
- if(P[0].kind!==P[1].kind)for(let i=0;i<g.shots.length;i++)for(let j=i+1;j<g.shots.length;j++){
-  const s=g.shots[i],o=g.shots[j];
-  if(!s.life||!o.life||s.k||o.k||s.i===o.i)continue;
-  const a=previous[i],b=previous[j],x=a.x-b.x,y=a.y-b.y,z=a.z-b.z;
-  const dx=s.x-o.x-x,dy=s.y-o.y-y,dz=s.z-o.z-z;
-  const t=Math.max(0,Math.min(1,-(x*dx+y*dy+z*dz)/(dx*dx+dy*dy+dz*dz||1)));
-  if(Math.hypot(x+t*dx,y+t*dy,z+t*dz)<1.16){
-   s.life=o.life=0;
-   steam((a.x+b.x+(s.x+o.x-a.x-b.x)*t)/2,(a.z+b.z+(s.z+o.z-a.z-b.z)*t)/2)
-  }
- }
- g.shots=g.shots.filter(s=>{
-  if(!s.life||Math.hypot(s.x,s.z)>18)return false;
-  let q=P[1-s.i];
-  if((s.k?dist(q,s)<(s.crest?2.4:3.3)&&q.y<(s.crest?7.35:3.25):Math.hypot(s.x-q.x,s.z-q.z,s.y-q.y-1.8)<1.52)){hit(s.i,s.k?(s.crest?24:30):P[s.i].kind?10:12,s.k?27:P[s.i].kind?8:3,true,s.a);return false}
-  return true
- });
+ advanceShots(g,zone,steam,hit);
  for(const a of g.zones.slice())if(a.type==='lava'){
   if(g.zones.some(b=>['water','lake'].includes(b.type)&&dist(a,b)<b.r)){a.type='stone';steam(a.x,a.z);event(a.owner,13,a.x,a.z);continue}
   let q=P[1-a.owner];if(dist(q,a)<a.r&&q.y<4.4){if(a.life===61)hit(a.owner,28,23,true,dist(q,a)>.15?Math.atan2(q.x-a.x,q.z-a.z):P[a.owner].dir);else if((61-a.life)%15===0)hit(a.owner,2,0,false)}
@@ -323,6 +341,7 @@ function step(g,inputs){
  g.zones=g.zones.filter(a=>a.type==='lake'||--a.life>0);
  for(let i=0;i<2;i++)if(D[i]){
   const p=P[i];g.stats[1-i].damage+=Math.min(p.hp,D[i]);p.hp=Math.max(0,p.hp-D[i]);p.hit=6;
+  const interrupted=D[i]>=15&&p.wind>3&&p.hp>0;
   if(D[i]>=15){
    p.chain.length=p.cut=p.jet=0;p.channel=p.lowPower=false;
    // A heavy is committed in the last 100 ms. No invulnerability:
@@ -331,7 +350,8 @@ function step(g,inputs){
   }
   // Combine impacts as vectors on the server. The target may be looking
   // elsewhere by the time a projectile arrives.
-  p.vx+=K[i];p.vz+=Z[i];event(i,8)
+  p.vx+=K[i];p.vz+=Z[i];const impact=event(i,8);
+  if(interrupted)impact.interrupted=true
  }
  // Resolve both players' damage before the clock verdict. A KO on the
  // last tick wins outright. Equal remaining health records a drawn round.
@@ -382,7 +402,7 @@ function botInput(g,level,brain,random=Math.random){
   const radians=clip(brain.cross*travel/d,k===5?.95:.30);
   return radians*(level===2?.93:.54)/Math.PI
  }
- const hazard=g.zones.find(z=>z.type==='lava'&&dist(b,z)<z.r&&b.y<4.4);
+ const hazard=g.zones.find(z=>z.type==='lava'&&z.owner===0&&dist(b,z)<z.r&&b.y<4.4);
  const shot=g.shots.find(s=>{
   if(s.i!==0||s.k&&b.y>=(s.crest?7.35:3.25))return false;
   const x=b.x-s.x,z=b.z-s.z,dx=Math.sin(s.a),dz=Math.cos(s.a),v=x*dx+z*dz;
