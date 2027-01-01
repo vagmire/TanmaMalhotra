@@ -1,3 +1,52 @@
+# Aetherborn 2.8.4 • Build 30
+
+[Play AETHERBORN](https://vagmire.github.io/TanmaMalhotra/aetherborn/) · [Game source](https://github.com/vagmire/TanmaMalhotra/tree/86c244d8006266e3708ba6f19830bd3cec91d21c/duels) · [Recorded results](benchmarks/duels-2.8.4.json)
+
+**The multiplayer timing fixes are live. A stable 30 FPS on iPhone remains unverified.** The tests used independent browser sessions on a shared Linux machine. None ran on a physical iPhone, an Apple GPU or iOS Safari.
+
+## What broke and what changed
+
+| Problem in build 29 | Change in build 30 | Check |
+| --- | --- | --- |
+| A heavy tap waited behind an earlier database response. The rival could also advance the fight from an outdated copy of the command queue. | A busy socket now posts fresh, validated commands immediately. It invalidates stale copies for active rooms, limits early writes and recognizes repeat deliveries. The server still resolves combat once. | With one reply delayed by 150, 300 or 450 ms, the original 24 test cases produced zero simultaneous starts and only 15 pairs of releases. The same 24 cases now start on the same tick and release both moves. The test covers both seats, both writer orders and both cache states. |
+| A wave could destroy a pillar before Ember checked it, depending on which player occupied the first seat. One player kept 100 HP in one order and 88 HP in the other. | All projectiles now check the same cover for a given tick. A destroyed pillar stops blocking on the following tick. | All 16 mirrored map, seat, direction and timing cases passed. |
+| The bot spent dodges evading its own harmless lava. | The AI now considers only opposing eruptions hazardous. | Self and opposing eruptions tested on Easy, Normal and Hard. The larger simulation suite ran 726 seeded matches, 774 rounds and 185,597 ticks. |
+| Projectiles froze after 0.94 tick, roughly 31 ms. The targeting ring and mouth charge also froze while the body kept winding up. | A visual copy of the server projectile sweep samples up to seven ticks of travel between packets. It stops before contact, cover, expiry or a predicted crossing. The warning now uses the fighter's clock. | Ember, Water Gun, Tsunami and both charges progressed across all six sampled intervals. Repeated packets did not reverse the shot or change health. A real counter now displays **Interrupted** in place of the windup label. |
+| Several delayed pulses could play at once. | Each seat gets one stream sound per drawn frame. Damage, cost and the five-pulse limit stay unchanged. | A 12-tick delayed update previously started six noise layers, now two. Both attacks still consumed three pulses each. |
+| Grouping materials dimmed attack colors. Steam behind an opaque surface could cover it in Fast 3D. | WebGL now respects each effect's fog setting and combines adjacent transparent pieces in depth order. Fast 3D checks the steam front against the depth buffer. | Across nine WebGL frames at most 2 of 329,160 pixels per frame differed from the individual draws by more than two channel levels. In the software test a puff behind a panel affected 0 pixels, down from 13,366. A puff in front still affected 125,029. |
+
+The timing tests delay server responses after both commands have reached the service. If the two inputs reach the service at different times, their attacks can still start on different ticks. Damage of 15 or more can interrupt a heavy before its final three ticks. Neither energy costs nor the timing of that rule changed.
+
+## Rendering and live tests
+
+A moving Mid WebGL clash fell from 50 to 44–47 draw calls at the same 42,258 triangles, 550 points and 73 effects. In the measured first battle frame, four shader compilations and two program links moved to the title warmup. The menu now links 22 programs, previously 16. This trades some startup work for fewer stalls when entering battle. The measurements were taken on SwiftShader. Graphics presets, resolution limits, geometry budgets and attack counts are unchanged.
+
+The following measurements count frame submissions on Fast 3D at 844 × 390 CSS pixels with the existing adaptive render size. The online test used a keyboard player and a touch-emulated player on the live service, on two shared CPU cores. Only intervals bounded by consecutive server snapshots showing both streams count as overlap. The heavy window starts with the press and includes recovery. The cycle average includes the time between bursts.
+
+| Private match | Paired stream FPS | Heavy window FPS | Full burst cycle FPS |
+| --- | --- | --- | --- |
+| Alpine Grove, build 29 | 24.39 / 23.68 | 24.53 / 24.74 | 28.32 / 28.44 |
+| Alpine Grove, build 30 | 28.19 / 30.64 | 29.18 / 29.84 | 28.19 / 25.90 |
+| Ember Ring, build 30 | 30.38 / 30.48 | 29.60 / 29.59 | 29.67 / 29.63 |
+
+The Alpine Grove retest had about one second of verified overlap per player. Its full-cycle averages fell, even as the shorter overlap windows improved. The two Ember Ring players recorded 46 and 90 overlapping intervals over six casts. One interval during overlap reached 86 ms and the longest interval anywhere in that cycle was 158.9 ms. Values a little above 30 reflect timing variation at the edges of short samples. The target is 33.3 ms per frame. Changing VM load and network delays limit comparisons. These measurements cannot isolate the effect of a particular optimization.
+
+In both published tests the projectiles launched on the same server tick and both players started their heavies together. The heavy attacks released two ticks apart by design. Both screens agreed on remaining HP, 54 / 76 in Alpine Grove and 46 / 64 in Ember Ring. No sampled stream stopped and restarted inside its active interval. Neither private duel lost its WebSocket. The clients received roughly four authoritative snapshots per second, with 95th percentile receive gaps of 317–446 ms. A seven-tick preview covers about 233 ms. Longer gaps can still cause pauses, and an entire short-range projectile can start and finish between updates.
+
+The local 22-second scripted test averaged 29.53 FPS in Chromium and 27.93 in Linux WebKit. Dual streams averaged 28.66 and 25.70 respectively. The WebKit moving clash sample reached 248 ms for one frame. Treat the physical-device target as open.
+
+## Regression record
+
+All 40 distinct suites listed in the test record exited successfully on their last runs during integration. Two earlier failures are retained. A projectile at short range displayed the same position twice. Its movement is now limited by time since the last visible pose. An offline cancellation test restored connectivity before Chromium had necessarily delivered the cancellation. The revised test requires a real pointer cancellation before reconnecting and checks input immediately afterward. It does not wait for the input to clear.
+
+- The isolated two-browser test ran the compiled Worker with an in-memory SQLite database and Playwright routes. It verified independent cameras and aim, flight, reload, a two-round victory, rematch, public matching in an isolated queue, same-element selection, Water Gun, swimming, diving, underwater dodge, one-way loss, reconnection and damage afterward.
+- The animation test recorded 316 samples across 24 scenarios. Camera checks covered both seats, 55 duel and 55 map layouts, 750 moving samples and 96 arena edge points. Input checks included eight viewport sizes. These are emulated touch checks.
+- The branded invitation test on the live website checked copying, denied clipboard access, code autofill, private join and arena selection. The two clients received 40 and 38 combat snapshots. One extended press per player produced one burst each. Lifting cleared both release locks.
+- A separate regression compared build 29 to build 30 tick by tick in 96 seeded fights across both maps and all four fighter pairings. With pillars removed and identical scripted inputs, combat state matched for all 40,725 ticks after excluding the new interruption label. This isolates the projectile refactor from the intentional cover and AI changes.
+- In a separate live private series the browsers confirmed ready and unready status, the read-only match feed, both victory and defeat screens, winner names, creature changes and a second match in the same room. After closing and reloading both pages, **Play last rival** reunited the two players in a new room without another invite. The third fight started.
+
+---
+
 # Aetherborn 2.8.3 • Build 29
 
 [Play AETHERBORN](https://vagmire.github.io/TanmaMalhotra/aetherborn/) · [Game source](https://github.com/vagmire/TanmaMalhotra/tree/a90cf5763e9cd9b5d7fa01474a092f992ffdbbbc/duels) · [Recorded test data](benchmarks/duels-2.8.3.json)

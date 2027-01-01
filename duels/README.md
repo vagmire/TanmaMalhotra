@@ -1,4 +1,4 @@
-# Aetherborn 2.8.3
+# Aetherborn 2.8.4
 
 [Play Aetherborn Duels](https://vagmire.github.io/TanmaMalhotra/aetherborn/)
 
@@ -15,6 +15,12 @@ Tap a fighter or its nameplate, then open the **Alpine Grove** selector to choos
 The menu uses transparent Blender Cycles portraits of the actual articulated models, over an original illustrated backdrop. In a multiplayer lobby both fighters are live 3D again. A hit adds welts and scratches below 100, 75, 46 and 24 HP. Returning to full health clears them. Each fighter projects a soft ground shadow from its animated joints, with no ground shadow while submerged.
 
 Heavy grounded impacts can throw rock fragments. The browser loads an integrity-checked MIT Jolt Physics 1.1.2 module on demand and steps up to 12 rigid bodies in a worker. The server continues to decide player positions, collisions and damage. When the CDN, worker or WebAssembly is unavailable, the ordinary impact effect still plays.
+
+## Reading attacks online
+
+Ember, Water Gun and Tsunami can move between server updates for up to seven ticks, about 233 ms. The client stops before a predicted collision. Only confirmed hits change health. A shot that starts and ends entirely between updates may still have no visible travel. The targeting ring and mouth charge now use the same animation clock as the fighter.
+
+A hit of at least 15 damage can break a heavy windup before the last three ticks. An **Interrupted** callout replaces the move label. The energy cost and cooldown still apply. A low projectile stopped by cover stays blocked if Tsunami destroys the pillar on that same tick. A follow-up shot can pass through the opening.
 
 ## Five-pulse bursts
 
@@ -90,6 +96,7 @@ Run these checks from the duels directory. [Audit findings and results](AUDIT.md
 - Use `npm run test:opening` for the built menu and `npm run test:jolt` for the real WebAssembly module and the offline fallback. Use `MAP=1 npm run test:duel-stress` with the QA server for the basalt circle.
 - Run `npm test` for combat, room lifecycle and decision tests. Use `SOAK=1 node service-checks.cjs` for a ten-minute virtual room.
 - Install Chromium with `npx playwright install chromium` or set `CHROMIUM` to an installed executable. Run `npm run test:browser` for cameras, controls, rig deformation, attack timing, aim and visible feedback. Probes are inserted into an in-memory build only.
+- To run two browsers against the bundled Worker in memory, use `npm run test:worker` with Node 24. This covers the WebSocket listener, separate cameras, rematches, matching, one-way loss and reconnection. Browser routing replaces the network transport. Use the private live test below for actual network timing.
 - Run `npm run build`, then `npm run qa:host`. In another terminal, run `npm run test:online`. The adapter uses an isolated in-memory database and the compiled Worker RPC. The suite matches two real browser contexts in an empty public queue and also plays a private match.
 - Run `SECONDS_TEST=10 TIER=-1 node performance.mjs` to time the default renderer on virtual Chromium. Use `TIER=1` for WebGL Mid and `TIER=3` for Fast 3D. Set `WIDTH`, `HEIGHT` and `KIND` to change the viewport and fighter. Use NO_GPU=1 for CPU-only Chromium without a WebGL context. Run these benchmarks one at a time.
 
@@ -97,7 +104,12 @@ Run `WEBKIT=1 npm run test:online` to exercise Chromium against a WebKit guest u
 
 `npm run test:invite:live` launches two independent browsers and creates one private room on the public deployment. It checks the copied address, the manual copy fallback, guest autofill, selection and held combat on both seats.
 
+For combat parity use `node combat-parity.cjs /path/to/2.8.3/duels` with reference commit `c386c9c8a042027d79712bbf5957868714020f25`. The test excludes the new label and uses identical commands without pillars. Run `node cover-order-checks.cjs` separately for intentional cover and AI differences.
+
 ## Rendering checks
+
+- Use `node packet-motion-checks.mjs` to reproduce the gap between display frames and new snapshots. It tests missed, duplicate and bunched updates, both heavy attacks, cover, opposing shots and repeated audio.
+- Use `node tint-checks.mjs` and `node mist-checks.mjs` for direct WebGL and software pixel checks. The frame captures are confined to the test process.
 
 For the 2.8.3 comparison, use a separate checkout of `fcac26a698b9dc13dc541fb6813a7d0ff2930de1` as the reference. Pass its `duels` directory to `node hud-cost.mjs /path/to/reference/duels`, `node pose-parity.cjs /path/to/reference/duels` and `node fx-parity.mjs /path/to/reference/duels`. Run `node mobile-fill-checks.mjs` and `node shadow-crop-checks.mjs` from the current directory to verify cropped footprints and grouped rock submissions.
 

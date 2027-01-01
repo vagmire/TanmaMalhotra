@@ -1,0 +1,3600 @@
+{
+  "release": "Aetherborn 2.8.4, build 30",
+  "source": "86c244d8006266e3708ba6f19830bd3cec91d21c",
+  "reference": "c386c9c8a042027d79712bbf5957868714020f25",
+  "environment": "Shared Linux machine. 844 x 390 CSS pixels, Fast 3D forced for elapsed timing in both versions. Tests count submitted frames. No physical iPhone, Apple GPU or iOS Safari. WebGL draw comparisons use Chromium SwiftShader at Mid.",
+  "method": "Live tests use independent Chromium contexts on one host with keyboard and emulated touch. One server-side room for each run. Both stress tests and private duels use cores 0 and 1. Linux /proc/stat counters track CPU steal over each instrumented run. Timing arrays show median, 95th percentile and maximum. Overlap intervals require successive snapshots showing both streams. Heavy attack periods include recovery. The separate worker-fixture test uses Playwright routing to run the compiled Worker with SQLite, without network latency.",
+  "local": {
+    "cr38": {
+      "meta": {
+        "test": "cr38",
+        "exit": 0,
+        "seconds": 25.28,
+        "cpuAffinity": "0,1",
+        "stealAllPct": 52.9,
+        "stealSetPct": 2.1
+      },
+      "times": {
+        "whole": {
+          "frames": 648,
+          "fps": 29.53,
+          "p50": 32.9,
+          "p95": 52.3,
+          "worst": 93.5,
+          "over50": 46,
+          "draw50": 13,
+          "draw95": 31.1,
+          "js95": 4.4,
+          "maxFX": 88,
+          "minWidth": 472,
+          "maxWidth": 692
+        },
+        "clash": {
+          "frames": 98,
+          "fps": 28.66,
+          "p50": 33.5,
+          "p95": 53.4,
+          "worst": 74.5,
+          "over50": 7,
+          "draw50": 15.1,
+          "draw95": 31.7,
+          "js95": 4.2,
+          "maxFX": 88,
+          "minWidth": 472,
+          "maxWidth": 588
+        },
+        "heavy": {
+          "frames": 84,
+          "fps": 29.85,
+          "p50": 32.9,
+          "p95": 50.1,
+          "worst": 63.1,
+          "over50": 5,
+          "draw50": 15.4,
+          "draw95": 32.3,
+          "js95": 8.2,
+          "maxFX": 72,
+          "minWidth": 472,
+          "maxWidth": 472
+        },
+        "moving clash": {
+          "frames": 48,
+          "fps": 27.76,
+          "p50": 33.5,
+          "p95": 66.8,
+          "worst": 74.5,
+          "over50": 5,
+          "draw50": 16.7,
+          "draw95": 44.7,
+          "js95": 4,
+          "maxFX": 88,
+          "minWidth": 472,
+          "maxWidth": 472
+        }
+      }
+    },
+    "wk38": {
+      "meta": {
+        "test": "wk38",
+        "exit": 0,
+        "seconds": 25.57,
+        "cpuAffinity": "0,1",
+        "stealAllPct": 53.9,
+        "stealSetPct": 2.5
+      },
+      "times": {
+        "whole": {
+          "frames": 608,
+          "fps": 27.93,
+          "p50": 34,
+          "p95": 51,
+          "worst": 248,
+          "over50": 37,
+          "draw50": 7,
+          "draw95": 20,
+          "js95": 3,
+          "maxFX": 88,
+          "minWidth": 472,
+          "maxWidth": 692
+        },
+        "clash": {
+          "frames": 86,
+          "fps": 25.7,
+          "p50": 34,
+          "p95": 66,
+          "worst": 248,
+          "over50": 9,
+          "draw50": 11,
+          "draw95": 21,
+          "js95": 8,
+          "maxFX": 88,
+          "minWidth": 472,
+          "maxWidth": 692
+        },
+        "heavy": {
+          "frames": 74,
+          "fps": 26.75,
+          "p50": 36,
+          "p95": 54,
+          "worst": 91,
+          "over50": 8,
+          "draw50": 9,
+          "draw95": 19,
+          "js95": 4,
+          "maxFX": 72,
+          "minWidth": 472,
+          "maxWidth": 472
+        },
+        "moving clash": {
+          "frames": 38,
+          "fps": 22.93,
+          "p50": 36,
+          "p95": 97,
+          "worst": 248,
+          "over50": 5,
+          "draw50": 13,
+          "draw95": 26,
+          "js95": 3,
+          "maxFX": 88,
+          "minWidth": 472,
+          "maxWidth": 472
+        }
+      }
+    }
+  },
+  "privateMatches": {
+    "before38": {
+      "meta": {
+        "test": "before38",
+        "exit": 0,
+        "seconds": 45.89,
+        "cpuAffinity": "0,1",
+        "stealAllPct": 10.9,
+        "stealSetPct": 1.9
+      },
+      "players": [
+        {
+          "seat": 0,
+          "arena": 0,
+          "continuity": {
+            "input": "keyboard",
+            "paired": 12,
+            "gaps": 0,
+            "casts": [
+              {
+                "paired": 3,
+                "onsetMs": 706.39,
+                "releaseMs": 679.56,
+                "gaps": 0
+              },
+              {
+                "paired": 3,
+                "onsetMs": 683.91,
+                "releaseMs": 678.84,
+                "gaps": 0
+              },
+              {
+                "paired": 3,
+                "onsetMs": 691.98,
+                "releaseMs": 679.68,
+                "gaps": 0
+              },
+              {
+                "paired": 3,
+                "onsetMs": 684.35,
+                "releaseMs": 682.73,
+                "gaps": 0
+              }
+            ]
+          },
+          "canvasMin": [
+            472,
+            218
+          ],
+          "canvasMax": [
+            692,
+            319
+          ],
+          "visibilityChanges": 0,
+          "forcedWebGLDiagnostics": 7,
+          "sockets": 1,
+          "closed": 0,
+          "cycleMs": 13633.8,
+          "holdMs": 8072.3,
+          "snapshots": 59,
+          "pairedSnapshots": 12,
+          "clashSnapshots": 12,
+          "paused": 0,
+          "net": {
+            "sent": 163,
+            "sentHeld": 93,
+            "sentHz": 11.96,
+            "receivedHz": 4.33,
+            "ackRange": [
+              17,
+              175
+            ],
+            "sendGapMs": [
+              78.18,
+              120.27,
+              230.63
+            ],
+            "receiveGapMs": [
+              222.61,
+              298.85,
+              431.32
+            ],
+            "receiveOver500ms": 0,
+            "echoedMs": [
+              290.7,
+              418.96,
+              467.42
+            ],
+            "ackStep": [
+              3,
+              5,
+              7
+            ],
+            "serverTickStep": [
+              7,
+              10,
+              10
+            ]
+          },
+          "latestBothJets": {
+            "intervals": 62,
+            "measuredMs": 2445.4,
+            "fps": 25.35,
+            "p50ms": 33.8,
+            "p95ms": 100,
+            "worstMs": 138.2
+          },
+          "cycles": {
+            "intervals": 385,
+            "measuredMs": 13596.2,
+            "fps": 28.32,
+            "p50ms": 33.3,
+            "p95ms": 48.9,
+            "worstMs": 138.2
+          },
+          "hold": {
+            "intervals": 219,
+            "measuredMs": 7968.5,
+            "fps": 27.48,
+            "p50ms": 33.3,
+            "p95ms": 63.7,
+            "worstMs": 138.2
+          },
+          "bothJets": {
+            "intervals": 40,
+            "measuredMs": 1639.8,
+            "fps": 24.39,
+            "p50ms": 33.7,
+            "p95ms": 100,
+            "worstMs": 138.2
+          },
+          "clashing": {
+            "intervals": 40,
+            "measuredMs": 1639.8,
+            "fps": 24.39,
+            "p50ms": 33.7,
+            "p95ms": 100,
+            "worstMs": 138.2
+          },
+          "windowsMsFromPress": [
+            [
+              706.39,
+              1164.67
+            ],
+            [
+              5366.31,
+              5805.29
+            ],
+            [
+              9216.88,
+              9650.81
+            ],
+            [
+              12866.55,
+              13376.46
+            ]
+          ],
+          "energyAfterHold": [
+            84.23,
+            82.35
+          ],
+          "hpAfterHold": [
+            84,
+            76
+          ],
+          "projectiles": {
+            "intervals": 53,
+            "measuredMs": 1766.2,
+            "fps": 30.01,
+            "p50ms": 33.3,
+            "p95ms": 37.1,
+            "worstMs": 53.7
+          },
+          "heavy": {
+            "intervals": 78,
+            "measuredMs": 3179.5,
+            "fps": 24.53,
+            "p50ms": 33.1,
+            "p95ms": 128.6,
+            "worstMs": 159.1
+          },
+          "actions": [
+            [
+              1,
+              "projectile",
+              514
+            ],
+            [
+              0,
+              "projectile",
+              515
+            ],
+            [
+              1,
+              "windup",
+              567
+            ],
+            [
+              0,
+              "windup",
+              569
+            ],
+            [
+              1,
+              "heavy",
+              581
+            ],
+            [
+              0,
+              "heavy",
+              585
+            ]
+          ],
+          "uses": [
+            [
+              4,
+              4
+            ],
+            [
+              6,
+              6
+            ]
+          ],
+          "endHP": [
+            54,
+            76
+          ],
+          "callbackProfile": {
+            "callbacks": 740,
+            "rendered": 386,
+            "callbackWaitMs": [
+              0.8,
+              13.2,
+              105.9
+            ],
+            "renderCallbackMs": [
+              7.3,
+              24.8,
+              100.0
+            ],
+            "callbackGapsOver40": 18,
+            "longTasks": 12
+          }
+        },
+        {
+          "seat": 1,
+          "arena": 0,
+          "continuity": {
+            "input": "touch",
+            "paired": 11,
+            "gaps": 0,
+            "casts": [
+              {
+                "paired": 3,
+                "onsetMs": 492.25,
+                "releaseMs": 681.83,
+                "gaps": 0
+              },
+              {
+                "paired": 3,
+                "onsetMs": 727.03,
+                "releaseMs": 669.98,
+                "gaps": 0
+              },
+              {
+                "paired": 2,
+                "onsetMs": 892.8,
+                "releaseMs": 699,
+                "gaps": 0
+              },
+              {
+                "paired": 3,
+                "onsetMs": 722.25,
+                "releaseMs": 704.57,
+                "gaps": 0
+              }
+            ]
+          },
+          "canvasMin": [
+            472,
+            218
+          ],
+          "canvasMax": [
+            692,
+            319
+          ],
+          "visibilityChanges": 0,
+          "forcedWebGLDiagnostics": 7,
+          "sockets": 1,
+          "closed": 0,
+          "cycleMs": 13622.3,
+          "holdMs": 8070.1,
+          "snapshots": 58,
+          "pairedSnapshots": 11,
+          "clashSnapshots": 11,
+          "paused": 0,
+          "net": {
+            "sent": 159,
+            "sentHeld": 91,
+            "sentHz": 11.67,
+            "receivedHz": 4.26,
+            "ackRange": [
+              13,
+              166
+            ],
+            "sendGapMs": [
+              78.23,
+              128.64,
+              336.69
+            ],
+            "receiveGapMs": [
+              220.82,
+              337.89,
+              431.88
+            ],
+            "receiveOver500ms": 0,
+            "echoedMs": [
+              293.93,
+              390.26,
+              460.79
+            ],
+            "ackStep": [
+              3,
+              6,
+              6
+            ],
+            "serverTickStep": [
+              7,
+              10,
+              18
+            ]
+          },
+          "latestBothJets": {
+            "intervals": 56,
+            "measuredMs": 2265.6,
+            "fps": 24.72,
+            "p50ms": 33.8,
+            "p95ms": 89.7,
+            "worstMs": 160.5
+          },
+          "cycles": {
+            "intervals": 386,
+            "measuredMs": 13574.4,
+            "fps": 28.44,
+            "p50ms": 33.3,
+            "p95ms": 48.4,
+            "worstMs": 170.9
+          },
+          "hold": {
+            "intervals": 221,
+            "measuredMs": 7936,
+            "fps": 27.85,
+            "p50ms": 33.3,
+            "p95ms": 63.4,
+            "worstMs": 160.5
+          },
+          "bothJets": {
+            "intervals": 34,
+            "measuredMs": 1435.8,
+            "fps": 23.68,
+            "p50ms": 33.8,
+            "p95ms": 89,
+            "worstMs": 160.5
+          },
+          "clashing": {
+            "intervals": 34,
+            "measuredMs": 1435.8,
+            "fps": 23.68,
+            "p50ms": 33.8,
+            "p95ms": 89,
+            "worstMs": 160.5
+          },
+          "windowsMsFromPress": [
+            [
+              492.25,
+              994.7
+            ],
+            [
+              5400.23,
+              5832.97
+            ],
+            [
+              9420,
+              9648.65
+            ],
+            [
+              12896.75,
+              13368.7
+            ]
+          ],
+          "energyAfterHold": [
+            84.23,
+            82.35
+          ],
+          "hpAfterHold": [
+            84,
+            76
+          ],
+          "projectiles": {
+            "intervals": 53,
+            "measuredMs": 1760,
+            "fps": 30.11,
+            "p50ms": 33.2,
+            "p95ms": 37.3,
+            "worstMs": 52.3
+          },
+          "heavy": {
+            "intervals": 86,
+            "measuredMs": 3476.6,
+            "fps": 24.74,
+            "p50ms": 33.8,
+            "p95ms": 77.7,
+            "worstMs": 147
+          },
+          "actions": [
+            [
+              1,
+              "projectile",
+              514
+            ],
+            [
+              0,
+              "projectile",
+              515
+            ],
+            [
+              1,
+              "windup",
+              567
+            ],
+            [
+              0,
+              "windup",
+              569
+            ],
+            [
+              1,
+              "heavy",
+              581
+            ],
+            [
+              0,
+              "heavy",
+              585
+            ]
+          ],
+          "uses": [
+            [
+              4,
+              4
+            ],
+            [
+              6,
+              6
+            ]
+          ],
+          "endHP": [
+            54,
+            76
+          ],
+          "callbackProfile": {
+            "callbacks": 734,
+            "rendered": 387,
+            "callbackWaitMs": [
+              0.4,
+              15.9,
+              124.8
+            ],
+            "renderCallbackMs": [
+              7.9,
+              30.3,
+              102.5
+            ],
+            "callbackGapsOver40": 21,
+            "longTasks": 11
+          }
+        }
+      ]
+    },
+    "after38": {
+      "meta": {
+        "test": "after38",
+        "exit": 0,
+        "seconds": 45.67,
+        "cpuAffinity": "0,1",
+        "stealAllPct": 51.7,
+        "stealSetPct": 3.2
+      },
+      "players": [
+        {
+          "seat": 0,
+          "arena": 0,
+          "continuity": {
+            "input": "keyboard",
+            "paired": 10,
+            "gaps": 0,
+            "casts": [
+              {
+                "paired": 2,
+                "onsetMs": 950.76,
+                "releaseMs": 500.21,
+                "gaps": 0
+              },
+              {
+                "paired": 3,
+                "onsetMs": 917.33,
+                "releaseMs": 720.81,
+                "gaps": 0
+              },
+              {
+                "paired": 3,
+                "onsetMs": 917.71,
+                "releaseMs": 911.84,
+                "gaps": 0
+              },
+              {
+                "paired": 2,
+                "onsetMs": 922.88,
+                "releaseMs": 692.31,
+                "gaps": 0
+              }
+            ]
+          },
+          "canvasMin": [
+            472,
+            218
+          ],
+          "canvasMax": [
+            692,
+            319
+          ],
+          "visibilityChanges": 0,
+          "forcedWebGLDiagnostics": 7,
+          "sockets": 1,
+          "closed": 0,
+          "cycleMs": 14068.1,
+          "holdMs": 8937.1,
+          "snapshots": 54,
+          "pairedSnapshots": 10,
+          "clashSnapshots": 10,
+          "paused": 0,
+          "net": {
+            "sent": 158,
+            "sentHeld": 99,
+            "sentHz": 11.23,
+            "receivedHz": 3.84,
+            "ackRange": [
+              16,
+              167
+            ],
+            "sendGapMs": [
+              81.05,
+              134.2,
+              244.29
+            ],
+            "receiveGapMs": [
+              229.13,
+              446.16,
+              476.82
+            ],
+            "receiveOver500ms": 0,
+            "echoedMs": [
+              329.67,
+              522.16,
+              572.23
+            ],
+            "ackStep": [
+              2,
+              6,
+              9
+            ],
+            "serverTickStep": [
+              7,
+              16,
+              22
+            ]
+          },
+          "latestBothJets": {
+            "intervals": 54,
+            "measuredMs": 2043.4,
+            "fps": 26.43,
+            "p50ms": 33.8,
+            "p95ms": 73.5,
+            "worstMs": 77.9
+          },
+          "cycles": {
+            "intervals": 395,
+            "measuredMs": 14014.5,
+            "fps": 28.19,
+            "p50ms": 33.3,
+            "p95ms": 55.5,
+            "worstMs": 153
+          },
+          "hold": {
+            "intervals": 240,
+            "measuredMs": 8806.1,
+            "fps": 27.25,
+            "p50ms": 33.7,
+            "p95ms": 58.5,
+            "worstMs": 153
+          },
+          "bothJets": {
+            "intervals": 30,
+            "measuredMs": 1064.2,
+            "fps": 28.19,
+            "p50ms": 33.2,
+            "p95ms": 73.5,
+            "worstMs": 77.9
+          },
+          "clashing": {
+            "intervals": 30,
+            "measuredMs": 1064.2,
+            "fps": 28.19,
+            "p50ms": 33.2,
+            "p95ms": 73.5,
+            "worstMs": 77.9
+          },
+          "windowsMsFromPress": [
+            [
+              950.76,
+              1145.94
+            ],
+            [
+              5525.73,
+              5968.4
+            ],
+            [
+              9630.31,
+              10094.38
+            ],
+            [
+              13358.48,
+              13582.51
+            ]
+          ],
+          "energyAfterHold": [
+            85.64,
+            85.17
+          ],
+          "hpAfterHold": [
+            84,
+            76
+          ],
+          "projectiles": {
+            "intervals": 41,
+            "measuredMs": 1369.5,
+            "fps": 29.94,
+            "p50ms": 33.3,
+            "p95ms": 37.3,
+            "worstMs": 42.1
+          },
+          "heavy": {
+            "intervals": 86,
+            "measuredMs": 2946.9,
+            "fps": 29.18,
+            "p50ms": 33.1,
+            "p95ms": 45.8,
+            "worstMs": 130.1
+          },
+          "actions": [
+            [
+              0,
+              "projectile",
+              525
+            ],
+            [
+              1,
+              "projectile",
+              525
+            ],
+            [
+              0,
+              "windup",
+              567
+            ],
+            [
+              1,
+              "windup",
+              567
+            ],
+            [
+              1,
+              "heavy",
+              581
+            ],
+            [
+              0,
+              "heavy",
+              583
+            ]
+          ],
+          "uses": [
+            [
+              4,
+              4
+            ],
+            [
+              6,
+              6
+            ]
+          ],
+          "endHP": [
+            54,
+            76
+          ],
+          "callbackProfile": {
+            "callbacks": 701,
+            "rendered": 396,
+            "callbackWaitMs": [
+              2.4,
+              22.5,
+              104.5
+            ],
+            "renderCallbackMs": [
+              10.5,
+              37.5,
+              94.6
+            ],
+            "callbackGapsOver40": 37,
+            "longTasks": 11
+          }
+        },
+        {
+          "seat": 1,
+          "arena": 0,
+          "continuity": {
+            "input": "touch",
+            "paired": 10,
+            "gaps": 0,
+            "casts": [
+              {
+                "paired": 2,
+                "onsetMs": 723.25,
+                "releaseMs": 465.74,
+                "gaps": 0
+              },
+              {
+                "paired": 3,
+                "onsetMs": 681.82,
+                "releaseMs": 493.96,
+                "gaps": 0
+              },
+              {
+                "paired": 3,
+                "onsetMs": 688.52,
+                "releaseMs": 738.96,
+                "gaps": 0
+              },
+              {
+                "paired": 2,
+                "onsetMs": 680.11,
+                "releaseMs": 463.15,
+                "gaps": 0
+              }
+            ]
+          },
+          "canvasMin": [
+            472,
+            218
+          ],
+          "canvasMax": [
+            692,
+            319
+          ],
+          "visibilityChanges": 0,
+          "forcedWebGLDiagnostics": 7,
+          "sockets": 1,
+          "closed": 0,
+          "cycleMs": 14033,
+          "holdMs": 8970.4,
+          "snapshots": 59,
+          "pairedSnapshots": 10,
+          "clashSnapshots": 10,
+          "paused": 0,
+          "net": {
+            "sent": 145,
+            "sentHeld": 87,
+            "sentHz": 10.33,
+            "receivedHz": 4.2,
+            "ackRange": [
+              13,
+              155
+            ],
+            "sendGapMs": [
+              82.3,
+              168.43,
+              321.7
+            ],
+            "receiveGapMs": [
+              224.11,
+              350.3,
+              450.12
+            ],
+            "receiveOver500ms": 0,
+            "echoedMs": [
+              310.48,
+              485,
+              585.19
+            ],
+            "ackStep": [
+              2,
+              6,
+              7
+            ],
+            "serverTickStep": [
+              7,
+              12,
+              15
+            ]
+          },
+          "latestBothJets": {
+            "intervals": 53,
+            "measuredMs": 1976.7,
+            "fps": 26.81,
+            "p50ms": 33.4,
+            "p95ms": 70.4,
+            "worstMs": 152.7
+          },
+          "cycles": {
+            "intervals": 361,
+            "measuredMs": 13935.7,
+            "fps": 25.9,
+            "p50ms": 33.4,
+            "p95ms": 63.7,
+            "worstMs": 272.4
+          },
+          "hold": {
+            "intervals": 208,
+            "measuredMs": 8781.2,
+            "fps": 23.69,
+            "p50ms": 33.6,
+            "p95ms": 109.6,
+            "worstMs": 272.4
+          },
+          "bothJets": {
+            "intervals": 30,
+            "measuredMs": 979.1,
+            "fps": 30.64,
+            "p50ms": 33.4,
+            "p95ms": 42.1,
+            "worstMs": 45.5
+          },
+          "clashing": {
+            "intervals": 30,
+            "measuredMs": 979.1,
+            "fps": 30.64,
+            "p50ms": 33.4,
+            "p95ms": 42.1,
+            "worstMs": 45.5
+          },
+          "windowsMsFromPress": [
+            [
+              723.25,
+              919.96
+            ],
+            [
+              5270.82,
+              5740.1
+            ],
+            [
+              9378.21,
+              9825.02
+            ],
+            [
+              13101.61,
+              13315.99
+            ]
+          ],
+          "energyAfterHold": [
+            87.99,
+            87.52
+          ],
+          "hpAfterHold": [
+            84,
+            76
+          ],
+          "projectiles": {
+            "intervals": 40,
+            "measuredMs": 1337.6,
+            "fps": 29.9,
+            "p50ms": 33.4,
+            "p95ms": 38.5,
+            "worstMs": 40
+          },
+          "heavy": {
+            "intervals": 93,
+            "measuredMs": 3116.6,
+            "fps": 29.84,
+            "p50ms": 33.3,
+            "p95ms": 43,
+            "worstMs": 88.8
+          },
+          "actions": [
+            [
+              0,
+              "projectile",
+              525
+            ],
+            [
+              1,
+              "projectile",
+              525
+            ],
+            [
+              0,
+              "windup",
+              567
+            ],
+            [
+              1,
+              "windup",
+              567
+            ],
+            [
+              1,
+              "heavy",
+              581
+            ],
+            [
+              0,
+              "heavy",
+              583
+            ]
+          ],
+          "uses": [
+            [
+              4,
+              4
+            ],
+            [
+              6,
+              6
+            ]
+          ],
+          "endHP": [
+            54,
+            76
+          ],
+          "callbackProfile": {
+            "callbacks": 632,
+            "rendered": 362,
+            "callbackWaitMs": [
+              1.2,
+              20.9,
+              249.1
+            ],
+            "renderCallbackMs": [
+              11.9,
+              48.9,
+              164.5
+            ],
+            "callbackGapsOver40": 47,
+            "longTasks": 25
+          }
+        }
+      ]
+    },
+    "ring38": {
+      "meta": {
+        "test": "ring38",
+        "exit": 0,
+        "seconds": 49.56,
+        "cpuAffinity": "0,1",
+        "stealAllPct": 31.4,
+        "stealSetPct": 2.0
+      },
+      "players": [
+        {
+          "seat": 0,
+          "arena": 1,
+          "continuity": {
+            "input": "keyboard",
+            "paired": 14,
+            "gaps": 0,
+            "casts": [
+              {
+                "paired": 2,
+                "onsetMs": 909.82,
+                "releaseMs": 914.79,
+                "gaps": 0
+              },
+              {
+                "paired": 3,
+                "onsetMs": 898.06,
+                "releaseMs": 729.65,
+                "gaps": 0
+              },
+              {
+                "paired": 2,
+                "onsetMs": 912.84,
+                "releaseMs": 693.95,
+                "gaps": 0
+              },
+              {
+                "paired": 2,
+                "onsetMs": 923.2,
+                "releaseMs": 701.61,
+                "gaps": 0
+              },
+              {
+                "paired": 3,
+                "onsetMs": 931.18,
+                "releaseMs": 703.06,
+                "gaps": 0
+              },
+              {
+                "paired": 2,
+                "onsetMs": 919.23,
+                "releaseMs": 915.39,
+                "gaps": 0
+              }
+            ]
+          },
+          "canvasMin": [
+            500,
+            231
+          ],
+          "canvasMax": [
+            692,
+            319
+          ],
+          "visibilityChanges": 0,
+          "forcedWebGLDiagnostics": 7,
+          "sockets": 1,
+          "closed": 0,
+          "cycleMs": 21730.8,
+          "holdMs": 11800,
+          "snapshots": 87,
+          "pairedSnapshots": 14,
+          "clashSnapshots": 14,
+          "paused": 0,
+          "net": {
+            "sent": 268,
+            "sentHeld": 144,
+            "sentHz": 12.33,
+            "receivedHz": 4,
+            "ackRange": [
+              16,
+              274
+            ],
+            "sendGapMs": [
+              78.17,
+              100.52,
+              213.19
+            ],
+            "receiveGapMs": [
+              228.64,
+              433.1,
+              461.91
+            ],
+            "receiveOver500ms": 0,
+            "echoedMs": [
+              302.39,
+              520.65,
+              544.77
+            ],
+            "ackStep": [
+              3,
+              9,
+              14
+            ],
+            "serverTickStep": [
+              7,
+              16,
+              24
+            ]
+          },
+          "latestBothJets": {
+            "intervals": 82,
+            "measuredMs": 2802.2,
+            "fps": 29.26,
+            "p50ms": 33.2,
+            "p95ms": 41.7,
+            "worstMs": 130.4
+          },
+          "cycles": {
+            "intervals": 640,
+            "measuredMs": 21570.6,
+            "fps": 29.67,
+            "p50ms": 33.3,
+            "p95ms": 39.8,
+            "worstMs": 143.2
+          },
+          "hold": {
+            "intervals": 341,
+            "measuredMs": 11513.1,
+            "fps": 29.62,
+            "p50ms": 33.3,
+            "p95ms": 41.7,
+            "worstMs": 130.4
+          },
+          "bothJets": {
+            "intervals": 46,
+            "measuredMs": 1514.4,
+            "fps": 30.38,
+            "p50ms": 33.2,
+            "p95ms": 37,
+            "worstMs": 44.3
+          },
+          "clashing": {
+            "intervals": 46,
+            "measuredMs": 1514.4,
+            "fps": 30.38,
+            "p50ms": 33.2,
+            "p95ms": 37,
+            "worstMs": 44.3
+          },
+          "windowsMsFromPress": [
+            [
+              909.82,
+              1163.22
+            ],
+            [
+              6064.96,
+              6513.83
+            ],
+            [
+              9812.64,
+              10030.37
+            ],
+            [
+              13703.9,
+              13934.6
+            ],
+            [
+              17607.18,
+              18052.78
+            ],
+            [
+              21229.63,
+              21448.99
+            ]
+          ],
+          "energyAfterHold": [
+            85.17,
+            84.7
+          ],
+          "hpAfterHold": [
+            76,
+            64
+          ],
+          "projectiles": {
+            "intervals": 40,
+            "measuredMs": 1275.9,
+            "fps": 31.35,
+            "p50ms": 33.2,
+            "p95ms": 44.8,
+            "worstMs": 69.2
+          },
+          "heavy": {
+            "intervals": 82,
+            "measuredMs": 2770.1,
+            "fps": 29.6,
+            "p50ms": 33.4,
+            "p95ms": 38.1,
+            "worstMs": 109.1
+          },
+          "actions": [
+            [
+              0,
+              "projectile",
+              747
+            ],
+            [
+              1,
+              "projectile",
+              747
+            ],
+            [
+              0,
+              "windup",
+              788
+            ],
+            [
+              1,
+              "windup",
+              788
+            ],
+            [
+              1,
+              "heavy",
+              802
+            ],
+            [
+              0,
+              "heavy",
+              804
+            ]
+          ],
+          "uses": [
+            [
+              6,
+              6
+            ],
+            [
+              8,
+              8
+            ]
+          ],
+          "endHP": [
+            46,
+            64
+          ],
+          "callbackProfile": {
+            "callbacks": 1258,
+            "rendered": 641,
+            "callbackWaitMs": [
+              0.4,
+              6.9,
+              96.1
+            ],
+            "renderCallbackMs": [
+              7.1,
+              15.3,
+              121.2
+            ],
+            "callbackGapsOver40": 10,
+            "longTasks": 5
+          }
+        },
+        {
+          "seat": 1,
+          "arena": 1,
+          "continuity": {
+            "input": "touch",
+            "paired": 21,
+            "gaps": 0,
+            "casts": [
+              {
+                "paired": 3,
+                "onsetMs": 675.41,
+                "releaseMs": 667.61,
+                "gaps": 0
+              },
+              {
+                "paired": 3,
+                "onsetMs": 667.31,
+                "releaseMs": 481.43,
+                "gaps": 0
+              },
+              {
+                "paired": 3,
+                "onsetMs": 468.79,
+                "releaseMs": 464.4,
+                "gaps": 0
+              },
+              {
+                "paired": 4,
+                "onsetMs": 482.46,
+                "releaseMs": 458.55,
+                "gaps": 0
+              },
+              {
+                "paired": 4,
+                "onsetMs": 465.92,
+                "releaseMs": 438.23,
+                "gaps": 0
+              },
+              {
+                "paired": 4,
+                "onsetMs": 453.33,
+                "releaseMs": 668.92,
+                "gaps": 0
+              }
+            ]
+          },
+          "canvasMin": [
+            500,
+            231
+          ],
+          "canvasMax": [
+            692,
+            319
+          ],
+          "visibilityChanges": 0,
+          "forcedWebGLDiagnostics": 7,
+          "sockets": 1,
+          "closed": 0,
+          "cycleMs": 21742.3,
+          "holdMs": 11842.9,
+          "snapshots": 95,
+          "pairedSnapshots": 21,
+          "clashSnapshots": 21,
+          "paused": 0,
+          "net": {
+            "sent": 269,
+            "sentHeld": 143,
+            "sentHz": 12.37,
+            "receivedHz": 4.37,
+            "ackRange": [
+              12,
+              279
+            ],
+            "sendGapMs": [
+              78.17,
+              101.91,
+              186.68
+            ],
+            "receiveGapMs": [
+              219.64,
+              317.22,
+              376.14
+            ],
+            "receiveOver500ms": 0,
+            "echoedMs": [
+              287,
+              391.25,
+              454.56
+            ],
+            "ackStep": [
+              3,
+              5,
+              7
+            ],
+            "serverTickStep": [
+              7,
+              11,
+              13
+            ]
+          },
+          "latestBothJets": {
+            "intervals": 130,
+            "measuredMs": 4277.4,
+            "fps": 30.39,
+            "p50ms": 33.3,
+            "p95ms": 39.8,
+            "worstMs": 86
+          },
+          "cycles": {
+            "intervals": 643,
+            "measuredMs": 21703.5,
+            "fps": 29.63,
+            "p50ms": 33.4,
+            "p95ms": 39.3,
+            "worstMs": 158.9
+          },
+          "hold": {
+            "intervals": 346,
+            "measuredMs": 11686.3,
+            "fps": 29.61,
+            "p50ms": 33.3,
+            "p95ms": 39.8,
+            "worstMs": 158.9
+          },
+          "bothJets": {
+            "intervals": 90,
+            "measuredMs": 2952.6,
+            "fps": 30.48,
+            "p50ms": 33.3,
+            "p95ms": 42.6,
+            "worstMs": 86
+          },
+          "clashing": {
+            "intervals": 90,
+            "measuredMs": 2952.6,
+            "fps": 30.48,
+            "p50ms": 33.3,
+            "p95ms": 42.6,
+            "worstMs": 86
+          },
+          "windowsMsFromPress": [
+            [
+              675.41,
+              1114.63
+            ],
+            [
+              5839.61,
+              6265.05
+            ],
+            [
+              9370.69,
+              9816.75
+            ],
+            [
+              13267.76,
+              13892.21
+            ],
+            [
+              17155.92,
+              17807.97
+            ],
+            [
+              20772.43,
+              21413.04
+            ]
+          ],
+          "energyAfterHold": [
+            85.17,
+            84.7
+          ],
+          "hpAfterHold": [
+            76,
+            64
+          ],
+          "projectiles": {
+            "intervals": 40,
+            "measuredMs": 1296.8,
+            "fps": 30.85,
+            "p50ms": 33,
+            "p95ms": 47.7,
+            "worstMs": 67.6
+          },
+          "heavy": {
+            "intervals": 87,
+            "measuredMs": 2939.8,
+            "fps": 29.59,
+            "p50ms": 33.5,
+            "p95ms": 38.9,
+            "worstMs": 105.8
+          },
+          "actions": [
+            [
+              0,
+              "projectile",
+              747
+            ],
+            [
+              1,
+              "projectile",
+              747
+            ],
+            [
+              0,
+              "windup",
+              788
+            ],
+            [
+              1,
+              "windup",
+              788
+            ],
+            [
+              1,
+              "heavy",
+              802
+            ],
+            [
+              0,
+              "heavy",
+              804
+            ]
+          ],
+          "uses": [
+            [
+              6,
+              6
+            ],
+            [
+              8,
+              8
+            ]
+          ],
+          "endHP": [
+            46,
+            64
+          ],
+          "callbackProfile": {
+            "callbacks": 1264,
+            "rendered": 644,
+            "callbackWaitMs": [
+              0.4,
+              6.7,
+              29.7
+            ],
+            "renderCallbackMs": [
+              7.5,
+              18.1,
+              101.9
+            ],
+            "callbackGapsOver40": 13,
+            "longTasks": 6
+          }
+        }
+      ]
+    }
+  },
+  "regressions": {
+    "arena-checks.cjs": [
+      "PASS both local pool and cover layouts, reset after cover destruction and invalid selection fallback",
+      "PASS arena 0 host selection, mismatched guest, reconnect, two rounds, rematch, next-day rival with changed map and public pairing",
+      "PASS arena 1 host selection, mismatched guest, reconnect, two rounds, rematch, next-day rival with changed map and public pairing",
+      "PASS legacy and invalid room selection fallback"
+    ],
+    "burst-checks.cjs": [
+      "PASS 5 pulses, 25 active ticks, 66 recovery ticks, release, stale connection, tap heat, dodge, secondary attack, reload, clash and round reset"
+    ],
+    "checks.cjs": [
+      "PASS combat, input queue, dodge vector, beam width, diving attacks, tall wave, clock and scoring",
+      "PASS high landings, takeoff, firing afloat, banks and directional water entry in both seats",
+      "PASS glancing projectile recoil and sliding fighter contact",
+      "PASS late trade, earlier interrupt, full damage and lethal hit for all spawns"
+    ],
+    "cinematic-checks.cjs": [
+      "PASS 64,800 cosmetic boid updates, finite transforms, arena clearance, separation, renderer ownership, reuse and fallback"
+    ],
+    "cover-order-checks.cjs": [
+      "PASS 16 simultaneous/next-tick Tsunami and Ember cover cases on both maps, both sides, both seats",
+      "PASS bot distinguishes self and rival eruptions at all difficulties"
+    ],
+    "fairness-checks.cjs": [
+      "PASS 32 simultaneous heavy races, instant and delayed database returns, both socket orders, receipt spoofing, stale commands, retries and both releases"
+    ],
+    "hold-checks.cjs": [
+      "PASS coalesced release restored 180 ms before new movement, client timestamps ignored",
+      "PASS no rearm during timeouts, paused and physical holds, rapid release and press on both transports",
+      "PASS 40 simultaneous burst lifetimes over 230–1200 ms input gaps, both seats, both writer orders, WebSocket and HTTP RPC paths, release, stale sequence and disconnect"
+    ],
+    "input-logic-checks.cjs": [
+      "PASS free-aim/takeoff separation, cancelled touch history, radial stick and immediate movement packets"
+    ],
+    "latency-checks.cjs": [
+      "PASS one timer callback per scheduled combat packet 36 37",
+      "PASS virtual stream using extracted browser playStream with 720ms snapshot delay, keypress packet times [ 50, 70, 90 ] moves accepted 3"
+    ],
+    "meter-checks.cjs": [
+      "PASS local render cadence, rolling dual attack intervals, gap exclusion and round reset"
+    ],
+    "observer-checks.cjs": [
+      "PASS simulated observer, 29 frames across lobby/intro/fight, match ID and 4003 revocation"
+    ],
+    "pipeline-checks.cjs": [
+      "PASS 24 simultaneous heavy taps with 150–450 ms delayed replies, both orders and rival cache paths, equal windup tick and both releases",
+      "PASS both seats, press and release admitted while previous write waits, one mailbox update per edge and no duplicate use"
+    ],
+    "pressure-checks.cjs": [],
+    "result-checks.cjs": [
+      "PASS switched rematch selection after reload for both seats, normal win plus forfeit and repeated result snapshots",
+      "PASS guest forfeit victory, disconnect, simultaneous timeout and no extra credit after KO",
+      "PASS isolated client reducer with SQLite snapshots, three reloads one win, intro cancellation, restored selection & queued commands"
+    ],
+    "rooms-checks.cjs": [
+      "PASS private invite reuse and stale seat rejection, 8 rematches with reselection, series, read-only revocable observer, next-day pairing and public queue timeout"
+    ],
+    "service-checks.cjs": [
+      "PASS out-of-order mailbox commands preserve newer casts and terminal leave",
+      "PASS simultaneous heavy taps produce two windups on the same tick and both releases",
+      "PASS immediate tap inbox, one-query steady updates, CAS, delayed cues, expiry, replay, token isolation and leave",
+      "PASS 700 ms confirmed hold, silent peer and hard timeout",
+      "PASS one-way outage, receipt recovery, abandoned matchmaking, intro cancellation, ordered retries and dodge direction",
+      "PASS lobby, public queue, selection, intro skip, pause, reconnect, held release, Water Gun replay, forfeit and simultaneous disconnect",
+      "PASS 6 consecutive matches in one room, 12 rounds and 2311 simulated ticks"
+    ],
+    "stream-checks.cjs": [
+      "PASS 360 ticks both seat orders, five paid pulses, 25 active ticks, 66 recovery ticks, held lock, tap spam, energy, release, repress and dodge"
+    ],
+    "upgrade-checks.cjs": [
+      "PASS fallback while opening, backoff after failure, successful upgrade, stale replies and socket close"
+    ],
+    "volley-checks.cjs": [
+      "PASS stationary quick shots and five independent pattern resets"
+    ],
+    "balance.cjs": [
+      "PASS 726 seeded matches 774 rounds 185597 simulation ticks",
+      "PASS 4 time decisions and a KO after 9069 simulation ticks"
+    ],
+    "input": [
+      "PASS paused camera keys stay local and attacks stay locked ",
+      "PASS camera reset after pause ",
+      "PASS Shift plus 2 0",
+      "PASS 2 released while dodging ",
+      "PASS blur drops beam and pointer ownership ",
+      "PASS no old held attack in new round 0",
+      "PASS opponent model stays in scene on dive ",
+      "PASS Water Gun creates projectile and starts cooldown ",
+      "PASS cooldown blocks duplicate tap ",
+      "PASS Water Gun hits ",
+      "PASS Aquoro cannot fly or dive on land ",
+      "PASS dive in water ",
+      "PASS underwater dodge ",
+      "PASS resurface ",
+      "PASS three concurrent touches ",
+      "PASS pointer cancel releases all ",
+      "PASS double tap takeoff ",
+      "PASS space lands ",
+      "PASS repeated free aim taps preserve flight state ",
+      "PASS quick cut heavy all cast [",
+      "PASS dodge records direction before release ",
+      "PASS Water Gun from underwater ",
+      "PASS 568 x 320 control fit []",
+      "PASS 640 x 360 control fit []",
+      "PASS 844 x 390 control fit []",
+      "PASS 932 x 430 control fit []",
+      "PASS 390 x 844 control fit []",
+      "PASS 320 x 568 control fit []",
+      "PASS 1024 x 768 control fit []",
+      "PASS 1366 x 768 control fit []"
+    ],
+    "hold-input": [
+      "PASS keyboard hold survives 2 s snapshot silence, movement and queued taps cleared",
+      "PASS a single touch release never queues a duplicate attack",
+      "PASS touchscreen hold survives socket closure, drag outside button and release",
+      "PASS HTTP failure preserves remaining touch after keyboard release",
+      "PASS server pause gates held attack until rival returns",
+      "PASS no ghost attack after offline touchEnd",
+      "PASS no ghost attack after offline touchCancel",
+      "PASS no ghost attack after offline blur",
+      "PASS no ghost attack after offline keyup",
+      "PASS keyboard focus loss clears physical hold",
+      "PASS 25 continuous ticks, no automatic restart in 360 ticks, release and re-press"
+    ],
+    "camera": [
+      "PASS 55 duel and 55 full-map layouts, 750 moving camera samples, both seats, 96 rim points, portraits, movement, manual aim, orbit, tilt, wheel, pinch and Fast 3D to WebGL gesture handoff"
+    ],
+    "regression": [
+      "PASS visible steam, quench, KO, intro, body aim, predicted gap and crossing {\"intro\":[[4800,0,-0.07799822563949815,1.3081674605023643,5,-2.4,true],[4600,0.2,-0.4760515302931694,1.482326157709765,2.759183673469388,-2.4,true],[4400,0.4,0.08570245047364308,1.5386"
+    ],
+    "motion": [
+      "PASS 0 cutcancel 4.7",
+      "PASS 0 interrupt 4.7",
+      "PASS 0 cut 4.7",
+      "PASS 0 water 4.7",
+      "PASS 0 water 13.6",
+      "PASS 0 cancel 13.6",
+      "PASS 0 beamrelease 4.7",
+      "PASS 0 beam 4.7",
+      "PASS 0 heavy 9",
+      "PASS 0 beamclash 4.7",
+      "PASS 0 beamclash 10.5",
+      "PASS 0 water2 24",
+      "PASS 1 cutcancel 4.7",
+      "PASS 1 interrupt 4.7",
+      "PASS 1 cut 4.7",
+      "PASS 1 water 4.7",
+      "PASS 1 water 13.6",
+      "PASS 1 cancel 13.6",
+      "PASS 1 beamrelease 4.7",
+      "PASS 1 beam 4.7",
+      "PASS 1 heavy 9",
+      "PASS 1 beamclash 4.7",
+      "PASS 1 beamclash 10.5",
+      "PASS 1 water2 24",
+      "PASS 24 scenarios 316 animation samples"
+    ],
+    "terrain": [
+      "PASS both maps, return to forest, two visible underwater Aquoros and correct reflection geometry"
+    ],
+    "rig": [
+      "PASS {",
+      "PASS {"
+    ],
+    "victory": [
+      "PASS winning name and creature, same-element poses, preserved wear, draw, cancellation, solo and online controls"
+    ],
+    "packet-motion": [
+      "PASS projection, delayed and duplicate packets, bounded wave, collision, cover, health and interrupted windups"
+    ],
+    "tint": [
+      [
+        "(index)",
+        "name",
+        "t",
+        "calls",
+        "full",
+        "triangles",
+        "raw",
+        "mists",
+        "lights",
+        "changed",
+        "maxDiff",
+        "pixelCount",
+        "glError",
+        "newGroups"
+      ],
+      [
+        "0",
+        "clash",
+        "2",
+        "44",
+        "87",
+        "42258",
+        "42258",
+        "7",
+        "50",
+        "0",
+        "0",
+        "329160",
+        "0",
+        "0"
+      ],
+      [
+        "1",
+        "clash",
+        "11",
+        "44",
+        "87",
+        "42258",
+        "42258",
+        "7",
+        "50",
+        "1",
+        "119",
+        "329160",
+        "0",
+        "0"
+      ],
+      [
+        "2",
+        "clash",
+        "20",
+        "44",
+        "87",
+        "42258",
+        "42258",
+        "7",
+        "50",
+        "0",
+        "0",
+        "329160",
+        "0",
+        "0"
+      ],
+      [
+        "3",
+        "heavy",
+        "12",
+        "39",
+        "44",
+        "41478",
+        "41478",
+        "0",
+        "13",
+        "0",
+        "0",
+        "329160",
+        "0",
+        "0"
+      ],
+      [
+        "4",
+        "heavy",
+        "18",
+        "54",
+        "84",
+        "42660",
+        "42660",
+        "7",
+        "33",
+        "0",
+        "1",
+        "329160",
+        "0",
+        "0"
+      ],
+      [
+        "5",
+        "heavy",
+        "24",
+        "55",
+        "85",
+        "42924",
+        "42924",
+        "7",
+        "33",
+        "0",
+        "0",
+        "329160",
+        "0",
+        "0"
+      ],
+      [
+        "6",
+        "volcano",
+        "12",
+        "39",
+        "44",
+        "40734",
+        "40734",
+        "0",
+        "12",
+        "0",
+        "0",
+        "329160",
+        "0",
+        "0"
+      ],
+      [
+        "7",
+        "volcano",
+        "18",
+        "49",
+        "176",
+        "48678",
+        "48678",
+        "0",
+        "140",
+        "2",
+        "168",
+        "329160",
+        "0",
+        "0"
+      ],
+      [
+        "8",
+        "volcano",
+        "24",
+        "50",
+        "177",
+        "49452",
+        "49452",
+        "0",
+        "140",
+        "0",
+        "1",
+        "329160",
+        "0",
+        "0"
+      ]
+    ],
+    "mist": [
+      "{ behind: 0, front: 125029, width: 692, height: 319 }"
+    ],
+    "batch": [
+      [
+        "(index)",
+        "picks",
+        "hp",
+        "joints",
+        "calls",
+        "before",
+        "triangles",
+        "unpacked",
+        "changed",
+        "maxDiff",
+        "pixelCount",
+        "glError"
+      ],
+      [
+        "0",
+        "0,1",
+        "19",
+        "32,22",
+        "44",
+        "111",
+        "42430",
+        "42430",
+        "0",
+        "0",
+        "329160",
+        "0"
+      ],
+      [
+        "1",
+        "0,1",
+        "100",
+        "32,22",
+        "44",
+        "96",
+        "42258",
+        "42258",
+        "1",
+        "136",
+        "329160",
+        "0"
+      ],
+      [
+        "2",
+        "1,0",
+        "19",
+        "22,32",
+        "44",
+        "111",
+        "42430",
+        "42430",
+        "1",
+        "211",
+        "329160",
+        "0"
+      ],
+      [
+        "3",
+        "1,0",
+        "100",
+        "22,32",
+        "44",
+        "96",
+        "42258",
+        "42258",
+        "1",
+        "158",
+        "329160",
+        "0"
+      ],
+      [
+        "4",
+        "1,1",
+        "19",
+        "22,22",
+        "41",
+        "99",
+        "43366",
+        "43366",
+        "1",
+        "65",
+        "329160",
+        "0"
+      ],
+      [
+        "5",
+        "1,1",
+        "100",
+        "22,22",
+        "41",
+        "83",
+        "43190",
+        "43190",
+        "0",
+        "0",
+        "329160",
+        "0"
+      ],
+      [
+        "6",
+        "0,0",
+        "19",
+        "32,32",
+        "45",
+        "121",
+        "43856",
+        "43856",
+        "1",
+        "3",
+        "329160",
+        "0"
+      ],
+      [
+        "7",
+        "0,0",
+        "100",
+        "32,32",
+        "45",
+        "107",
+        "43688",
+        "43688",
+        "0",
+        "0",
+        "329160",
+        "0"
+      ]
+    ],
+    "heavy": [
+      [
+        "(index)",
+        "name",
+        "t",
+        "calls",
+        "triangles",
+        "points",
+        "compile",
+        "link",
+        "fx",
+        "both",
+        "clash"
+      ],
+      [
+        "0",
+        "menu",
+        "0",
+        "25",
+        "38918",
+        "550",
+        "44",
+        "22",
+        "0",
+        "false",
+        "false"
+      ],
+      [
+        "1",
+        "fight",
+        "0",
+        "34",
+        "40282",
+        "550",
+        "0",
+        "0",
+        "20",
+        "false",
+        "false"
+      ],
+      [
+        "2",
+        "attacks",
+        "1",
+        "39",
+        "41478",
+        "550",
+        "0",
+        "0",
+        "29",
+        "false",
+        "false"
+      ],
+      [
+        "3",
+        "attacks",
+        "6",
+        "39",
+        "41478",
+        "550",
+        "0",
+        "0",
+        "29",
+        "false",
+        "false"
+      ],
+      [
+        "4",
+        "attacks",
+        "12",
+        "39",
+        "41478",
+        "550",
+        "0",
+        "0",
+        "29",
+        "false",
+        "false"
+      ],
+      [
+        "5",
+        "attacks",
+        "15",
+        "47",
+        "42230",
+        "550",
+        "0",
+        "0",
+        "55",
+        "false",
+        "false"
+      ],
+      [
+        "6",
+        "attacks",
+        "16",
+        "47",
+        "42230",
+        "550",
+        "0",
+        "0",
+        "55",
+        "false",
+        "false"
+      ],
+      [
+        "7",
+        "attacks",
+        "17",
+        "54",
+        "42660",
+        "550",
+        "0",
+        "0",
+        "59",
+        "false",
+        "false"
+      ],
+      [
+        "8",
+        "attacks",
+        "18",
+        "54",
+        "42660",
+        "550",
+        "0",
+        "0",
+        "59",
+        "false",
+        "false"
+      ],
+      [
+        "9",
+        "attacks",
+        "20",
+        "54",
+        "42660",
+        "550",
+        "0",
+        "0",
+        "59",
+        "false",
+        "false"
+      ],
+      [
+        "10",
+        "attacks",
+        "24",
+        "55",
+        "42852",
+        "550",
+        "0",
+        "0",
+        "61",
+        "false",
+        "false"
+      ],
+      [
+        "11",
+        "attacks",
+        "27",
+        "49",
+        "42690",
+        "550",
+        "0",
+        "0",
+        "46",
+        "false",
+        "false"
+      ],
+      [
+        "12",
+        "attacks",
+        "30",
+        "49",
+        "42582",
+        "550",
+        "0",
+        "0",
+        "46",
+        "false",
+        "false"
+      ],
+      [
+        "13",
+        "attacks",
+        "34",
+        "50",
+        "43212",
+        "550",
+        "0",
+        "0",
+        "46",
+        "false",
+        "false"
+      ],
+      [
+        "14",
+        "attacks",
+        "39",
+        "50",
+        "43104",
+        "550",
+        "0",
+        "0",
+        "46",
+        "false",
+        "false"
+      ],
+      [
+        "15",
+        "attacks",
+        "40",
+        "52",
+        "43810",
+        "550",
+        "0",
+        "0",
+        "69",
+        "false",
+        "false"
+      ],
+      [
+        "16",
+        "attacks",
+        "43",
+        "52",
+        "43774",
+        "550",
+        "0",
+        "0",
+        "69",
+        "false",
+        "false"
+      ],
+      [
+        "17",
+        "attacks",
+        "48",
+        "50",
+        "43074",
+        "550",
+        "0",
+        "0",
+        "56",
+        "false",
+        "false"
+      ],
+      [
+        "18",
+        "attacks",
+        "51",
+        "50",
+        "42790",
+        "550",
+        "0",
+        "0",
+        "49",
+        "false",
+        "false"
+      ],
+      [
+        "19",
+        "attacks",
+        "57",
+        "46",
+        "42590",
+        "550",
+        "0",
+        "0",
+        "43",
+        "false",
+        "false"
+      ]
+    ],
+    "clash": [
+      [
+        "(index)",
+        "name",
+        "t",
+        "calls",
+        "triangles",
+        "points",
+        "compile",
+        "link",
+        "fx",
+        "both",
+        "clash"
+      ],
+      [
+        "0",
+        "menu",
+        "0",
+        "25",
+        "38918",
+        "550",
+        "44",
+        "22",
+        "0",
+        "false",
+        "false"
+      ],
+      [
+        "1",
+        "fight",
+        "0",
+        "34",
+        "40282",
+        "550",
+        "0",
+        "0",
+        "20",
+        "false",
+        "false"
+      ],
+      [
+        "2",
+        "start",
+        "1",
+        "44",
+        "42258",
+        "550",
+        "0",
+        "0",
+        "73",
+        "true",
+        "true"
+      ],
+      [
+        "3",
+        "start",
+        "2",
+        "44",
+        "42258",
+        "550",
+        "0",
+        "0",
+        "73",
+        "true",
+        "true"
+      ],
+      [
+        "4",
+        "start",
+        "3",
+        "44",
+        "42258",
+        "550",
+        "0",
+        "0",
+        "73",
+        "true",
+        "true"
+      ],
+      [
+        "5",
+        "start",
+        "4",
+        "44",
+        "42258",
+        "550",
+        "0",
+        "0",
+        "73",
+        "true",
+        "true"
+      ],
+      [
+        "6",
+        "start",
+        "5",
+        "44",
+        "42258",
+        "550",
+        "0",
+        "0",
+        "73",
+        "true",
+        "true"
+      ],
+      [
+        "7",
+        "start",
+        "6",
+        "44",
+        "42258",
+        "550",
+        "0",
+        "0",
+        "73",
+        "true",
+        "true"
+      ],
+      [
+        "8",
+        "start",
+        "7",
+        "44",
+        "42258",
+        "550",
+        "0",
+        "0",
+        "73",
+        "true",
+        "true"
+      ],
+      [
+        "9",
+        "moving",
+        "8",
+        "44",
+        "42258",
+        "550",
+        "0",
+        "0",
+        "73",
+        "true",
+        "true"
+      ],
+      [
+        "10",
+        "moving",
+        "9",
+        "44",
+        "42258",
+        "550",
+        "0",
+        "0",
+        "73",
+        "true",
+        "true"
+      ],
+      [
+        "11",
+        "moving",
+        "10",
+        "44",
+        "42258",
+        "550",
+        "0",
+        "0",
+        "73",
+        "true",
+        "true"
+      ],
+      [
+        "12",
+        "moving",
+        "11",
+        "46",
+        "42258",
+        "550",
+        "0",
+        "0",
+        "73",
+        "true",
+        "true"
+      ],
+      [
+        "13",
+        "moving",
+        "12",
+        "47",
+        "42258",
+        "550",
+        "0",
+        "0",
+        "73",
+        "true",
+        "true"
+      ]
+    ],
+    "cadence": [
+      "{ measured: [ 90, 90, 90 ], resize: 1, clears: 0, black: 0 }"
+    ],
+    "pacing": [
+      "PASS independent animation timing through a packet gap, jitter, silence cap, pause and new round",
+      "PASS resolution hysteresis, gesture safety, auto fallback and manual override {",
+      "PASS early dual-cast adjustment without repeated resizes { start: 1, before: 1, early: 0.85, end: 0.85 }",
+      "PASS clash batching and restoration {"
+    ],
+    "mobile-fill": [
+      [
+        "(index)",
+        "name",
+        "t",
+        "calls",
+        "full",
+        "triangles",
+        "raw",
+        "footprintPct",
+        "clipped",
+        "changed",
+        "maxDiff",
+        "pixelCount",
+        "glError",
+        "newGroups"
+      ],
+      [
+        "0",
+        "clash",
+        "2",
+        "44",
+        "44",
+        "42258",
+        "42258",
+        "28.1",
+        "0",
+        "0",
+        "2",
+        "329160",
+        "0",
+        "0"
+      ],
+      [
+        "1",
+        "clash",
+        "11",
+        "44",
+        "44",
+        "42258",
+        "42258",
+        "27.1",
+        "0",
+        "0",
+        "2",
+        "329160",
+        "0",
+        "0"
+      ],
+      [
+        "2",
+        "clash",
+        "20",
+        "44",
+        "44",
+        "42258",
+        "42258",
+        "28.5",
+        "0",
+        "0",
+        "1",
+        "329160",
+        "0",
+        "0"
+      ],
+      [
+        "3",
+        "heavy",
+        "12",
+        "39",
+        "39",
+        "41478",
+        "41478",
+        "26.7",
+        "0",
+        "0",
+        "2",
+        "329160",
+        "0",
+        "0"
+      ],
+      [
+        "4",
+        "heavy",
+        "18",
+        "54",
+        "54",
+        "42660",
+        "42660",
+        "25.3",
+        "0",
+        "0",
+        "2",
+        "329160",
+        "0",
+        "0"
+      ],
+      [
+        "5",
+        "heavy",
+        "24",
+        "55",
+        "55",
+        "42924",
+        "42924",
+        "27.9",
+        "0",
+        "0",
+        "1",
+        "329160",
+        "0",
+        "0"
+      ],
+      [
+        "6",
+        "volcano",
+        "12",
+        "39",
+        "39",
+        "40734",
+        "40734",
+        "34.6",
+        "0",
+        "0",
+        "2",
+        "329160",
+        "0",
+        "0"
+      ],
+      [
+        "7",
+        "volcano",
+        "18",
+        "49",
+        "78",
+        "48678",
+        "48678",
+        "29.1",
+        "0",
+        "0",
+        "2",
+        "329160",
+        "0",
+        "0"
+      ],
+      [
+        "8",
+        "volcano",
+        "24",
+        "50",
+        "79",
+        "49452",
+        "49452",
+        "32.3",
+        "0",
+        "1",
+        "143",
+        "329160",
+        "0",
+        "0"
+      ]
+    ],
+    "shoreline": [
+      "{ frames: 216, obscured: 0, partial: 0, centerDeep: 24 }",
+      "Additional views including roll, burst, slash and windup 3168 worst hidden fraction 0.06086956521739131"
+    ],
+    "shore-pixels.mjs": [
+      "Minimum shoreline / center ratio 0.8415246248312059 marker overlaps 0"
+    ],
+    "online": [
+      "PASS WS fight started on both clients",
+      "PASS independent view mode",
+      "PASS independent aim",
+      "PASS flight",
+      "PASS server resumed after rejoin",
+      "PASS stream",
+      "PASS release",
+      "PASS burst knockout round 1",
+      "PASS round 2 starts",
+      "PASS burst knockout round 2",
+      "PASS rematch",
+      "PASS public matchmaking",
+      "PASS both chose Aquoro",
+      "PASS Water Gun on both clients",
+      "PASS both see swimming",
+      "PASS both see dive",
+      "PASS dive dodge",
+      "PASS both see resurfacing",
+      "PASS socket close and automatic reconnection",
+      "PASS one-way loss paused and recovered",
+      "PASS damage after reconnect"
+    ]
+  },
+  "oldPipeline": [
+    {
+      "seat": 0,
+      "lag": 150,
+      "first": true,
+      "cached": false,
+      "cost": 0,
+      "started": [
+        7,
+        4
+      ],
+      "fired": [
+        23,
+        18
+      ]
+    },
+    {
+      "seat": 0,
+      "lag": 150,
+      "first": true,
+      "cached": true,
+      "cost": 0,
+      "started": [
+        7,
+        4
+      ],
+      "fired": [
+        23,
+        18
+      ]
+    },
+    {
+      "seat": 0,
+      "lag": 150,
+      "first": false,
+      "cached": false,
+      "cost": 0,
+      "started": [
+        7,
+        4
+      ],
+      "fired": [
+        23,
+        18
+      ]
+    },
+    {
+      "seat": 0,
+      "lag": 150,
+      "first": false,
+      "cached": true,
+      "cost": 0,
+      "started": [
+        7,
+        4
+      ],
+      "fired": [
+        23,
+        18
+      ]
+    },
+    {
+      "seat": 1,
+      "lag": 150,
+      "first": true,
+      "cached": false,
+      "cost": 0,
+      "started": [
+        4,
+        7
+      ],
+      "fired": [
+        20,
+        21
+      ]
+    },
+    {
+      "seat": 1,
+      "lag": 150,
+      "first": true,
+      "cached": true,
+      "cost": 0,
+      "started": [
+        4,
+        7
+      ],
+      "fired": [
+        20,
+        21
+      ]
+    },
+    {
+      "seat": 1,
+      "lag": 150,
+      "first": false,
+      "cached": false,
+      "cost": 0,
+      "started": [
+        4,
+        7
+      ],
+      "fired": [
+        20,
+        21
+      ]
+    },
+    {
+      "seat": 1,
+      "lag": 150,
+      "first": false,
+      "cached": true,
+      "cost": 0,
+      "started": [
+        4,
+        7
+      ],
+      "fired": [
+        20,
+        21
+      ]
+    },
+    {
+      "seat": 0,
+      "lag": 300,
+      "first": true,
+      "cached": false,
+      "cost": 0,
+      "started": [
+        12,
+        4
+      ],
+      "fired": [
+        28,
+        18
+      ]
+    },
+    {
+      "seat": 0,
+      "lag": 300,
+      "first": true,
+      "cached": true,
+      "cost": 0,
+      "started": [
+        12,
+        4
+      ],
+      "fired": [
+        28,
+        18
+      ]
+    },
+    {
+      "seat": 0,
+      "lag": 300,
+      "first": false,
+      "cached": false,
+      "cost": 0,
+      "started": [
+        12,
+        4
+      ],
+      "fired": [
+        28,
+        18
+      ]
+    },
+    {
+      "seat": 0,
+      "lag": 300,
+      "first": false,
+      "cached": true,
+      "cost": 0,
+      "started": [
+        12,
+        4
+      ],
+      "fired": [
+        28,
+        18
+      ]
+    },
+    {
+      "seat": 1,
+      "lag": 300,
+      "first": true,
+      "cached": false,
+      "cost": 0,
+      "started": [
+        4,
+        12
+      ],
+      "fired": [
+        20,
+        null
+      ]
+    },
+    {
+      "seat": 1,
+      "lag": 300,
+      "first": true,
+      "cached": true,
+      "cost": 0,
+      "started": [
+        4,
+        12
+      ],
+      "fired": [
+        20,
+        null
+      ]
+    },
+    {
+      "seat": 1,
+      "lag": 300,
+      "first": false,
+      "cached": false,
+      "cost": 0,
+      "started": [
+        4,
+        12
+      ],
+      "fired": [
+        20,
+        null
+      ]
+    },
+    {
+      "seat": 1,
+      "lag": 300,
+      "first": false,
+      "cached": true,
+      "cost": 0,
+      "started": [
+        4,
+        12
+      ],
+      "fired": [
+        20,
+        null
+      ]
+    },
+    {
+      "seat": 0,
+      "lag": 450,
+      "first": true,
+      "cached": false,
+      "cost": 0,
+      "started": [
+        16,
+        4
+      ],
+      "fired": [
+        32,
+        18
+      ]
+    },
+    {
+      "seat": 0,
+      "lag": 450,
+      "first": true,
+      "cached": true,
+      "cost": 0,
+      "started": [
+        16,
+        4
+      ],
+      "fired": [
+        null,
+        18
+      ]
+    },
+    {
+      "seat": 0,
+      "lag": 450,
+      "first": false,
+      "cached": false,
+      "cost": 0,
+      "started": [
+        16,
+        4
+      ],
+      "fired": [
+        32,
+        18
+      ]
+    },
+    {
+      "seat": 0,
+      "lag": 450,
+      "first": false,
+      "cached": true,
+      "cost": 0,
+      "started": [
+        16,
+        4
+      ],
+      "fired": [
+        32,
+        18
+      ]
+    },
+    {
+      "seat": 1,
+      "lag": 450,
+      "first": true,
+      "cached": false,
+      "cost": 0,
+      "started": [
+        4,
+        16
+      ],
+      "fired": [
+        20,
+        null
+      ]
+    },
+    {
+      "seat": 1,
+      "lag": 450,
+      "first": true,
+      "cached": true,
+      "cost": 0,
+      "started": [
+        4,
+        16
+      ],
+      "fired": [
+        20,
+        null
+      ]
+    },
+    {
+      "seat": 1,
+      "lag": 450,
+      "first": false,
+      "cached": false,
+      "cost": 0,
+      "started": [
+        4,
+        16
+      ],
+      "fired": [
+        20,
+        null
+      ]
+    },
+    {
+      "seat": 1,
+      "lag": 450,
+      "first": false,
+      "cached": true,
+      "cost": 0,
+      "started": [
+        4,
+        16
+      ],
+      "fired": [
+        20,
+        null
+      ]
+    }
+  ],
+  "oldMotion": {
+    "quick": [
+      [
+        -10.906,
+        -10.094,
+        -10.094,
+        -10.094,
+        -10.094,
+        -10.094,
+        -10.094,
+        -7.505,
+        -7.505,
+        -1.841
+      ],
+      [
+        -10.95,
+        -9.983,
+        -9.983,
+        -9.983,
+        -9.983,
+        -9.983,
+        -9.983,
+        -6.894,
+        -6.894,
+        -0.091
+      ]
+    ],
+    "wind": [
+      [
+        0.31,
+        0.31,
+        0.31,
+        0.31,
+        0.31,
+        0.31,
+        0.31
+      ],
+      [
+        0.31,
+        0.31,
+        0.31,
+        0.31,
+        0.31,
+        0.31,
+        0.31
+      ]
+    ],
+    "interrupted": [
+      {
+        "notice": "Volcanic Hit",
+        "wind": 0,
+        "cd": 112
+      },
+      {
+        "notice": "Tsunami",
+        "wind": 0,
+        "cd": 112
+      }
+    ],
+    "wave": [
+      -11.817,
+      -11.817,
+      -11.817,
+      -11.817,
+      -11.817,
+      -11.817,
+      -11.817,
+      -11.817,
+      -11.817,
+      -11.817
+    ],
+    "collision": [
+      -2.908,
+      -2.097,
+      -2.097,
+      -2.097,
+      -2.097,
+      -2.097,
+      -2.097,
+      -2.097,
+      -2.097,
+      -2.097
+    ],
+    "paused": [
+      -11.817,
+      -11.817
+    ],
+    "cover": [
+      -2.907,
+      -2.095,
+      -2.095,
+      -2.095,
+      -2.095,
+      -2.095,
+      -2.095,
+      -2.095,
+      -2.095,
+      -2.095
+    ],
+    "target": [
+      -2.907,
+      -2.095,
+      -2.095,
+      -2.095,
+      -2.095,
+      -2.095,
+      -2.095,
+      -2.095,
+      -2.095,
+      -2.095,
+      -2.095,
+      -2.095
+    ],
+    "after": null,
+    "hp": 88,
+    "sound": {
+      "calls": 6,
+      "heat": [
+        3,
+        3
+      ],
+      "repeat": 6
+    }
+  },
+  "newMotion": {
+    "quick": [
+      [
+        -10.906,
+        -10.043,
+        -9.18,
+        -8.317,
+        -7.454,
+        -6.591,
+        -5.728,
+        -5.728,
+        -5.728,
+        -2.8
+      ],
+      [
+        -10.95,
+        -9.921,
+        -8.891,
+        -7.862,
+        -6.832,
+        -5.803,
+        -4.74,
+        -4.74,
+        -4.74,
+        -1.2
+      ]
+    ],
+    "wind": [
+      [
+        0.344,
+        0.379,
+        0.413,
+        0.447,
+        0.482,
+        0.516,
+        0.551
+      ],
+      [
+        0.349,
+        0.389,
+        0.428,
+        0.467,
+        0.506,
+        0.546,
+        0.585
+      ]
+    ],
+    "interrupted": [
+      {
+        "notice": "Interrupted",
+        "wind": 0,
+        "cd": 112
+      },
+      {
+        "notice": "Interrupted",
+        "wind": 0,
+        "cd": 112
+      }
+    ],
+    "wave": [
+      -12.39,
+      -11.78,
+      -11.17,
+      -10.56,
+      -9.95,
+      -9.34,
+      -8.73,
+      -8.12,
+      -8.12,
+      -8.12
+    ],
+    "collision": [
+      -2.908,
+      -2.045,
+      -1.181,
+      -0.318,
+      -0.318,
+      -0.318,
+      -0.318,
+      -0.318,
+      -0.318,
+      -0.318
+    ],
+    "paused": [
+      -8.12,
+      -8.12
+    ],
+    "cover": [
+      -2.907,
+      -2.043,
+      -1.18,
+      -1.18,
+      -1.18,
+      -1.18,
+      -1.18,
+      -1.18,
+      -1.18,
+      -1.18
+    ],
+    "target": [
+      -2.907,
+      -2.043,
+      -1.18,
+      -0.317,
+      0.546,
+      1.409,
+      2.272,
+      3.16,
+      3.16,
+      3.16,
+      3.16,
+      3.16
+    ],
+    "after": null,
+    "hp": 88,
+    "sound": {
+      "calls": 2,
+      "heat": [
+        3,
+        3
+      ],
+      "repeat": 2
+    }
+  },
+  "testRuns": [
+    {
+      "suite": "arena-checks.cjs",
+      "exit": 0
+    },
+    {
+      "suite": "burst-checks.cjs",
+      "exit": 0
+    },
+    {
+      "suite": "checks.cjs",
+      "exit": 0
+    },
+    {
+      "suite": "cinematic-checks.cjs",
+      "exit": 0
+    },
+    {
+      "suite": "cover-order-checks.cjs",
+      "exit": 0
+    },
+    {
+      "suite": "fairness-checks.cjs",
+      "exit": 0
+    },
+    {
+      "suite": "hold-checks.cjs",
+      "exit": 0
+    },
+    {
+      "suite": "input-logic-checks.cjs",
+      "exit": 0
+    },
+    {
+      "suite": "latency-checks.cjs",
+      "exit": 0
+    },
+    {
+      "suite": "meter-checks.cjs",
+      "exit": 0
+    },
+    {
+      "suite": "observer-checks.cjs",
+      "exit": 0
+    },
+    {
+      "suite": "pipeline-checks.cjs",
+      "exit": 0
+    },
+    {
+      "suite": "pressure-checks.cjs",
+      "exit": 0
+    },
+    {
+      "suite": "result-checks.cjs",
+      "exit": 0
+    },
+    {
+      "suite": "rooms-checks.cjs",
+      "exit": 0
+    },
+    {
+      "suite": "service-checks.cjs",
+      "exit": 0
+    },
+    {
+      "suite": "stream-checks.cjs",
+      "exit": 0
+    },
+    {
+      "suite": "upgrade-checks.cjs",
+      "exit": 0
+    },
+    {
+      "suite": "volley-checks.cjs",
+      "exit": 0
+    },
+    {
+      "suite": "balance.cjs",
+      "exit": 0
+    },
+    {
+      "suite": "latency-checks.cjs",
+      "exit": 0
+    },
+    {
+      "suite": "input",
+      "exit": 0
+    },
+    {
+      "suite": "hold-input",
+      "exit": 1
+    },
+    {
+      "suite": "camera",
+      "exit": 0
+    },
+    {
+      "suite": "regression",
+      "exit": 0
+    },
+    {
+      "suite": "motion",
+      "exit": 1
+    },
+    {
+      "suite": "terrain",
+      "exit": 0
+    },
+    {
+      "suite": "rig",
+      "exit": 0
+    },
+    {
+      "suite": "victory",
+      "exit": 0
+    },
+    {
+      "suite": "packet-motion",
+      "exit": 0
+    },
+    {
+      "suite": "hold-input",
+      "exit": 0
+    },
+    {
+      "suite": "motion",
+      "exit": 0
+    },
+    {
+      "suite": "tint",
+      "exit": 0
+    },
+    {
+      "suite": "mist",
+      "exit": 0
+    },
+    {
+      "suite": "batch",
+      "exit": 0
+    },
+    {
+      "suite": "heavy",
+      "exit": 0
+    },
+    {
+      "suite": "clash",
+      "exit": 0
+    },
+    {
+      "suite": "cadence",
+      "exit": 0
+    },
+    {
+      "suite": "pacing",
+      "exit": 0
+    },
+    {
+      "suite": "mobile-fill",
+      "exit": 0
+    },
+    {
+      "suite": "shoreline",
+      "exit": 0
+    },
+    {
+      "suite": "shore-pixels.mjs",
+      "exit": 0
+    },
+    {
+      "suite": "online",
+      "exit": 0
+    },
+    {
+      "suite": "packet-motion",
+      "exit": 0
+    },
+    {
+      "suite": "heavy",
+      "exit": 0
+    },
+    {
+      "suite": "clash",
+      "exit": 0
+    },
+    {
+      "suite": "hold-input",
+      "exit": 0
+    }
+  ],
+  "notes": [
+    "An early motion check caught duplicate positions at melee distance. Travel now accounts for time since the first visible pose. The repeat passed.",
+    "An offline cancellation check first raced with Chromium event delivery. The test now requires the actual DOM pointercancel event before restoring transport. Both repeats passed. No extra timeout was added to gameplay.",
+    "Duplicate suite labels represent repeat runs during integration. All 40 distinct suites exited zero on their last run. Live tests and local throughput tests are separate."
+  ],
+  "brandedLink": {
+    "exit": 0,
+    "checks": [
+      "PASS copied URL uses the branded address",
+      "PASS clipboard denied fallback, room autofill, real guest join and map",
+      "Samples per seat [{\"count\":40,\"uses\":[1,1],\"active\":[[65,3,4],[71,2,3],[76,2,3]]},{\"count\":38,\"uses\":[1,1],\"active\":[[65,3,4],[71,2,3],[76,2,3]]}]",
+      "PASS real two-seat limited bursts and releases, no interior dropouts, snapshots [ 40, 38 ]"
+    ]
+  },
+  "clearLane": {
+    "games": 96,
+    "ticks": 40725,
+    "interrupts": 11,
+    "counts": [
+      0,
+      2491,
+      2451,
+      2408,
+      0,
+      2378,
+      0,
+      2385
+    ]
+  },
+  "privateSeries": {
+    "exit": 0,
+    "checks": [
+      "PASS invite URL paste, names, two private seats and host view key",
+      "PASS ready acknowledged on both screens",
+      "PASS unready acknowledged on both screens",
+      "PASS published read-only private feed during combat",
+      "PASS match 1 both results",
+      "PASS same room and new creature on rematch",
+      "PASS match 2 both results",
+      "PASS saved rivals reunite after closing the room and reloading both pages. Third fight started."
+    ]
+  }
+}
