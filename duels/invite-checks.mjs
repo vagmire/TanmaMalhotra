@@ -20,7 +20,7 @@ async function joinPage(url,i){
  const f=p.frameLocator('iframe')
  frames[i]=f
  await f.locator('#tide').waitFor()
- assert.equal(await f.locator('title').textContent(),'Aetherborn 2.8.1')
+ assert.equal(await f.locator('title').textContent(),'Aetherborn 2.8.2')
  assert.equal(p.url(),url)
  return f
 }

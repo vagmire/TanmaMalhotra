@@ -1,4 +1,4 @@
-# Aetherborn 2.8.1
+# Aetherborn 2.8.2
 
 [Play Aetherborn Duels](https://vagmire.github.io/TanmaMalhotra/aetherborn/)
 
@@ -28,7 +28,7 @@ Both clients predict their own attack pose. The server controls pulses, aim coll
 
 After a knockout, the camera follows the winning creature. The crown, name and **You** or **Opponent** marker identify the winner even with identical fighters. The score and statistics are from your own perspective. A forfeit during combat adds one series win. A cancelled intro awards neither player a win. A draw has no crown. Tap **Rematch** to keep playing in the same room.
 
-For iPhone, start in landscape with **Mid · 30**. The FPS counter shows local frame rate. The connection label shows network delay. The 30 Hz game clock is independent of both. A physical iPhone was unavailable for this release.
+For iPhone, start in landscape with **Mid · 30**. The FPS counter shows local render submissions per second. **Dual** averages the last 90 eligible intervals when both fighters were attacking, starting after eight overlapping intervals. It resets between rounds and when the page is hidden. This measurement stays in your browser and does not require a GPU readback. The connection label shows network delay. The 30 Hz game clock is independent of both. A physical iPhone was unavailable for this release.
 
 ## Rematches and returning friends
 
@@ -96,6 +96,14 @@ Run these checks from the duels directory. [Audit findings and results](AUDIT.md
 Run `WEBKIT=1 npm run test:online` to exercise Chromium against a WebKit guest using the local QA server. The default uses two Chromium sessions. The WebKit run needs Playwright’s WebKit browser and its Linux libraries.
 
 `npm run test:invite:live` launches two independent browsers and creates one private room on the public deployment. It checks the copied address, the manual copy fallback, guest autofill, selection and held combat on both seats.
+
+## Rendering checks
+
+See the [release audit](AUDIT.md) for device and live match results. Run `node draw-cost.mjs /path/to/reference/duels` to compare CPU draw costs at a fixed resolution. The script alternates builds in one browser. Run `node overlap-replay.cjs` to reproduce the close heavy interrupt boundary.
+
+- `node shoreline-checks.mjs` checks animated Aquoro eye vertices against the 3D terrain aperture. `node shore-pixels.mjs` counts pixels changed by drawing the fighter in both camera modes and both arenas. Use `QA_SHOTS` to save images in an existing test directory.
+- `node cadence-checks.mjs` exercises simulated 30, 60 and 120 Hz callback schedules and checks for canvas clearing after a draw. `node meter-checks.cjs` tests the actual calculation used by the Dual counter. Both use synthetic timings.
+- `node batch-checks.mjs` compares the original and grouped rig draws at two HP levels. `node clash-checks.mjs` and `node heavy-checks.mjs` check draw count and shader compilation during simultaneous attacks. Readbacks are confined to tests.
 
 ## Measuring simultaneous attacks
 

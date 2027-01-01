@@ -1,3 +1,70 @@
+# Aetherborn 2.8.2 • Build 28
+
+[Play AETHERBORN](https://vagmire.github.io/TanmaMalhotra/aetherborn/) · [Source under test](https://github.com/vagmire/TanmaMalhotra/tree/c3ef94f3b2c458db4296d7f279d644a25ea11017/duels) · [Measurements](benchmarks/duels-2.8.2.json)
+
+**Aquoro passed the shoreline checks. Stable 30 FPS remains unverified on iPhone.** On the Linux test host the frame rate still dropped below 30 in several workloads. For a device check, start on **Mid · 30** in landscape. **Dual** beside the FPS reading reports the most recent 90 intervals bounded by simultaneous attack poses. It first appears after eight eligible intervals and resets between rounds or when the page is hidden. A short average can hide hitches. No readings leave the browser.
+
+## Aquoro at the waterline
+
+| Earlier build | Corrected pose |
+|---|---|
+| ![Only Aquoro's shell and tail remain visible at the near bank](benchmarks/shore-2.8.2-before.jpg) | ![Aquoro's head, eyes and shell now clear the same bank](benchmarks/shore-2.8.2-final.jpg) |
+
+Alpine Grove, Mid, same scripted dive. These are stepped, paused test captures. The HUD in these images has no real-time benchmark value.
+
+The animation lowered the torso by up to 0.98 units on top of simulation depth, then rotated the head into the bank. Aquoro now treads more upright in the shallows. The pose checks both eyes against the bank and lifts the torso as needed. The bottom of the pool sits below the diver, and the player tag clears the raised head. Match coordinates, damage, collision bounds and dive time are unchanged.
+
+- The eye test covered both pools in both arenas, two camera modes and three stroke phases. Previously terrain blocked every sampled eye vertex in 95 of 216 views and some vertices in another 53. The new run had zero in either category. All 24 deep-center poses kept the eyes below the surface.
+- In 3,168 additional heading, depth, dodge and attack samples, terrain obscured at most 6.09% of the tested eye vertices. This test measures terrain occlusion only.
+- In 48 rendered comparisons between the arena with and without Aquoro, the worst shoreline footprint rose from 33.3% to 84.2% of its corresponding center-pool footprint. The marker covered zero significant swimmer pixels. In the view above, 5,499 affected pixels became 15,415 at the same 1,012 × 468 backing resolution.
+- Both Aquoros were visible in the two-diver regression on Mid, Fast 3D and High.
+
+## Rendering changes and regression checks
+
+| Reproduction | Fix and observed result |
+|---|---|
+| Mixed stream clash, coarse touch, WebGL Mid | Grouping rigid parts by joint reduced calls from 102 to 57 with the same 42,258 triangles, 550 points and 73 effects. In eight full and low health comparisons across all fighter pairings, at most one of 329,160 pixels per frame differed by more than two intensity levels. |
+| First paired heavy attacks | The development probe saw eight shader compilations and four program links on ticks 15 and 17. Warming variants behind the opening art and avoiding a redundant foam pass brought both counts to zero over 18 attack samples. Peak submissions fell from 85 to 71. |
+| Abrupt load increase | Resizing the canvas after painting erased a frame. Applying the change before drawing removed the blank frame in the forced resize test. The adaptive budget can react early to sustained dual attacks. The minimum resolution is unchanged. |
+| Slightly early refresh callbacks | The scheduling check counted 90, 90 and 90 renders on synthetic 30, 60 and 120 Hz schedules. These are scheduling checks only. |
+| CPU rendering | A baseline profile ranked triangle filling first. The software renderer now clips ground and shadow scanlines, uses lookup tables for steam and reduces redundant transform and raster work. |
+| Attack labels on WebKit | Cancelling an unrelated animation threw during a stress run. Each card now tracks its own animation and cancels only that handle. The final WebKit run had zero page errors. |
+| Slow initial connection | Both build 27 clients closed the first handshake and reconnected. The initial wait increased from 4.5 to 10 seconds while the HTTP path remains available. The build 28 private tests connected without a socket restart. |
+
+Verification during development included the 17 existing CJS checks, the new FPS meter, shoreline geometry and rendered pixel checks, cadence, rig batching, shader probes, independent cameras, touch and keyboard, held controls, motion, rig, water, injuries, pacing, victory and combat regressions. The camera sweep covered 55 duel and 55 full-map layouts and 750 moving samples. Input layouts ranged from 320 × 568 to 1,366 × 768. The motion test sampled 316 frames across 24 scenarios.
+
+## Real-time rendering measurements
+
+The 22-second local stress runs used an 844 × 390 touch viewport and the **Fast 3D** CPU renderer in Linux. Both players used ten attacks each. Each run covered 100 simultaneous burst ticks, including moving attacks, plus heavy and ranged attacks. Both finished without page errors. Rates measure submitted frames. The 30 Hz simulation continues independently.
+
+| Browser | Whole run | Clashing bursts | Moving clashes | Paired heavy window | Clash p95 frame time |
+|---|---:|---:|---:|---:|---:|
+| Chromium | 28.25 FPS | 30.37 | 30.06 | 24.81 | 39.3 ms |
+| Linux WebKit | 24.20 FPS | 23.84 | 23.12 | 17.09 | 70 ms |
+
+The frame budget for 30 FPS is 33.3 ms. Earlier 12-second comparisons showed median Chromium clash draw time dropping from 13.4 to 7.5 ms, with similar average rates of 29.93 and 29.94 FPS. The corresponding short WebKit clash run dropped from 20.04 to 14.37 FPS. Shared machine load, browser scheduling and adaptive resolution varied. The runs do not establish a device speedup. WebGL counts used SwiftShader. These tests did not include iOS Safari, an Apple GPU or prolonged thermal load.
+
+To isolate draw work, [draw-cost.mjs](draw-cost.mjs) alternated the reference and current build at 692 × 319 internal resolution after a warm-up. Over 150 clash frames per build, median CPU draw time went from 6.6 to 6.1 ms and p95 from 11.4 to 8.3 ms. Over 252 heavy frames per build, the median went from 10.1 to 7.8 ms and p95 from 12.0 to 9.4 ms. This comparison excludes network, refresh scheduling, UI updates and compositing.
+
+## Published private matches
+
+Two Chromium contexts ran on the same host, one with keyboard and one with emulated touch. Both loaded the deployed build and connected to the real private match service. The benchmark forces Fast 3D. The overlap column only includes intervals bounded by two valid snapshots showing both streams active. These can be short samples. The full cycle includes recovery.
+
+| Version and paired bursts | Overlap FPS, host / guest | Full cycle FPS, host / guest | End HP seen by both | Observations |
+|---|---:|---:|---:|---|
+| 2.8.1 × 4 | 28.16 / 30.51 | 29.07 / 29.80 | 54 / 48 | First sockets closed. Reconnected and finished. The connection check failed. |
+| 2.8.2 × 4 | 16.82 / 21.12 | 21.91 / 28.25 | 54 / 76 | Both projectiles and both heavy releases. |
+| 2.8.2 × 6 | 25.46 / 24.36 | 26.92 / 27.67 | 80 / 34 | The two-heavy release assertion timed out. Aquoro was interrupted. |
+| 2.8.2 × 6 repeat | 19.74 / 16.75 | 23.03 / 24.02 | 46 / 36 | Both projectiles and both heavy releases, with a 17-tick gap between windups. |
+
+All three build 28 matches recorded zero gaps in the sampled bursts, no socket closures and matching final HP on both clients. Median input echo delays were about 299–335 ms. These measurements concern both rendering and a high-latency network. In this sample the new live rates were lower than the earlier live run. The first two new clients had only 16 and 23 strict overlap intervals. Averages are sensitive to individual delays.
+
+The interrupted case recorded Volcanic Hit starting at tick 812, Tsunami at 818 and the impact at 828. Tsunami had four ticks of preparation left. Damage can cancel it until the last three ticks. A [timing replay](overlap-replay.cjs) using those inputs reproduced both health totals and the single release. Reducing the gap to five ticks allowed both releases. The online test still requires two actual releases to pass.
+
+The separate branded invite test verified the title and version, room link, manual copy fallback, room autofill, real guest join, Ember Ring selection and both ready controls. The two views received 36 and 37 fight snapshots respectively. Holding through cooldown produced one burst each and releasing cleared both latches.
+
+---
+
 # Aetherborn 2.8.1 • Build 27
 
 [Play AETHERBORN](https://vagmire.github.io/TanmaMalhotra/aetherborn/) · [Game code](https://github.com/vagmire/TanmaMalhotra/tree/ba0a77cea3e2d309e1d3cce6cfe8f3ce9807e630/duels)

@@ -1,0 +1,4061 @@
+{
+  "build": "2.8.2 (28)",
+  "source": "c3ef94f3b2c458db4296d7f279d644a25ea11017",
+  "viewportCSS": [
+    844,
+    390
+  ],
+  "host": "Shared Linux environment. Software rendering. No physical iPhone. FPS measures render submissions and includes variable host load.",
+  "timings": "Intervals in milliseconds. Fast 3D at a 30 FPS target with adaptive resolution. Strict online overlaps require successive battle snapshots with both streams active. The online heavy window starts at the input and includes preparation, release and recovery.",
+  "fast3d22s": {
+    "chromium": {
+      "whole": {
+        "frames": 614,
+        "fps": 28.25,
+        "p50": 33.4,
+        "p95": 56.4,
+        "worst": 157.7,
+        "over50": 40,
+        "draw50": 7.9,
+        "draw95": 34.2,
+        "js95": 5.6,
+        "maxFX": 88,
+        "minWidth": 472,
+        "maxWidth": 692
+      },
+      "clash": {
+        "frames": 100,
+        "fps": 30.37,
+        "p50": 33.1,
+        "p95": 39.3,
+        "worst": 50.9,
+        "over50": 1,
+        "draw50": 6.9,
+        "draw95": 11.8,
+        "js95": 3.2,
+        "maxFX": 88,
+        "minWidth": 472,
+        "maxWidth": 692
+      },
+      "heavy": {
+        "frames": 71,
+        "fps": 24.81,
+        "p50": 35,
+        "p95": 87.4,
+        "worst": 134.7,
+        "over50": 12,
+        "draw50": 10.2,
+        "draw95": 54.1,
+        "js95": 10.8,
+        "maxFX": 72,
+        "minWidth": 472,
+        "maxWidth": 500
+      },
+      "moving clash": {
+        "frames": 50,
+        "fps": 30.06,
+        "p50": 33.2,
+        "p95": 38.1,
+        "worst": 39.3,
+        "over50": 0,
+        "draw50": 7.3,
+        "draw95": 10.6,
+        "js95": 1.5,
+        "maxFX": 88,
+        "minWidth": 472,
+        "maxWidth": 472
+      }
+    },
+    "linuxWebKit": {
+      "whole": {
+        "frames": 524,
+        "fps": 24.2,
+        "p50": 37,
+        "p95": 66,
+        "worst": 252,
+        "over50": 91,
+        "draw50": 10,
+        "draw95": 31,
+        "js95": 5,
+        "maxFX": 88,
+        "minWidth": 472,
+        "maxWidth": 692
+      },
+      "clash": {
+        "frames": 80,
+        "fps": 23.84,
+        "p50": 37,
+        "p95": 70,
+        "worst": 103,
+        "over50": 19,
+        "draw50": 11,
+        "draw95": 37,
+        "js95": 9,
+        "maxFX": 88,
+        "minWidth": 472,
+        "maxWidth": 692
+      },
+      "heavy": {
+        "frames": 48,
+        "fps": 17.09,
+        "p50": 55,
+        "p95": 93,
+        "worst": 210,
+        "over50": 27,
+        "draw50": 18,
+        "draw95": 35,
+        "js95": 12,
+        "maxFX": 72,
+        "minWidth": 472,
+        "maxWidth": 472
+      },
+      "moving clash": {
+        "frames": 39,
+        "fps": 23.12,
+        "p50": 38,
+        "p95": 70,
+        "worst": 90,
+        "over50": 11,
+        "draw50": 11,
+        "draw95": 43,
+        "js95": 6,
+        "maxFX": 88,
+        "minWidth": 472,
+        "maxWidth": 472
+      }
+    }
+  },
+  "development12s": {
+    "chromium": {
+      "2.8.1": {
+        "whole": {
+          "frames": 357,
+          "fps": 30.04,
+          "p50": 33.2,
+          "p95": 39.7,
+          "worst": 70.3,
+          "over50": 5,
+          "draw50": 9.7,
+          "draw95": 19.1,
+          "js95": 2.6,
+          "maxFX": 88,
+          "minWidth": 500,
+          "maxWidth": 692
+        },
+        "clash": {
+          "frames": 50,
+          "fps": 29.93,
+          "p50": 32.9,
+          "p95": 39.5,
+          "worst": 60.9,
+          "over50": 1,
+          "draw50": 13.4,
+          "draw95": 21.8,
+          "js95": 3.2,
+          "maxFX": 88,
+          "minWidth": 588,
+          "maxWidth": 692
+        },
+        "heavy": {
+          "frames": 42,
+          "fps": 29.98,
+          "p50": 33.2,
+          "p95": 38.3,
+          "worst": 58.5,
+          "over50": 1,
+          "draw50": 10.3,
+          "draw95": 15.3,
+          "js95": 2.6,
+          "maxFX": 67,
+          "minWidth": 692,
+          "maxWidth": 692
+        },
+        "moving clash": {
+          "frames": 25,
+          "fps": 29.96,
+          "p50": 32.2,
+          "p95": 39.5,
+          "worst": 60.9,
+          "over50": 1,
+          "draw50": 16.9,
+          "draw95": 23.8,
+          "js95": 2.6,
+          "maxFX": 88,
+          "minWidth": 588,
+          "maxWidth": 692
+        }
+      },
+      "candidate": {
+        "whole": {
+          "frames": 357,
+          "fps": 29.96,
+          "p50": 33.2,
+          "p95": 38.3,
+          "worst": 83.4,
+          "over50": 7,
+          "draw50": 7.5,
+          "draw95": 15,
+          "js95": 2.4,
+          "maxFX": 88,
+          "minWidth": 692,
+          "maxWidth": 692
+        },
+        "clash": {
+          "frames": 50,
+          "fps": 29.94,
+          "p50": 33.2,
+          "p95": 39.2,
+          "worst": 67.7,
+          "over50": 2,
+          "draw50": 7.5,
+          "draw95": 14.7,
+          "js95": 5.6,
+          "maxFX": 88,
+          "minWidth": 692,
+          "maxWidth": 692
+        },
+        "heavy": {
+          "frames": 41,
+          "fps": 29.5,
+          "p50": 33.4,
+          "p95": 42,
+          "worst": 83.4,
+          "over50": 1,
+          "draw50": 11.3,
+          "draw95": 18.8,
+          "js95": 2.7,
+          "maxFX": 67,
+          "minWidth": 692,
+          "maxWidth": 692
+        },
+        "moving clash": {
+          "frames": 25,
+          "fps": 30.01,
+          "p50": 34.2,
+          "p95": 39.2,
+          "worst": 67.7,
+          "over50": 1,
+          "draw50": 7.9,
+          "draw95": 14.7,
+          "js95": 1.7,
+          "maxFX": 88,
+          "minWidth": 692,
+          "maxWidth": 692
+        }
+      }
+    },
+    "linuxWebKit": {
+      "2.8.1": {
+        "whole": {
+          "frames": 257,
+          "fps": 21.84,
+          "p50": 39,
+          "p95": 91,
+          "worst": 212,
+          "over50": 57,
+          "draw50": 18,
+          "draw95": 38,
+          "js95": 6,
+          "maxFX": 88,
+          "minWidth": 472,
+          "maxWidth": 692
+        },
+        "clash": {
+          "frames": 33,
+          "fps": 20.04,
+          "p50": 41,
+          "p95": 114,
+          "worst": 200,
+          "over50": 7,
+          "draw50": 24,
+          "draw95": 38,
+          "js95": 12,
+          "maxFX": 88,
+          "minWidth": 472,
+          "maxWidth": 692
+        },
+        "heavy": {
+          "frames": 28,
+          "fps": 19.82,
+          "p50": 48,
+          "p95": 87,
+          "worst": 122,
+          "over50": 11,
+          "draw50": 10,
+          "draw95": 30,
+          "js95": 5,
+          "maxFX": 67,
+          "minWidth": 472,
+          "maxWidth": 500
+        },
+        "moving clash": {
+          "frames": 20,
+          "fps": 24.48,
+          "p50": 41,
+          "p95": 53,
+          "worst": 53,
+          "over50": 2,
+          "draw50": 24,
+          "draw95": 29,
+          "js95": 8,
+          "maxFX": 88,
+          "minWidth": 472,
+          "maxWidth": 472
+        }
+      },
+      "candidate": {
+        "whole": {
+          "frames": 241,
+          "fps": 21.24,
+          "p50": 40,
+          "p95": 93,
+          "worst": 325,
+          "over50": 56,
+          "draw50": 12,
+          "draw95": 29,
+          "js95": 7,
+          "maxFX": 88,
+          "minWidth": 472,
+          "maxWidth": 692
+        },
+        "clash": {
+          "frames": 24,
+          "fps": 14.37,
+          "p50": 53,
+          "p95": 152,
+          "worst": 261,
+          "over50": 13,
+          "draw50": 23,
+          "draw95": 45,
+          "js95": 16,
+          "maxFX": 88,
+          "minWidth": 472,
+          "maxWidth": 692
+        },
+        "heavy": {
+          "frames": 28,
+          "fps": 20.09,
+          "p50": 44,
+          "p95": 114,
+          "worst": 115,
+          "over50": 7,
+          "draw50": 14,
+          "draw95": 50,
+          "js95": 8,
+          "maxFX": 66,
+          "minWidth": 472,
+          "maxWidth": 500
+        },
+        "moving clash": {
+          "frames": 16,
+          "fps": 19.39,
+          "p50": 49,
+          "p95": 82,
+          "worst": 82,
+          "over50": 6,
+          "draw50": 21,
+          "draw95": 38,
+          "js95": 7,
+          "maxFX": 88,
+          "minWidth": 472,
+          "maxWidth": 472
+        }
+      }
+    }
+  },
+  "mobileWebGL": {
+    "tier": "Mid with Chromium SwiftShader",
+    "fullHealthMixedStream": {
+      "drawsIndividual": 102,
+      "drawsBatched": 57,
+      "triangles": 42258,
+      "points": 550,
+      "effects": 73
+    },
+    "heavyBeforeWarmup": [
+      {
+        "t": 1,
+        "calls": 46,
+        "triangles": 41478,
+        "points": 550,
+        "compile": 0,
+        "link": 0,
+        "fx": 29
+      },
+      {
+        "t": 6,
+        "calls": 46,
+        "triangles": 41478,
+        "points": 550,
+        "compile": 0,
+        "link": 0,
+        "fx": 29
+      },
+      {
+        "t": 12,
+        "calls": 46,
+        "triangles": 41478,
+        "points": 550,
+        "compile": 0,
+        "link": 0,
+        "fx": 29
+      },
+      {
+        "t": 15,
+        "calls": 78,
+        "triangles": 42738,
+        "points": 550,
+        "compile": 6,
+        "link": 3,
+        "fx": 55
+      },
+      {
+        "t": 16,
+        "calls": 78,
+        "triangles": 42738,
+        "points": 550,
+        "compile": 0,
+        "link": 0,
+        "fx": 55
+      },
+      {
+        "t": 17,
+        "calls": 84,
+        "triangles": 43168,
+        "points": 550,
+        "compile": 2,
+        "link": 1,
+        "fx": 59
+      },
+      {
+        "t": 18,
+        "calls": 84,
+        "triangles": 43168,
+        "points": 550,
+        "compile": 0,
+        "link": 0,
+        "fx": 59
+      },
+      {
+        "t": 20,
+        "calls": 84,
+        "triangles": 43132,
+        "points": 550,
+        "compile": 0,
+        "link": 0,
+        "fx": 59
+      },
+      {
+        "t": 24,
+        "calls": 85,
+        "triangles": 43288,
+        "points": 550,
+        "compile": 0,
+        "link": 0,
+        "fx": 61
+      },
+      {
+        "t": 27,
+        "calls": 62,
+        "triangles": 42438,
+        "points": 550,
+        "compile": 0,
+        "link": 0,
+        "fx": 46
+      },
+      {
+        "t": 30,
+        "calls": 62,
+        "triangles": 42330,
+        "points": 550,
+        "compile": 0,
+        "link": 0,
+        "fx": 46
+      },
+      {
+        "t": 34,
+        "calls": 63,
+        "triangles": 43104,
+        "points": 550,
+        "compile": 0,
+        "link": 0,
+        "fx": 46
+      },
+      {
+        "t": 39,
+        "calls": 63,
+        "triangles": 43068,
+        "points": 550,
+        "compile": 0,
+        "link": 0,
+        "fx": 46
+      },
+      {
+        "t": 40,
+        "calls": 68,
+        "triangles": 43846,
+        "points": 550,
+        "compile": 0,
+        "link": 0,
+        "fx": 69
+      },
+      {
+        "t": 43,
+        "calls": 68,
+        "triangles": 43738,
+        "points": 550,
+        "compile": 0,
+        "link": 0,
+        "fx": 69
+      },
+      {
+        "t": 48,
+        "calls": 71,
+        "triangles": 43038,
+        "points": 550,
+        "compile": 0,
+        "link": 0,
+        "fx": 56
+      },
+      {
+        "t": 51,
+        "calls": 64,
+        "triangles": 42826,
+        "points": 550,
+        "compile": 0,
+        "link": 0,
+        "fx": 49
+      },
+      {
+        "t": 57,
+        "calls": 61,
+        "triangles": 42554,
+        "points": 550,
+        "compile": 0,
+        "link": 0,
+        "fx": 43
+      }
+    ],
+    "heavyAfterWarmup": [
+      {
+        "t": 1,
+        "calls": 46,
+        "triangles": 41478,
+        "points": 550,
+        "compile": 0,
+        "link": 0,
+        "fx": 29
+      },
+      {
+        "t": 6,
+        "calls": 46,
+        "triangles": 41478,
+        "points": 550,
+        "compile": 0,
+        "link": 0,
+        "fx": 29
+      },
+      {
+        "t": 12,
+        "calls": 46,
+        "triangles": 41478,
+        "points": 550,
+        "compile": 0,
+        "link": 0,
+        "fx": 29
+      },
+      {
+        "t": 15,
+        "calls": 64,
+        "triangles": 42230,
+        "points": 550,
+        "compile": 0,
+        "link": 0,
+        "fx": 55
+      },
+      {
+        "t": 16,
+        "calls": 64,
+        "triangles": 42230,
+        "points": 550,
+        "compile": 0,
+        "link": 0,
+        "fx": 55
+      },
+      {
+        "t": 17,
+        "calls": 70,
+        "triangles": 42660,
+        "points": 550,
+        "compile": 0,
+        "link": 0,
+        "fx": 59
+      },
+      {
+        "t": 18,
+        "calls": 70,
+        "triangles": 42660,
+        "points": 550,
+        "compile": 0,
+        "link": 0,
+        "fx": 59
+      },
+      {
+        "t": 20,
+        "calls": 70,
+        "triangles": 42624,
+        "points": 550,
+        "compile": 0,
+        "link": 0,
+        "fx": 59
+      },
+      {
+        "t": 24,
+        "calls": 71,
+        "triangles": 42816,
+        "points": 550,
+        "compile": 0,
+        "link": 0,
+        "fx": 61
+      },
+      {
+        "t": 27,
+        "calls": 62,
+        "triangles": 42474,
+        "points": 550,
+        "compile": 0,
+        "link": 0,
+        "fx": 46
+      },
+      {
+        "t": 30,
+        "calls": 62,
+        "triangles": 42366,
+        "points": 550,
+        "compile": 0,
+        "link": 0,
+        "fx": 46
+      },
+      {
+        "t": 34,
+        "calls": 63,
+        "triangles": 43140,
+        "points": 550,
+        "compile": 0,
+        "link": 0,
+        "fx": 46
+      },
+      {
+        "t": 39,
+        "calls": 63,
+        "triangles": 43104,
+        "points": 550,
+        "compile": 0,
+        "link": 0,
+        "fx": 46
+      },
+      {
+        "t": 40,
+        "calls": 68,
+        "triangles": 43918,
+        "points": 550,
+        "compile": 0,
+        "link": 0,
+        "fx": 69
+      },
+      {
+        "t": 43,
+        "calls": 68,
+        "triangles": 43810,
+        "points": 550,
+        "compile": 0,
+        "link": 0,
+        "fx": 69
+      },
+      {
+        "t": 48,
+        "calls": 71,
+        "triangles": 43074,
+        "points": 550,
+        "compile": 0,
+        "link": 0,
+        "fx": 56
+      },
+      {
+        "t": 51,
+        "calls": 64,
+        "triangles": 42862,
+        "points": 550,
+        "compile": 0,
+        "link": 0,
+        "fx": 49
+      },
+      {
+        "t": 57,
+        "calls": 61,
+        "triangles": 42662,
+        "points": 550,
+        "compile": 0,
+        "link": 0,
+        "fx": 43
+      }
+    ]
+  },
+  "visibility": {
+    "units": "PerM is the number of changed pixels per million between a view with the swimmer and the same view without. Level 1 is WebGL Mid, 3 is Fast 3D. Edge 0 is center. Mode 0 is duel, 1 full map. Covered counts significant swimmer pixels inside the player marker box.",
+    "eyeTests": {
+      "cases": 216,
+      "hiddenBefore": 95,
+      "partialBefore": 53,
+      "hiddenAfter": 0,
+      "partialAfter": 0,
+      "deepCenterAfter": 24,
+      "additionalPoses": 3168,
+      "worstBlockedFraction": 0.06086956521739131
+    },
+    "before": [
+      {
+        "level": 3,
+        "id": 0,
+        "side": 1,
+        "mode": 0,
+        "edge": 1,
+        "w": 692,
+        "h": 319,
+        "changed": 2491,
+        "perM": 11284,
+        "gpu": false,
+        "swimming": true,
+        "alive": 100,
+        "visible": true
+      },
+      {
+        "level": 3,
+        "id": 0,
+        "side": 1,
+        "mode": 0,
+        "edge": 0,
+        "w": 692,
+        "h": 319,
+        "changed": 7471,
+        "perM": 33844,
+        "gpu": false,
+        "swimming": true,
+        "alive": 100,
+        "visible": true
+      },
+      {
+        "level": 3,
+        "id": 0,
+        "side": 1,
+        "mode": 0,
+        "edge": -1,
+        "w": 692,
+        "h": 319,
+        "changed": 7422,
+        "perM": 33622,
+        "gpu": false,
+        "swimming": true,
+        "alive": 100,
+        "visible": true
+      },
+      {
+        "level": 3,
+        "id": 0,
+        "side": 1,
+        "mode": 1,
+        "edge": 1,
+        "w": 692,
+        "h": 319,
+        "changed": 689,
+        "perM": 3121,
+        "gpu": false,
+        "swimming": true,
+        "alive": 100,
+        "visible": true
+      },
+      {
+        "level": 3,
+        "id": 0,
+        "side": 1,
+        "mode": 1,
+        "edge": 0,
+        "w": 692,
+        "h": 319,
+        "changed": 1730,
+        "perM": 7837,
+        "gpu": false,
+        "swimming": true,
+        "alive": 100,
+        "visible": true
+      },
+      {
+        "level": 3,
+        "id": 0,
+        "side": 1,
+        "mode": 1,
+        "edge": -1,
+        "w": 692,
+        "h": 319,
+        "changed": 1520,
+        "perM": 6886,
+        "gpu": false,
+        "swimming": true,
+        "alive": 100,
+        "visible": true
+      },
+      {
+        "level": 3,
+        "id": 0,
+        "side": 0,
+        "mode": 0,
+        "edge": 1,
+        "w": 692,
+        "h": 319,
+        "changed": 2716,
+        "perM": 12304,
+        "gpu": false,
+        "swimming": true,
+        "alive": 100,
+        "visible": true
+      },
+      {
+        "level": 3,
+        "id": 0,
+        "side": 0,
+        "mode": 0,
+        "edge": 0,
+        "w": 692,
+        "h": 319,
+        "changed": 7960,
+        "perM": 36059,
+        "gpu": false,
+        "swimming": true,
+        "alive": 100,
+        "visible": true
+      },
+      {
+        "level": 3,
+        "id": 0,
+        "side": 0,
+        "mode": 0,
+        "edge": -1,
+        "w": 692,
+        "h": 319,
+        "changed": 7819,
+        "perM": 35420,
+        "gpu": false,
+        "swimming": true,
+        "alive": 100,
+        "visible": true
+      },
+      {
+        "level": 3,
+        "id": 0,
+        "side": 0,
+        "mode": 1,
+        "edge": 1,
+        "w": 692,
+        "h": 319,
+        "changed": 425,
+        "perM": 1925,
+        "gpu": false,
+        "swimming": true,
+        "alive": 100,
+        "visible": true
+      },
+      {
+        "level": 3,
+        "id": 0,
+        "side": 0,
+        "mode": 1,
+        "edge": 0,
+        "w": 692,
+        "h": 319,
+        "changed": 1234,
+        "perM": 5590,
+        "gpu": false,
+        "swimming": true,
+        "alive": 100,
+        "visible": true
+      },
+      {
+        "level": 3,
+        "id": 0,
+        "side": 0,
+        "mode": 1,
+        "edge": -1,
+        "w": 692,
+        "h": 319,
+        "changed": 1085,
+        "perM": 4915,
+        "gpu": false,
+        "swimming": true,
+        "alive": 100,
+        "visible": true
+      },
+      {
+        "level": 3,
+        "id": 1,
+        "side": 1,
+        "mode": 0,
+        "edge": 1,
+        "w": 692,
+        "h": 319,
+        "changed": 2393,
+        "perM": 10840,
+        "gpu": false,
+        "swimming": true,
+        "alive": 100,
+        "visible": true
+      },
+      {
+        "level": 3,
+        "id": 1,
+        "side": 1,
+        "mode": 0,
+        "edge": 0,
+        "w": 692,
+        "h": 319,
+        "changed": 6639,
+        "perM": 30075,
+        "gpu": false,
+        "swimming": true,
+        "alive": 100,
+        "visible": true
+      },
+      {
+        "level": 3,
+        "id": 1,
+        "side": 1,
+        "mode": 0,
+        "edge": -1,
+        "w": 692,
+        "h": 319,
+        "changed": 7295,
+        "perM": 33047,
+        "gpu": false,
+        "swimming": true,
+        "alive": 100,
+        "visible": true
+      },
+      {
+        "level": 3,
+        "id": 1,
+        "side": 1,
+        "mode": 1,
+        "edge": 1,
+        "w": 692,
+        "h": 319,
+        "changed": 576,
+        "perM": 2609,
+        "gpu": false,
+        "swimming": true,
+        "alive": 100,
+        "visible": true
+      },
+      {
+        "level": 3,
+        "id": 1,
+        "side": 1,
+        "mode": 1,
+        "edge": 0,
+        "w": 692,
+        "h": 319,
+        "changed": 1371,
+        "perM": 6211,
+        "gpu": false,
+        "swimming": true,
+        "alive": 100,
+        "visible": true
+      },
+      {
+        "level": 3,
+        "id": 1,
+        "side": 1,
+        "mode": 1,
+        "edge": -1,
+        "w": 692,
+        "h": 319,
+        "changed": 1535,
+        "perM": 6954,
+        "gpu": false,
+        "swimming": true,
+        "alive": 100,
+        "visible": true
+      },
+      {
+        "level": 3,
+        "id": 1,
+        "side": 0,
+        "mode": 0,
+        "edge": 1,
+        "w": 692,
+        "h": 319,
+        "changed": 2654,
+        "perM": 12023,
+        "gpu": false,
+        "swimming": true,
+        "alive": 100,
+        "visible": true
+      },
+      {
+        "level": 3,
+        "id": 1,
+        "side": 0,
+        "mode": 0,
+        "edge": 0,
+        "w": 692,
+        "h": 319,
+        "changed": 6794,
+        "perM": 30777,
+        "gpu": false,
+        "swimming": true,
+        "alive": 100,
+        "visible": true
+      },
+      {
+        "level": 3,
+        "id": 1,
+        "side": 0,
+        "mode": 0,
+        "edge": -1,
+        "w": 692,
+        "h": 319,
+        "changed": 7635,
+        "perM": 34587,
+        "gpu": false,
+        "swimming": true,
+        "alive": 100,
+        "visible": true
+      },
+      {
+        "level": 3,
+        "id": 1,
+        "side": 0,
+        "mode": 1,
+        "edge": 1,
+        "w": 692,
+        "h": 319,
+        "changed": 415,
+        "perM": 1880,
+        "gpu": false,
+        "swimming": true,
+        "alive": 100,
+        "visible": true
+      },
+      {
+        "level": 3,
+        "id": 1,
+        "side": 0,
+        "mode": 1,
+        "edge": 0,
+        "w": 692,
+        "h": 319,
+        "changed": 909,
+        "perM": 4118,
+        "gpu": false,
+        "swimming": true,
+        "alive": 100,
+        "visible": true
+      },
+      {
+        "level": 3,
+        "id": 1,
+        "side": 0,
+        "mode": 1,
+        "edge": -1,
+        "w": 588,
+        "h": 271,
+        "changed": 850,
+        "perM": 5334,
+        "gpu": false,
+        "swimming": true,
+        "alive": 100,
+        "visible": true
+      },
+      {
+        "level": 1,
+        "id": 0,
+        "side": 1,
+        "mode": 0,
+        "edge": 1,
+        "w": 1012,
+        "h": 468,
+        "changed": 5499,
+        "perM": 11611,
+        "gpu": true,
+        "swimming": true,
+        "alive": 100,
+        "visible": true
+      },
+      {
+        "level": 1,
+        "id": 0,
+        "side": 1,
+        "mode": 0,
+        "edge": 0,
+        "w": 1012,
+        "h": 468,
+        "changed": 15600,
+        "perM": 32938,
+        "gpu": true,
+        "swimming": true,
+        "alive": 100,
+        "visible": true
+      },
+      {
+        "level": 1,
+        "id": 0,
+        "side": 1,
+        "mode": 0,
+        "edge": -1,
+        "w": 1012,
+        "h": 468,
+        "changed": 15492,
+        "perM": 32710,
+        "gpu": true,
+        "swimming": true,
+        "alive": 100,
+        "visible": true
+      },
+      {
+        "level": 1,
+        "id": 0,
+        "side": 1,
+        "mode": 1,
+        "edge": 1,
+        "w": 1012,
+        "h": 468,
+        "changed": 1512,
+        "perM": 3192,
+        "gpu": true,
+        "swimming": true,
+        "alive": 100,
+        "visible": true
+      },
+      {
+        "level": 1,
+        "id": 0,
+        "side": 1,
+        "mode": 1,
+        "edge": 0,
+        "w": 1012,
+        "h": 468,
+        "changed": 3627,
+        "perM": 7658,
+        "gpu": true,
+        "swimming": true,
+        "alive": 100,
+        "visible": true
+      },
+      {
+        "level": 1,
+        "id": 0,
+        "side": 1,
+        "mode": 1,
+        "edge": -1,
+        "w": 1012,
+        "h": 468,
+        "changed": 3167,
+        "perM": 6687,
+        "gpu": true,
+        "swimming": true,
+        "alive": 100,
+        "visible": true
+      },
+      {
+        "level": 1,
+        "id": 0,
+        "side": 0,
+        "mode": 0,
+        "edge": 1,
+        "w": 1012,
+        "h": 468,
+        "changed": 5897,
+        "perM": 12451,
+        "gpu": true,
+        "swimming": true,
+        "alive": 100,
+        "visible": true
+      },
+      {
+        "level": 1,
+        "id": 0,
+        "side": 0,
+        "mode": 0,
+        "edge": 0,
+        "w": 1012,
+        "h": 468,
+        "changed": 16190,
+        "perM": 34184,
+        "gpu": true,
+        "swimming": true,
+        "alive": 100,
+        "visible": true
+      },
+      {
+        "level": 1,
+        "id": 0,
+        "side": 0,
+        "mode": 0,
+        "edge": -1,
+        "w": 1012,
+        "h": 468,
+        "changed": 15947,
+        "perM": 33671,
+        "gpu": true,
+        "swimming": true,
+        "alive": 100,
+        "visible": true
+      },
+      {
+        "level": 1,
+        "id": 0,
+        "side": 0,
+        "mode": 1,
+        "edge": 1,
+        "w": 1012,
+        "h": 468,
+        "changed": 922,
+        "perM": 1947,
+        "gpu": true,
+        "swimming": true,
+        "alive": 100,
+        "visible": true
+      },
+      {
+        "level": 1,
+        "id": 0,
+        "side": 0,
+        "mode": 1,
+        "edge": 0,
+        "w": 1012,
+        "h": 468,
+        "changed": 2489,
+        "perM": 5255,
+        "gpu": true,
+        "swimming": true,
+        "alive": 100,
+        "visible": true
+      },
+      {
+        "level": 1,
+        "id": 0,
+        "side": 0,
+        "mode": 1,
+        "edge": -1,
+        "w": 1012,
+        "h": 468,
+        "changed": 2204,
+        "perM": 4654,
+        "gpu": true,
+        "swimming": true,
+        "alive": 100,
+        "visible": true
+      },
+      {
+        "level": 1,
+        "id": 1,
+        "side": 1,
+        "mode": 0,
+        "edge": 1,
+        "w": 1012,
+        "h": 468,
+        "changed": 5309,
+        "perM": 11210,
+        "gpu": true,
+        "swimming": true,
+        "alive": 100,
+        "visible": true
+      },
+      {
+        "level": 1,
+        "id": 1,
+        "side": 1,
+        "mode": 0,
+        "edge": 0,
+        "w": 1012,
+        "h": 468,
+        "changed": 14438,
+        "perM": 30485,
+        "gpu": true,
+        "swimming": true,
+        "alive": 100,
+        "visible": true
+      },
+      {
+        "level": 1,
+        "id": 1,
+        "side": 1,
+        "mode": 0,
+        "edge": -1,
+        "w": 1012,
+        "h": 468,
+        "changed": 15260,
+        "perM": 32220,
+        "gpu": true,
+        "swimming": true,
+        "alive": 100,
+        "visible": true
+      },
+      {
+        "level": 1,
+        "id": 1,
+        "side": 1,
+        "mode": 1,
+        "edge": 1,
+        "w": 1012,
+        "h": 468,
+        "changed": 1274,
+        "perM": 2690,
+        "gpu": true,
+        "swimming": true,
+        "alive": 100,
+        "visible": true
+      },
+      {
+        "level": 1,
+        "id": 1,
+        "side": 1,
+        "mode": 1,
+        "edge": 0,
+        "w": 1012,
+        "h": 468,
+        "changed": 3033,
+        "perM": 6404,
+        "gpu": true,
+        "swimming": true,
+        "alive": 100,
+        "visible": true
+      },
+      {
+        "level": 1,
+        "id": 1,
+        "side": 1,
+        "mode": 1,
+        "edge": -1,
+        "w": 1012,
+        "h": 468,
+        "changed": 3165,
+        "perM": 6683,
+        "gpu": true,
+        "swimming": true,
+        "alive": 100,
+        "visible": true
+      },
+      {
+        "level": 1,
+        "id": 1,
+        "side": 0,
+        "mode": 0,
+        "edge": 1,
+        "w": 1012,
+        "h": 468,
+        "changed": 5785,
+        "perM": 12215,
+        "gpu": true,
+        "swimming": true,
+        "alive": 100,
+        "visible": true
+      },
+      {
+        "level": 1,
+        "id": 1,
+        "side": 0,
+        "mode": 0,
+        "edge": 0,
+        "w": 1012,
+        "h": 468,
+        "changed": 14728,
+        "perM": 31097,
+        "gpu": true,
+        "swimming": true,
+        "alive": 100,
+        "visible": true
+      },
+      {
+        "level": 1,
+        "id": 1,
+        "side": 0,
+        "mode": 0,
+        "edge": -1,
+        "w": 1012,
+        "h": 468,
+        "changed": 15526,
+        "perM": 32782,
+        "gpu": true,
+        "swimming": true,
+        "alive": 100,
+        "visible": true
+      },
+      {
+        "level": 1,
+        "id": 1,
+        "side": 0,
+        "mode": 1,
+        "edge": 1,
+        "w": 1012,
+        "h": 468,
+        "changed": 905,
+        "perM": 1911,
+        "gpu": true,
+        "swimming": true,
+        "alive": 100,
+        "visible": true
+      },
+      {
+        "level": 1,
+        "id": 1,
+        "side": 0,
+        "mode": 1,
+        "edge": 0,
+        "w": 1012,
+        "h": 468,
+        "changed": 1983,
+        "perM": 4187,
+        "gpu": true,
+        "swimming": true,
+        "alive": 100,
+        "visible": true
+      },
+      {
+        "level": 1,
+        "id": 1,
+        "side": 0,
+        "mode": 1,
+        "edge": -1,
+        "w": 860,
+        "h": 397,
+        "changed": 1712,
+        "perM": 5014,
+        "gpu": true,
+        "swimming": true,
+        "alive": 100,
+        "visible": true
+      }
+    ],
+    "after": [
+      {
+        "level": 3,
+        "id": 0,
+        "side": 1,
+        "mode": 0,
+        "edge": 1,
+        "w": 692,
+        "h": 319,
+        "covered": 0,
+        "changed": 6984,
+        "perM": 31638,
+        "gpu": false,
+        "swimming": true,
+        "alive": 100,
+        "visible": true
+      },
+      {
+        "level": 3,
+        "id": 0,
+        "side": 1,
+        "mode": 0,
+        "edge": 0,
+        "w": 692,
+        "h": 319,
+        "covered": 0,
+        "changed": 7821,
+        "perM": 35430,
+        "gpu": false,
+        "swimming": true,
+        "alive": 100,
+        "visible": true
+      },
+      {
+        "level": 3,
+        "id": 0,
+        "side": 1,
+        "mode": 0,
+        "edge": -1,
+        "w": 692,
+        "h": 319,
+        "covered": 0,
+        "changed": 8142,
+        "perM": 36884,
+        "gpu": false,
+        "swimming": true,
+        "alive": 100,
+        "visible": true
+      },
+      {
+        "level": 3,
+        "id": 0,
+        "side": 1,
+        "mode": 1,
+        "edge": 1,
+        "w": 692,
+        "h": 319,
+        "covered": 0,
+        "changed": 1869,
+        "perM": 8467,
+        "gpu": false,
+        "swimming": true,
+        "alive": 100,
+        "visible": true
+      },
+      {
+        "level": 3,
+        "id": 0,
+        "side": 1,
+        "mode": 1,
+        "edge": 0,
+        "w": 692,
+        "h": 319,
+        "covered": 0,
+        "changed": 1790,
+        "perM": 8109,
+        "gpu": false,
+        "swimming": true,
+        "alive": 100,
+        "visible": true
+      },
+      {
+        "level": 3,
+        "id": 0,
+        "side": 1,
+        "mode": 1,
+        "edge": -1,
+        "w": 692,
+        "h": 319,
+        "covered": 0,
+        "changed": 1631,
+        "perM": 7389,
+        "gpu": false,
+        "swimming": true,
+        "alive": 100,
+        "visible": true
+      },
+      {
+        "level": 3,
+        "id": 0,
+        "side": 0,
+        "mode": 0,
+        "edge": 1,
+        "w": 692,
+        "h": 319,
+        "covered": 0,
+        "changed": 7168,
+        "perM": 32471,
+        "gpu": false,
+        "swimming": true,
+        "alive": 100,
+        "visible": true
+      },
+      {
+        "level": 3,
+        "id": 0,
+        "side": 0,
+        "mode": 0,
+        "edge": 0,
+        "w": 692,
+        "h": 319,
+        "covered": 0,
+        "changed": 8232,
+        "perM": 37291,
+        "gpu": false,
+        "swimming": true,
+        "alive": 100,
+        "visible": true
+      },
+      {
+        "level": 3,
+        "id": 0,
+        "side": 0,
+        "mode": 0,
+        "edge": -1,
+        "w": 692,
+        "h": 319,
+        "covered": 0,
+        "changed": 8338,
+        "perM": 37772,
+        "gpu": false,
+        "swimming": true,
+        "alive": 100,
+        "visible": true
+      },
+      {
+        "level": 3,
+        "id": 0,
+        "side": 0,
+        "mode": 1,
+        "edge": 1,
+        "w": 692,
+        "h": 319,
+        "covered": 0,
+        "changed": 1190,
+        "perM": 5391,
+        "gpu": false,
+        "swimming": true,
+        "alive": 100,
+        "visible": true
+      },
+      {
+        "level": 3,
+        "id": 0,
+        "side": 0,
+        "mode": 1,
+        "edge": 0,
+        "w": 692,
+        "h": 319,
+        "covered": 0,
+        "changed": 1254,
+        "perM": 5681,
+        "gpu": false,
+        "swimming": true,
+        "alive": 100,
+        "visible": true
+      },
+      {
+        "level": 3,
+        "id": 0,
+        "side": 0,
+        "mode": 1,
+        "edge": -1,
+        "w": 692,
+        "h": 319,
+        "covered": 0,
+        "changed": 1147,
+        "perM": 5196,
+        "gpu": false,
+        "swimming": true,
+        "alive": 100,
+        "visible": true
+      },
+      {
+        "level": 3,
+        "id": 1,
+        "side": 1,
+        "mode": 0,
+        "edge": 1,
+        "w": 692,
+        "h": 319,
+        "covered": 0,
+        "changed": 7008,
+        "perM": 31747,
+        "gpu": false,
+        "swimming": true,
+        "alive": 100,
+        "visible": true
+      },
+      {
+        "level": 3,
+        "id": 1,
+        "side": 1,
+        "mode": 0,
+        "edge": 0,
+        "w": 692,
+        "h": 319,
+        "covered": 0,
+        "changed": 7967,
+        "perM": 36091,
+        "gpu": false,
+        "swimming": true,
+        "alive": 100,
+        "visible": true
+      },
+      {
+        "level": 3,
+        "id": 1,
+        "side": 1,
+        "mode": 0,
+        "edge": -1,
+        "w": 692,
+        "h": 319,
+        "covered": 0,
+        "changed": 8138,
+        "perM": 36866,
+        "gpu": false,
+        "swimming": true,
+        "alive": 100,
+        "visible": true
+      },
+      {
+        "level": 3,
+        "id": 1,
+        "side": 1,
+        "mode": 1,
+        "edge": 1,
+        "w": 692,
+        "h": 319,
+        "covered": 0,
+        "changed": 1665,
+        "perM": 7543,
+        "gpu": false,
+        "swimming": true,
+        "alive": 100,
+        "visible": true
+      },
+      {
+        "level": 3,
+        "id": 1,
+        "side": 1,
+        "mode": 1,
+        "edge": 0,
+        "w": 692,
+        "h": 319,
+        "covered": 0,
+        "changed": 1751,
+        "perM": 7932,
+        "gpu": false,
+        "swimming": true,
+        "alive": 100,
+        "visible": true
+      },
+      {
+        "level": 3,
+        "id": 1,
+        "side": 1,
+        "mode": 1,
+        "edge": -1,
+        "w": 692,
+        "h": 319,
+        "covered": 0,
+        "changed": 1642,
+        "perM": 7438,
+        "gpu": false,
+        "swimming": true,
+        "alive": 100,
+        "visible": true
+      },
+      {
+        "level": 3,
+        "id": 1,
+        "side": 0,
+        "mode": 0,
+        "edge": 1,
+        "w": 692,
+        "h": 319,
+        "covered": 0,
+        "changed": 7168,
+        "perM": 32471,
+        "gpu": false,
+        "swimming": true,
+        "alive": 100,
+        "visible": true
+      },
+      {
+        "level": 3,
+        "id": 1,
+        "side": 0,
+        "mode": 0,
+        "edge": 0,
+        "w": 692,
+        "h": 319,
+        "covered": 0,
+        "changed": 8448,
+        "perM": 38270,
+        "gpu": false,
+        "swimming": true,
+        "alive": 100,
+        "visible": true
+      },
+      {
+        "level": 3,
+        "id": 1,
+        "side": 0,
+        "mode": 0,
+        "edge": -1,
+        "w": 692,
+        "h": 319,
+        "covered": 0,
+        "changed": 8350,
+        "perM": 37826,
+        "gpu": false,
+        "swimming": true,
+        "alive": 100,
+        "visible": true
+      },
+      {
+        "level": 3,
+        "id": 1,
+        "side": 0,
+        "mode": 1,
+        "edge": 1,
+        "w": 692,
+        "h": 319,
+        "covered": 0,
+        "changed": 1185,
+        "perM": 5368,
+        "gpu": false,
+        "swimming": true,
+        "alive": 100,
+        "visible": true
+      },
+      {
+        "level": 3,
+        "id": 1,
+        "side": 0,
+        "mode": 1,
+        "edge": 0,
+        "w": 692,
+        "h": 319,
+        "covered": 0,
+        "changed": 1325,
+        "perM": 6002,
+        "gpu": false,
+        "swimming": true,
+        "alive": 100,
+        "visible": true
+      },
+      {
+        "level": 3,
+        "id": 1,
+        "side": 0,
+        "mode": 1,
+        "edge": -1,
+        "w": 692,
+        "h": 319,
+        "covered": 0,
+        "changed": 1252,
+        "perM": 5672,
+        "gpu": false,
+        "swimming": true,
+        "alive": 100,
+        "visible": true
+      },
+      {
+        "level": 1,
+        "id": 0,
+        "side": 1,
+        "mode": 0,
+        "edge": 1,
+        "w": 1012,
+        "h": 468,
+        "covered": 0,
+        "changed": 15415,
+        "perM": 32547,
+        "gpu": true,
+        "swimming": true,
+        "alive": 100,
+        "visible": true
+      },
+      {
+        "level": 1,
+        "id": 0,
+        "side": 1,
+        "mode": 0,
+        "edge": 0,
+        "w": 1012,
+        "h": 468,
+        "covered": 0,
+        "changed": 17231,
+        "perM": 36382,
+        "gpu": true,
+        "swimming": true,
+        "alive": 100,
+        "visible": true
+      },
+      {
+        "level": 1,
+        "id": 0,
+        "side": 1,
+        "mode": 0,
+        "edge": -1,
+        "w": 1012,
+        "h": 468,
+        "covered": 0,
+        "changed": 17835,
+        "perM": 37657,
+        "gpu": true,
+        "swimming": true,
+        "alive": 100,
+        "visible": true
+      },
+      {
+        "level": 1,
+        "id": 0,
+        "side": 1,
+        "mode": 1,
+        "edge": 1,
+        "w": 1012,
+        "h": 468,
+        "covered": 0,
+        "changed": 4092,
+        "perM": 8640,
+        "gpu": true,
+        "swimming": true,
+        "alive": 100,
+        "visible": true
+      },
+      {
+        "level": 1,
+        "id": 0,
+        "side": 1,
+        "mode": 1,
+        "edge": 0,
+        "w": 1012,
+        "h": 468,
+        "covered": 0,
+        "changed": 3956,
+        "perM": 8353,
+        "gpu": true,
+        "swimming": true,
+        "alive": 100,
+        "visible": true
+      },
+      {
+        "level": 1,
+        "id": 0,
+        "side": 1,
+        "mode": 1,
+        "edge": -1,
+        "w": 1012,
+        "h": 468,
+        "covered": 0,
+        "changed": 3557,
+        "perM": 7510,
+        "gpu": true,
+        "swimming": true,
+        "alive": 100,
+        "visible": true
+      },
+      {
+        "level": 1,
+        "id": 0,
+        "side": 0,
+        "mode": 0,
+        "edge": 1,
+        "w": 1012,
+        "h": 468,
+        "covered": 0,
+        "changed": 15643,
+        "perM": 33029,
+        "gpu": true,
+        "swimming": true,
+        "alive": 100,
+        "visible": true
+      },
+      {
+        "level": 1,
+        "id": 0,
+        "side": 0,
+        "mode": 0,
+        "edge": 0,
+        "w": 1012,
+        "h": 468,
+        "covered": 0,
+        "changed": 18132,
+        "perM": 38284,
+        "gpu": true,
+        "swimming": true,
+        "alive": 100,
+        "visible": true
+      },
+      {
+        "level": 1,
+        "id": 0,
+        "side": 0,
+        "mode": 0,
+        "edge": -1,
+        "w": 1012,
+        "h": 468,
+        "covered": 0,
+        "changed": 18320,
+        "perM": 38681,
+        "gpu": true,
+        "swimming": true,
+        "alive": 100,
+        "visible": true
+      },
+      {
+        "level": 1,
+        "id": 0,
+        "side": 0,
+        "mode": 1,
+        "edge": 1,
+        "w": 1012,
+        "h": 468,
+        "covered": 0,
+        "changed": 2592,
+        "perM": 5473,
+        "gpu": true,
+        "swimming": true,
+        "alive": 100,
+        "visible": true
+      },
+      {
+        "level": 1,
+        "id": 0,
+        "side": 0,
+        "mode": 1,
+        "edge": 0,
+        "w": 1012,
+        "h": 468,
+        "covered": 0,
+        "changed": 2783,
+        "perM": 5876,
+        "gpu": true,
+        "swimming": true,
+        "alive": 100,
+        "visible": true
+      },
+      {
+        "level": 1,
+        "id": 0,
+        "side": 0,
+        "mode": 1,
+        "edge": -1,
+        "w": 1012,
+        "h": 468,
+        "covered": 0,
+        "changed": 2504,
+        "perM": 5287,
+        "gpu": true,
+        "swimming": true,
+        "alive": 100,
+        "visible": true
+      },
+      {
+        "level": 1,
+        "id": 1,
+        "side": 1,
+        "mode": 0,
+        "edge": 1,
+        "w": 1012,
+        "h": 468,
+        "covered": 0,
+        "changed": 15433,
+        "perM": 32585,
+        "gpu": true,
+        "swimming": true,
+        "alive": 100,
+        "visible": true
+      },
+      {
+        "level": 1,
+        "id": 1,
+        "side": 1,
+        "mode": 0,
+        "edge": 0,
+        "w": 1012,
+        "h": 468,
+        "covered": 0,
+        "changed": 17575,
+        "perM": 37108,
+        "gpu": true,
+        "swimming": true,
+        "alive": 100,
+        "visible": true
+      },
+      {
+        "level": 1,
+        "id": 1,
+        "side": 1,
+        "mode": 0,
+        "edge": -1,
+        "w": 1012,
+        "h": 468,
+        "covered": 0,
+        "changed": 17823,
+        "perM": 37632,
+        "gpu": true,
+        "swimming": true,
+        "alive": 100,
+        "visible": true
+      },
+      {
+        "level": 1,
+        "id": 1,
+        "side": 1,
+        "mode": 1,
+        "edge": 1,
+        "w": 1012,
+        "h": 468,
+        "covered": 0,
+        "changed": 3654,
+        "perM": 7715,
+        "gpu": true,
+        "swimming": true,
+        "alive": 100,
+        "visible": true
+      },
+      {
+        "level": 1,
+        "id": 1,
+        "side": 1,
+        "mode": 1,
+        "edge": 0,
+        "w": 1012,
+        "h": 468,
+        "covered": 0,
+        "changed": 3856,
+        "perM": 8142,
+        "gpu": true,
+        "swimming": true,
+        "alive": 100,
+        "visible": true
+      },
+      {
+        "level": 1,
+        "id": 1,
+        "side": 1,
+        "mode": 1,
+        "edge": -1,
+        "w": 1012,
+        "h": 468,
+        "covered": 0,
+        "changed": 3597,
+        "perM": 7595,
+        "gpu": true,
+        "swimming": true,
+        "alive": 100,
+        "visible": true
+      },
+      {
+        "level": 1,
+        "id": 1,
+        "side": 0,
+        "mode": 0,
+        "edge": 1,
+        "w": 1012,
+        "h": 468,
+        "covered": 0,
+        "changed": 15643,
+        "perM": 33029,
+        "gpu": true,
+        "swimming": true,
+        "alive": 100,
+        "visible": true
+      },
+      {
+        "level": 1,
+        "id": 1,
+        "side": 0,
+        "mode": 0,
+        "edge": 0,
+        "w": 1012,
+        "h": 468,
+        "covered": 0,
+        "changed": 18589,
+        "perM": 39249,
+        "gpu": true,
+        "swimming": true,
+        "alive": 100,
+        "visible": true
+      },
+      {
+        "level": 1,
+        "id": 1,
+        "side": 0,
+        "mode": 0,
+        "edge": -1,
+        "w": 1012,
+        "h": 468,
+        "covered": 0,
+        "changed": 18313,
+        "perM": 38666,
+        "gpu": true,
+        "swimming": true,
+        "alive": 100,
+        "visible": true
+      },
+      {
+        "level": 1,
+        "id": 1,
+        "side": 0,
+        "mode": 1,
+        "edge": 1,
+        "w": 1012,
+        "h": 468,
+        "covered": 0,
+        "changed": 2580,
+        "perM": 5447,
+        "gpu": true,
+        "swimming": true,
+        "alive": 100,
+        "visible": true
+      },
+      {
+        "level": 1,
+        "id": 1,
+        "side": 0,
+        "mode": 1,
+        "edge": 0,
+        "w": 1012,
+        "h": 468,
+        "covered": 0,
+        "changed": 2902,
+        "perM": 6127,
+        "gpu": true,
+        "swimming": true,
+        "alive": 100,
+        "visible": true
+      },
+      {
+        "level": 1,
+        "id": 1,
+        "side": 0,
+        "mode": 1,
+        "edge": -1,
+        "w": 1012,
+        "h": 468,
+        "covered": 0,
+        "changed": 2723,
+        "perM": 5749,
+        "gpu": true,
+        "swimming": true,
+        "alive": 100,
+        "visible": true
+      }
+    ]
+  },
+  "online": {
+    "2.8.1-recovered-after-handshake-failure": [
+      {
+        "seat": 0,
+        "arena": 0,
+        "continuity": {
+          "input": "keyboard",
+          "paired": 12,
+          "gaps": 0,
+          "casts": [
+            {
+              "paired": 3,
+              "onsetMs": 711.06,
+              "releaseMs": 689.1,
+              "gaps": 0
+            },
+            {
+              "paired": 3,
+              "onsetMs": 731.15,
+              "releaseMs": 686.2,
+              "gaps": 0
+            },
+            {
+              "paired": 3,
+              "onsetMs": 676.45,
+              "releaseMs": 698.9,
+              "gaps": 0
+            },
+            {
+              "paired": 3,
+              "onsetMs": 700.86,
+              "releaseMs": 694.59,
+              "gaps": 0
+            }
+          ]
+        },
+        "canvasMin": [
+          472,
+          218
+        ],
+        "canvasMax": [
+          692,
+          319
+        ],
+        "visibilityChanges": 0,
+        "forcedWebGLDiagnostics": 7,
+        "sockets": 2,
+        "closed": 1,
+        "cycleMs": 13483.6,
+        "holdMs": 8347.2,
+        "snapshots": 58,
+        "pairedSnapshots": 12,
+        "clashSnapshots": 12,
+        "paused": 0,
+        "net": {
+          "sent": 156,
+          "sentHeld": 94,
+          "sentHz": 11.57,
+          "receivedHz": 4.3,
+          "ackRange": [
+            14,
+            163
+          ],
+          "sendGapMs": [
+            84.05,
+            105.37,
+            226.41
+          ],
+          "receiveGapMs": [
+            227.46,
+            296.97,
+            399.69
+          ],
+          "receiveOver500ms": 0,
+          "echoedMs": [
+            282.81,
+            377.94,
+            450.51
+          ],
+          "ackStep": [
+            3,
+            7,
+            7
+          ],
+          "serverTickStep": [
+            7,
+            11,
+            11
+          ]
+        },
+        "latestBothJets": {
+          "intervals": 71,
+          "measuredMs": 2442.6,
+          "fps": 29.07,
+          "p50ms": 33.7,
+          "p95ms": 45.7,
+          "worstMs": 67.8
+        },
+        "cycles": {
+          "intervals": 391,
+          "measuredMs": 13450.9,
+          "fps": 29.07,
+          "p50ms": 33.3,
+          "p95ms": 43.8,
+          "worstMs": 161.7
+        },
+        "hold": {
+          "intervals": 234,
+          "measuredMs": 8228.2,
+          "fps": 28.44,
+          "p50ms": 33.3,
+          "p95ms": 46,
+          "worstMs": 161.7
+        },
+        "bothJets": {
+          "intervals": 44,
+          "measuredMs": 1562.5,
+          "fps": 28.16,
+          "p50ms": 33.5,
+          "p95ms": 53.4,
+          "worstMs": 67.8
+        },
+        "clashing": {
+          "intervals": 44,
+          "measuredMs": 1562.5,
+          "fps": 28.16,
+          "p50ms": 33.5,
+          "p95ms": 53.4,
+          "worstMs": 67.8
+        },
+        "windowsMsFromPress": [
+          [
+            711.06,
+            1151.54
+          ],
+          [
+            5503.65,
+            5968.37
+          ],
+          [
+            9096.25,
+            9545.18
+          ],
+          [
+            12774.96,
+            13223.43
+          ]
+        ],
+        "energyAfterHold": [
+          84.23,
+          82.35
+        ],
+        "hpAfterHold": [
+          84,
+          76
+        ],
+        "projectiles": {
+          "intervals": 51,
+          "measuredMs": 1673.1,
+          "fps": 30.48,
+          "p50ms": 32,
+          "p95ms": 48.3,
+          "worstMs": 60
+        },
+        "heavy": {
+          "intervals": 85,
+          "measuredMs": 2825,
+          "fps": 30.09,
+          "p50ms": 32.7,
+          "p95ms": 41.1,
+          "worstMs": 54.3
+        },
+        "actions": [
+          [
+            0,
+            "projectile",
+            511
+          ],
+          [
+            1,
+            "projectile",
+            512
+          ],
+          [
+            0,
+            "windup",
+            563
+          ],
+          [
+            1,
+            "windup",
+            566
+          ],
+          [
+            0,
+            "heavy",
+            579
+          ],
+          [
+            1,
+            "heavy",
+            580
+          ]
+        ],
+        "uses": [
+          [
+            4,
+            4
+          ],
+          [
+            6,
+            6
+          ]
+        ],
+        "endHP": [
+          54,
+          48
+        ]
+      },
+      {
+        "seat": 1,
+        "arena": 0,
+        "continuity": {
+          "input": "touch",
+          "paired": 11,
+          "gaps": 0,
+          "casts": [
+            {
+              "paired": 3,
+              "onsetMs": 682.49,
+              "releaseMs": 677.82,
+              "gaps": 0
+            },
+            {
+              "paired": 3,
+              "onsetMs": 735.78,
+              "releaseMs": 673.44,
+              "gaps": 0
+            },
+            {
+              "paired": 3,
+              "onsetMs": 456.51,
+              "releaseMs": 682.29,
+              "gaps": 0
+            },
+            {
+              "paired": 2,
+              "onsetMs": 886.87,
+              "releaseMs": 680.74,
+              "gaps": 0
+            }
+          ]
+        },
+        "canvasMin": [
+          500,
+          231
+        ],
+        "canvasMax": [
+          692,
+          319
+        ],
+        "visibilityChanges": 0,
+        "forcedWebGLDiagnostics": 7,
+        "sockets": 2,
+        "closed": 1,
+        "cycleMs": 13490.8,
+        "holdMs": 8362.4,
+        "snapshots": 58,
+        "pairedSnapshots": 11,
+        "clashSnapshots": 11,
+        "paused": 0,
+        "net": {
+          "sent": 156,
+          "sentHeld": 95,
+          "sentHz": 11.56,
+          "receivedHz": 4.3,
+          "ackRange": [
+            13,
+            166
+          ],
+          "sendGapMs": [
+            83.83,
+            103.48,
+            146.85
+          ],
+          "receiveGapMs": [
+            222.1,
+            323.87,
+            433.45
+          ],
+          "receiveOver500ms": 0,
+          "echoedMs": [
+            287.68,
+            402.72,
+            459.13
+          ],
+          "ackStep": [
+            3,
+            5,
+            6
+          ],
+          "serverTickStep": [
+            7,
+            11,
+            14
+          ]
+        },
+        "latestBothJets": {
+          "intervals": 70,
+          "measuredMs": 2320.2,
+          "fps": 30.17,
+          "p50ms": 33.2,
+          "p95ms": 42.2,
+          "worstMs": 53.6
+        },
+        "cycles": {
+          "intervals": 401,
+          "measuredMs": 13457.5,
+          "fps": 29.8,
+          "p50ms": 33.3,
+          "p95ms": 41.6,
+          "worstMs": 96.8
+        },
+        "hold": {
+          "intervals": 243,
+          "measuredMs": 8214.6,
+          "fps": 29.58,
+          "p50ms": 33.5,
+          "p95ms": 45,
+          "worstMs": 96.8
+        },
+        "bothJets": {
+          "intervals": 44,
+          "measuredMs": 1442.2,
+          "fps": 30.51,
+          "p50ms": 32.9,
+          "p95ms": 45.5,
+          "worstMs": 53.6
+        },
+        "clashing": {
+          "intervals": 44,
+          "measuredMs": 1442.2,
+          "fps": 30.51,
+          "p50ms": 32.9,
+          "p95ms": 45.5,
+          "worstMs": 53.6
+        },
+        "windowsMsFromPress": [
+          [
+            682.49,
+            1104.4
+          ],
+          [
+            5500.28,
+            5927.73
+          ],
+          [
+            8874.51,
+            9367.69
+          ],
+          [
+            12971.57,
+            13190.56
+          ]
+        ],
+        "energyAfterHold": [
+          84.23,
+          82.35
+        ],
+        "hpAfterHold": [
+          84,
+          76
+        ],
+        "projectiles": {
+          "intervals": 52,
+          "measuredMs": 1736.3,
+          "fps": 29.95,
+          "p50ms": 33.5,
+          "p95ms": 41,
+          "worstMs": 65.6
+        },
+        "heavy": {
+          "intervals": 81,
+          "measuredMs": 2855,
+          "fps": 28.37,
+          "p50ms": 33.7,
+          "p95ms": 54.5,
+          "worstMs": 79.6
+        },
+        "actions": [
+          [
+            0,
+            "projectile",
+            511
+          ],
+          [
+            1,
+            "projectile",
+            512
+          ],
+          [
+            0,
+            "windup",
+            563
+          ],
+          [
+            1,
+            "windup",
+            566
+          ],
+          [
+            0,
+            "heavy",
+            579
+          ],
+          [
+            1,
+            "heavy",
+            580
+          ]
+        ],
+        "uses": [
+          [
+            4,
+            4
+          ],
+          [
+            6,
+            6
+          ]
+        ],
+        "endHP": [
+          54,
+          48
+        ]
+      }
+    ],
+    "2.8.2-four-paired-bursts": [
+      {
+        "seat": 0,
+        "arena": 0,
+        "continuity": {
+          "input": "keyboard",
+          "paired": 10,
+          "gaps": 0,
+          "casts": [
+            {
+              "paired": 3,
+              "onsetMs": 697.46,
+              "releaseMs": 723.44,
+              "gaps": 0
+            },
+            {
+              "paired": 2,
+              "onsetMs": 780.8,
+              "releaseMs": 729.35,
+              "gaps": 0
+            },
+            {
+              "paired": 3,
+              "onsetMs": 809.18,
+              "releaseMs": 769.42,
+              "gaps": 0
+            },
+            {
+              "paired": 2,
+              "onsetMs": 723.09,
+              "releaseMs": 717.76,
+              "gaps": 0
+            }
+          ]
+        },
+        "canvasMin": [
+          472,
+          218
+        ],
+        "canvasMax": [
+          692,
+          319
+        ],
+        "visibilityChanges": 0,
+        "forcedWebGLDiagnostics": 7,
+        "sockets": 1,
+        "closed": 0,
+        "cycleMs": 14177.6,
+        "holdMs": 8672.4,
+        "snapshots": 60,
+        "pairedSnapshots": 10,
+        "clashSnapshots": 10,
+        "paused": 0,
+        "net": {
+          "sent": 130,
+          "sentHeld": 77,
+          "sentHz": 9.17,
+          "receivedHz": 4.23,
+          "ackRange": [
+            17,
+            141
+          ],
+          "sendGapMs": [
+            98.2,
+            191.35,
+            208.8
+          ],
+          "receiveGapMs": [
+            226.71,
+            332.4,
+            388.95
+          ],
+          "receiveOver500ms": 0,
+          "echoedMs": [
+            328.39,
+            430.85,
+            524.48
+          ],
+          "ackStep": [
+            2,
+            5,
+            7
+          ],
+          "serverTickStep": [
+            6,
+            11,
+            13
+          ]
+        },
+        "latestBothJets": {
+          "intervals": 38,
+          "measuredMs": 1784.6,
+          "fps": 21.29,
+          "p50ms": 32.2,
+          "p95ms": 112,
+          "worstMs": 185.3
+        },
+        "cycles": {
+          "intervals": 310,
+          "measuredMs": 14147.6,
+          "fps": 21.91,
+          "p50ms": 37.8,
+          "p95ms": 95.4,
+          "worstMs": 185.3
+        },
+        "hold": {
+          "intervals": 173,
+          "measuredMs": 8524.2,
+          "fps": 20.3,
+          "p50ms": 38.1,
+          "p95ms": 110,
+          "worstMs": 185.3
+        },
+        "bothJets": {
+          "intervals": 16,
+          "measuredMs": 951.2,
+          "fps": 16.82,
+          "p50ms": 33.2,
+          "p95ms": 185.3,
+          "worstMs": 185.3
+        },
+        "clashing": {
+          "intervals": 16,
+          "measuredMs": 951.2,
+          "fps": 16.82,
+          "p50ms": 33.2,
+          "p95ms": 185.3,
+          "worstMs": 185.3
+        },
+        "windowsMsFromPress": [
+          [
+            697.46,
+            1128.42
+          ],
+          [
+            5656.4,
+            5853.89
+          ],
+          [
+            9632.78,
+            10103.92
+          ],
+          [
+            13292.79,
+            13537.21
+          ]
+        ],
+        "energyAfterHold": [
+          84.7,
+          82.35
+        ],
+        "hpAfterHold": [
+          84,
+          76
+        ],
+        "projectiles": {
+          "intervals": 47,
+          "measuredMs": 1606.1,
+          "fps": 29.26,
+          "p50ms": 33.4,
+          "p95ms": 48,
+          "worstMs": 66.1
+        },
+        "heavy": {
+          "intervals": 82,
+          "measuredMs": 3159.9,
+          "fps": 25.95,
+          "p50ms": 33.4,
+          "p95ms": 90.3,
+          "worstMs": 125.5
+        },
+        "actions": [
+          [
+            0,
+            "projectile",
+            517
+          ],
+          [
+            1,
+            "projectile",
+            519
+          ],
+          [
+            1,
+            "windup",
+            567
+          ],
+          [
+            0,
+            "windup",
+            572
+          ],
+          [
+            1,
+            "heavy",
+            581
+          ],
+          [
+            0,
+            "heavy",
+            588
+          ]
+        ],
+        "uses": [
+          [
+            4,
+            4
+          ],
+          [
+            6,
+            6
+          ]
+        ],
+        "endHP": [
+          54,
+          76
+        ]
+      },
+      {
+        "seat": 1,
+        "arena": 0,
+        "continuity": {
+          "input": "touch",
+          "paired": 10,
+          "gaps": 0,
+          "casts": [
+            {
+              "paired": 3,
+              "onsetMs": 713.7,
+              "releaseMs": 681.56,
+              "gaps": 0
+            },
+            {
+              "paired": 2,
+              "onsetMs": 697.27,
+              "releaseMs": 649.57,
+              "gaps": 0
+            },
+            {
+              "paired": 3,
+              "onsetMs": 896.69,
+              "releaseMs": 659.18,
+              "gaps": 0
+            },
+            {
+              "paired": 2,
+              "onsetMs": 876.67,
+              "releaseMs": 705.98,
+              "gaps": 0
+            }
+          ]
+        },
+        "canvasMin": [
+          472,
+          218
+        ],
+        "canvasMax": [
+          692,
+          319
+        ],
+        "visibilityChanges": 0,
+        "forcedWebGLDiagnostics": 7,
+        "sockets": 1,
+        "closed": 0,
+        "cycleMs": 14191.4,
+        "holdMs": 8690.6,
+        "snapshots": 60,
+        "pairedSnapshots": 10,
+        "clashSnapshots": 10,
+        "paused": 0,
+        "net": {
+          "sent": 157,
+          "sentHeld": 94,
+          "sentHz": 11.06,
+          "receivedHz": 4.23,
+          "ackRange": [
+            13,
+            161
+          ],
+          "sendGapMs": [
+            88,
+            121.85,
+            208.78
+          ],
+          "receiveGapMs": [
+            225.38,
+            334.96,
+            458.32
+          ],
+          "receiveOver500ms": 0,
+          "echoedMs": [
+            298.82,
+            386.18,
+            518.7
+          ],
+          "ackStep": [
+            2,
+            5,
+            7
+          ],
+          "serverTickStep": [
+            7,
+            11,
+            13
+          ]
+        },
+        "latestBothJets": {
+          "intervals": 48,
+          "measuredMs": 1928.4,
+          "fps": 24.89,
+          "p50ms": 33.5,
+          "p95ms": 48.9,
+          "worstMs": 217.8
+        },
+        "cycles": {
+          "intervals": 400,
+          "measuredMs": 14161.2,
+          "fps": 28.25,
+          "p50ms": 33.6,
+          "p95ms": 49.3,
+          "worstMs": 217.8
+        },
+        "hold": {
+          "intervals": 234,
+          "measuredMs": 8552.4,
+          "fps": 27.36,
+          "p50ms": 33.7,
+          "p95ms": 54.6,
+          "worstMs": 217.8
+        },
+        "bothJets": {
+          "intervals": 23,
+          "measuredMs": 1089.2,
+          "fps": 21.12,
+          "p50ms": 33.5,
+          "p95ms": 130.7,
+          "worstMs": 217.8
+        },
+        "clashing": {
+          "intervals": 23,
+          "measuredMs": 1089.2,
+          "fps": 21.12,
+          "p50ms": 33.5,
+          "p95ms": 130.7,
+          "worstMs": 217.8
+        },
+        "windowsMsFromPress": [
+          [
+            713.7,
+            1174.27
+          ],
+          [
+            5582.67,
+            5788.15
+          ],
+          [
+            9729.69,
+            10188.63
+          ],
+          [
+            13445.47,
+            13675.05
+          ]
+        ],
+        "energyAfterHold": [
+          84.7,
+          82.35
+        ],
+        "hpAfterHold": [
+          84,
+          76
+        ],
+        "projectiles": {
+          "intervals": 49,
+          "measuredMs": 1639.2,
+          "fps": 29.89,
+          "p50ms": 33.6,
+          "p95ms": 39.2,
+          "worstMs": 63.8
+        },
+        "heavy": {
+          "intervals": 72,
+          "measuredMs": 3324.2,
+          "fps": 21.66,
+          "p50ms": 36.9,
+          "p95ms": 100.4,
+          "worstMs": 107.2
+        },
+        "actions": [
+          [
+            0,
+            "projectile",
+            517
+          ],
+          [
+            1,
+            "projectile",
+            519
+          ],
+          [
+            1,
+            "windup",
+            567
+          ],
+          [
+            0,
+            "windup",
+            572
+          ],
+          [
+            1,
+            "heavy",
+            581
+          ],
+          [
+            0,
+            "heavy",
+            588
+          ]
+        ],
+        "uses": [
+          [
+            4,
+            4
+          ],
+          [
+            6,
+            6
+          ]
+        ],
+        "endHP": [
+          54,
+          76
+        ]
+      }
+    ],
+    "2.8.2-six-paired-bursts-heavy-interrupted": [
+      {
+        "seat": 0,
+        "arena": 0,
+        "continuity": {
+          "input": "keyboard",
+          "paired": 17,
+          "gaps": 0,
+          "casts": [
+            {
+              "paired": 3,
+              "onsetMs": 725.35,
+              "releaseMs": 668.64,
+              "gaps": 0
+            },
+            {
+              "paired": 3,
+              "onsetMs": 676.74,
+              "releaseMs": 678.69,
+              "gaps": 0
+            },
+            {
+              "paired": 3,
+              "onsetMs": 941.56,
+              "releaseMs": 700.01,
+              "gaps": 0
+            },
+            {
+              "paired": 3,
+              "onsetMs": 659.22,
+              "releaseMs": 654.51,
+              "gaps": 0
+            },
+            {
+              "paired": 3,
+              "onsetMs": 681,
+              "releaseMs": 681.8,
+              "gaps": 0
+            },
+            {
+              "paired": 2,
+              "onsetMs": 689.02,
+              "releaseMs": 679.17,
+              "gaps": 0
+            }
+          ]
+        },
+        "canvasMin": [
+          472,
+          218
+        ],
+        "canvasMax": [
+          692,
+          319
+        ],
+        "visibilityChanges": 0,
+        "forcedWebGLDiagnostics": 7,
+        "sockets": 1,
+        "closed": 0,
+        "cycleMs": 21688.1,
+        "holdMs": 11323.8,
+        "snapshots": 92,
+        "pairedSnapshots": 17,
+        "clashSnapshots": 17,
+        "paused": 0,
+        "net": {
+          "sent": 237,
+          "sentHeld": 123,
+          "sentHz": 10.93,
+          "receivedHz": 4.24,
+          "ackRange": [
+            18,
+            253
+          ],
+          "sendGapMs": [
+            85.69,
+            127.92,
+            259.5
+          ],
+          "receiveGapMs": [
+            219.18,
+            339.81,
+            482.57
+          ],
+          "receiveOver500ms": 0,
+          "echoedMs": [
+            300.01,
+            434.79,
+            580.24
+          ],
+          "ackStep": [
+            2,
+            5,
+            8
+          ],
+          "serverTickStep": [
+            7,
+            11,
+            14
+          ]
+        },
+        "latestBothJets": {
+          "intervals": 88,
+          "measuredMs": 3505.4,
+          "fps": 25.1,
+          "p50ms": 35.7,
+          "p95ms": 72.2,
+          "worstMs": 100.3
+        },
+        "cycles": {
+          "intervals": 583,
+          "measuredMs": 21655.9,
+          "fps": 26.92,
+          "p50ms": 34,
+          "p95ms": 63.4,
+          "worstMs": 106.7
+        },
+        "hold": {
+          "intervals": 302,
+          "measuredMs": 11062.2,
+          "fps": 27.3,
+          "p50ms": 33.5,
+          "p95ms": 62.3,
+          "worstMs": 106.7
+        },
+        "bothJets": {
+          "intervals": 56,
+          "measuredMs": 2199.8,
+          "fps": 25.46,
+          "p50ms": 35.7,
+          "p95ms": 72.9,
+          "worstMs": 100.3
+        },
+        "clashing": {
+          "intervals": 56,
+          "measuredMs": 2199.8,
+          "fps": 25.46,
+          "p50ms": 35.7,
+          "p95ms": 72.9,
+          "worstMs": 100.3
+        },
+        "windowsMsFromPress": [
+          [
+            725.35,
+            1255.28
+          ],
+          [
+            5533.54,
+            5998.95
+          ],
+          [
+            9704.46,
+            10094.83
+          ],
+          [
+            13403.72,
+            13861.34
+          ],
+          [
+            17070.7,
+            17505.22
+          ],
+          [
+            20924.92,
+            21153.72
+          ]
+        ],
+        "energyAfterHold": [
+          84.7,
+          83.76
+        ],
+        "hpAfterHold": [
+          80,
+          70
+        ],
+        "projectiles": {
+          "intervals": 49,
+          "measuredMs": 1651,
+          "fps": 29.68,
+          "p50ms": 33.9,
+          "p95ms": 50,
+          "worstMs": 68.3
+        },
+        "heavy": {
+          "intervals": 143,
+          "measuredMs": 5270.2,
+          "fps": 27.13,
+          "p50ms": 33.5,
+          "p95ms": 67.3,
+          "worstMs": 91.7
+        },
+        "actions": [
+          [
+            1,
+            "projectile",
+            761
+          ],
+          [
+            0,
+            "projectile",
+            763
+          ],
+          [
+            0,
+            "windup",
+            812
+          ],
+          [
+            1,
+            "windup",
+            818
+          ],
+          [
+            0,
+            "heavy",
+            828
+          ]
+        ],
+        "uses": [
+          [
+            6,
+            6
+          ],
+          [
+            8,
+            8
+          ]
+        ],
+        "endHP": [
+          80,
+          34
+        ]
+      },
+      {
+        "seat": 1,
+        "arena": 0,
+        "continuity": {
+          "input": "touch",
+          "paired": 15,
+          "gaps": 0,
+          "casts": [
+            {
+              "paired": 2,
+              "onsetMs": 886.57,
+              "releaseMs": 674.14,
+              "gaps": 0
+            },
+            {
+              "paired": 3,
+              "onsetMs": 671.28,
+              "releaseMs": 686.41,
+              "gaps": 0
+            },
+            {
+              "paired": 3,
+              "onsetMs": 800.42,
+              "releaseMs": 499.68,
+              "gaps": 0
+            },
+            {
+              "paired": 2,
+              "onsetMs": 893.51,
+              "releaseMs": 695.58,
+              "gaps": 0
+            },
+            {
+              "paired": 3,
+              "onsetMs": 806.8,
+              "releaseMs": 691.77,
+              "gaps": 0
+            },
+            {
+              "paired": 2,
+              "onsetMs": 693.14,
+              "releaseMs": 731.98,
+              "gaps": 0
+            }
+          ]
+        },
+        "canvasMin": [
+          472,
+          218
+        ],
+        "canvasMax": [
+          692,
+          319
+        ],
+        "visibilityChanges": 0,
+        "forcedWebGLDiagnostics": 7,
+        "sockets": 1,
+        "closed": 0,
+        "cycleMs": 21736.4,
+        "holdMs": 11482.8,
+        "snapshots": 91,
+        "pairedSnapshots": 15,
+        "clashSnapshots": 15,
+        "paused": 0,
+        "net": {
+          "sent": 237,
+          "sentHeld": 123,
+          "sentHz": 10.9,
+          "receivedHz": 4.19,
+          "ackRange": [
+            12,
+            243
+          ],
+          "sendGapMs": [
+            85.83,
+            127.09,
+            204.15
+          ],
+          "receiveGapMs": [
+            225.56,
+            345.5,
+            440.25
+          ],
+          "receiveOver500ms": 0,
+          "echoedMs": [
+            306.16,
+            450.77,
+            536.24
+          ],
+          "ackStep": [
+            2,
+            5,
+            6
+          ],
+          "serverTickStep": [
+            7,
+            12,
+            18
+          ]
+        },
+        "latestBothJets": {
+          "intervals": 74,
+          "measuredMs": 3015.3,
+          "fps": 24.54,
+          "p50ms": 35.4,
+          "p95ms": 81,
+          "worstMs": 126.2
+        },
+        "cycles": {
+          "intervals": 600,
+          "measuredMs": 21686.1,
+          "fps": 27.67,
+          "p50ms": 33.8,
+          "p95ms": 57.1,
+          "worstMs": 126.2
+        },
+        "hold": {
+          "intervals": 304,
+          "measuredMs": 11276.8,
+          "fps": 26.96,
+          "p50ms": 34.1,
+          "p95ms": 63.9,
+          "worstMs": 126.2
+        },
+        "bothJets": {
+          "intervals": 42,
+          "measuredMs": 1724.4,
+          "fps": 24.36,
+          "p50ms": 34.6,
+          "p95ms": 81,
+          "worstMs": 126.2
+        },
+        "clashing": {
+          "intervals": 42,
+          "measuredMs": 1724.4,
+          "fps": 24.36,
+          "p50ms": 34.6,
+          "p95ms": 81,
+          "worstMs": 126.2
+        },
+        "windowsMsFromPress": [
+          [
+            886.57,
+            1119.77
+          ],
+          [
+            5510.37,
+            5973.31
+          ],
+          [
+            9513.02,
+            9934.96
+          ],
+          [
+            13616.01,
+            13843.01
+          ],
+          [
+            17196.8,
+            17625.99
+          ],
+          [
+            20908.14,
+            21157.69
+          ]
+        ],
+        "energyAfterHold": [
+          84.7,
+          83.76
+        ],
+        "hpAfterHold": [
+          80,
+          70
+        ],
+        "projectiles": {
+          "intervals": 45,
+          "measuredMs": 1699.7,
+          "fps": 26.48,
+          "p50ms": 36.2,
+          "p95ms": 64.9,
+          "worstMs": 74.1
+        },
+        "heavy": {
+          "intervals": 71,
+          "measuredMs": 5331,
+          "fps": 13.32,
+          "p50ms": 74.4,
+          "p95ms": 145.2,
+          "worstMs": 189.7
+        },
+        "actions": [
+          [
+            1,
+            "projectile",
+            761
+          ],
+          [
+            0,
+            "projectile",
+            763
+          ],
+          [
+            0,
+            "windup",
+            812
+          ],
+          [
+            1,
+            "windup",
+            818
+          ],
+          [
+            0,
+            "heavy",
+            828
+          ]
+        ],
+        "uses": [
+          [
+            6,
+            6
+          ],
+          [
+            8,
+            8
+          ]
+        ],
+        "endHP": [
+          80,
+          34
+        ]
+      }
+    ],
+    "2.8.2-six-paired-bursts-repeat": [
+      {
+        "seat": 0,
+        "arena": 0,
+        "continuity": {
+          "input": "keyboard",
+          "paired": 18,
+          "gaps": 0,
+          "casts": [
+            {
+              "paired": 3,
+              "onsetMs": 703.52,
+              "releaseMs": 719.86,
+              "gaps": 0
+            },
+            {
+              "paired": 3,
+              "onsetMs": 678.27,
+              "releaseMs": 704.36,
+              "gaps": 0
+            },
+            {
+              "paired": 3,
+              "onsetMs": 712.92,
+              "releaseMs": 756.83,
+              "gaps": 0
+            },
+            {
+              "paired": 3,
+              "onsetMs": 884.18,
+              "releaseMs": 712.07,
+              "gaps": 0
+            },
+            {
+              "paired": 3,
+              "onsetMs": 692.3,
+              "releaseMs": 768.68,
+              "gaps": 0
+            },
+            {
+              "paired": 3,
+              "onsetMs": 689.53,
+              "releaseMs": 698.16,
+              "gaps": 0
+            }
+          ]
+        },
+        "canvasMin": [
+          472,
+          218
+        ],
+        "canvasMax": [
+          692,
+          319
+        ],
+        "visibilityChanges": 0,
+        "forcedWebGLDiagnostics": 7,
+        "sockets": 1,
+        "closed": 0,
+        "cycleMs": 22468.2,
+        "holdMs": 11780.5,
+        "snapshots": 92,
+        "pairedSnapshots": 18,
+        "clashSnapshots": 18,
+        "paused": 0,
+        "net": {
+          "sent": 202,
+          "sentHeld": 102,
+          "sentHz": 8.99,
+          "receivedHz": 4.09,
+          "ackRange": [
+            13,
+            210
+          ],
+          "sendGapMs": [
+            98.31,
+            169.94,
+            921.52
+          ],
+          "receiveGapMs": [
+            225.51,
+            369.71,
+            944.94
+          ],
+          "receiveOver500ms": 1,
+          "echoedMs": [
+            335.27,
+            491.81,
+            1079.77
+          ],
+          "ackStep": [
+            2,
+            5,
+            7
+          ],
+          "serverTickStep": [
+            7,
+            12,
+            31
+          ]
+        },
+        "latestBothJets": {
+          "intervals": 67,
+          "measuredMs": 4220.2,
+          "fps": 15.88,
+          "p50ms": 48.7,
+          "p95ms": 132.7,
+          "worstMs": 465.6
+        },
+        "cycles": {
+          "intervals": 516,
+          "measuredMs": 22408.5,
+          "fps": 23.03,
+          "p50ms": 38.5,
+          "p95ms": 75.4,
+          "worstMs": 465.6
+        },
+        "hold": {
+          "intervals": 240,
+          "measuredMs": 11564.4,
+          "fps": 20.75,
+          "p50ms": 40,
+          "p95ms": 107.4,
+          "worstMs": 465.6
+        },
+        "bothJets": {
+          "intervals": 35,
+          "measuredMs": 1772.9,
+          "fps": 19.74,
+          "p50ms": 47,
+          "p95ms": 86.1,
+          "worstMs": 124.8
+        },
+        "clashing": {
+          "intervals": 35,
+          "measuredMs": 1772.9,
+          "fps": 19.74,
+          "p50ms": 47,
+          "p95ms": 86.1,
+          "worstMs": 124.8
+        },
+        "windowsMsFromPress": [
+          [
+            1648.46,
+            1806.58
+          ],
+          [
+            5637.17,
+            6109.68
+          ],
+          [
+            9640.72,
+            10043.53
+          ],
+          [
+            13822.38,
+            14252.14
+          ],
+          [
+            17656.9,
+            18109.05
+          ],
+          [
+            21553.63,
+            21995.04
+          ]
+        ],
+        "energyAfterHold": [
+          84.23,
+          83.76
+        ],
+        "hpAfterHold": [
+          76,
+          64
+        ],
+        "projectiles": {
+          "intervals": 53,
+          "measuredMs": 1765.2,
+          "fps": 30.02,
+          "p50ms": 33.9,
+          "p95ms": 48.8,
+          "worstMs": 63.8
+        },
+        "heavy": {
+          "intervals": 47,
+          "measuredMs": 3761.7,
+          "fps": 12.49,
+          "p50ms": 70.9,
+          "p95ms": 275,
+          "worstMs": 415.3
+        },
+        "actions": [
+          [
+            0,
+            "projectile",
+            780
+          ],
+          [
+            1,
+            "projectile",
+            789
+          ],
+          [
+            0,
+            "windup",
+            834
+          ],
+          [
+            0,
+            "heavy",
+            850
+          ],
+          [
+            1,
+            "windup",
+            851
+          ],
+          [
+            1,
+            "heavy",
+            865
+          ]
+        ],
+        "uses": [
+          [
+            6,
+            6
+          ],
+          [
+            8,
+            8
+          ]
+        ],
+        "endHP": [
+          46,
+          36
+        ]
+      },
+      {
+        "seat": 1,
+        "arena": 0,
+        "continuity": {
+          "input": "touch",
+          "paired": 18,
+          "gaps": 0,
+          "casts": [
+            {
+              "paired": 3,
+              "onsetMs": 738.08,
+              "releaseMs": 681.42,
+              "gaps": 0
+            },
+            {
+              "paired": 3,
+              "onsetMs": 704.24,
+              "releaseMs": 468.01,
+              "gaps": 0
+            },
+            {
+              "paired": 3,
+              "onsetMs": 731.79,
+              "releaseMs": 826.4,
+              "gaps": 0
+            },
+            {
+              "paired": 3,
+              "onsetMs": 697.43,
+              "releaseMs": 719,
+              "gaps": 0
+            },
+            {
+              "paired": 3,
+              "onsetMs": 747.94,
+              "releaseMs": 751.54,
+              "gaps": 0
+            },
+            {
+              "paired": 3,
+              "onsetMs": 738.86,
+              "releaseMs": 709.12,
+              "gaps": 0
+            }
+          ]
+        },
+        "canvasMin": [
+          472,
+          218
+        ],
+        "canvasMax": [
+          692,
+          319
+        ],
+        "visibilityChanges": 0,
+        "forcedWebGLDiagnostics": 7,
+        "sockets": 1,
+        "closed": 0,
+        "cycleMs": 22615.8,
+        "holdMs": 12155.7,
+        "snapshots": 96,
+        "pairedSnapshots": 18,
+        "clashSnapshots": 18,
+        "paused": 0,
+        "net": {
+          "sent": 210,
+          "sentHeld": 107,
+          "sentHz": 9.29,
+          "receivedHz": 4.24,
+          "ackRange": [
+            13,
+            220
+          ],
+          "sendGapMs": [
+            94.34,
+            185.26,
+            393.56
+          ],
+          "receiveGapMs": [
+            228.59,
+            330.74,
+            438.88
+          ],
+          "receiveOver500ms": 0,
+          "echoedMs": [
+            333.28,
+            483.34,
+            523.2
+          ],
+          "ackStep": [
+            2,
+            4,
+            6
+          ],
+          "serverTickStep": [
+            7,
+            12,
+            14
+          ]
+        },
+        "latestBothJets": {
+          "intervals": 66,
+          "measuredMs": 3674.6,
+          "fps": 17.96,
+          "p50ms": 49.4,
+          "p95ms": 97.1,
+          "worstMs": 284.5
+        },
+        "cycles": {
+          "intervals": 542,
+          "measuredMs": 22568.6,
+          "fps": 24.02,
+          "p50ms": 37,
+          "p95ms": 75.1,
+          "worstMs": 284.5
+        },
+        "hold": {
+          "intervals": 278,
+          "measuredMs": 11832.8,
+          "fps": 23.49,
+          "p50ms": 37,
+          "p95ms": 81.2,
+          "worstMs": 284.5
+        },
+        "bothJets": {
+          "intervals": 37,
+          "measuredMs": 2208.4,
+          "fps": 16.75,
+          "p50ms": 51.4,
+          "p95ms": 104.3,
+          "worstMs": 284.5
+        },
+        "clashing": {
+          "intervals": 37,
+          "measuredMs": 2208.4,
+          "fps": 16.75,
+          "p50ms": 51.4,
+          "p95ms": 104.3,
+          "worstMs": 284.5
+        },
+        "windowsMsFromPress": [
+          [
+            738.08,
+            1186.62
+          ],
+          [
+            5685.54,
+            6123.56
+          ],
+          [
+            9679.99,
+            10125.54
+          ],
+          [
+            13681.93,
+            14157.88
+          ],
+          [
+            17735.84,
+            18164.43
+          ],
+          [
+            21631.96,
+            22065.79
+          ]
+        ],
+        "energyAfterHold": [
+          87.05,
+          86.58
+        ],
+        "hpAfterHold": [
+          76,
+          64
+        ],
+        "projectiles": {
+          "intervals": 50,
+          "measuredMs": 1746.1,
+          "fps": 28.64,
+          "p50ms": 35.6,
+          "p95ms": 54.1,
+          "worstMs": 62
+        },
+        "heavy": {
+          "intervals": 55,
+          "measuredMs": 3951.4,
+          "fps": 13.92,
+          "p50ms": 49.6,
+          "p95ms": 208,
+          "worstMs": 227.8
+        },
+        "actions": [
+          [
+            0,
+            "projectile",
+            780
+          ],
+          [
+            1,
+            "projectile",
+            789
+          ],
+          [
+            0,
+            "windup",
+            834
+          ],
+          [
+            0,
+            "heavy",
+            850
+          ],
+          [
+            1,
+            "windup",
+            851
+          ],
+          [
+            1,
+            "heavy",
+            865
+          ]
+        ],
+        "uses": [
+          [
+            6,
+            6
+          ],
+          [
+            8,
+            8
+          ]
+        ],
+        "endHP": [
+          46,
+          36
+        ]
+      }
+    ]
+  },
+  "fixedCPU": [
+    {
+      "type": "clash",
+      "stats": [
+        {
+          "version": "reference",
+          "frames": 150,
+          "medianMs": 6.6,
+          "p95Ms": 11.4
+        },
+        {
+          "version": "current",
+          "frames": 150,
+          "medianMs": 6.1,
+          "p95Ms": 8.3
+        }
+      ]
+    },
+    {
+      "type": "heavy",
+      "stats": [
+        {
+          "version": "reference",
+          "frames": 252,
+          "medianMs": 10.1,
+          "p95Ms": 12
+        },
+        {
+          "version": "current",
+          "frames": 252,
+          "medianMs": 7.8,
+          "p95Ms": 9.4
+        }
+      ]
+    }
+  ]
+}
