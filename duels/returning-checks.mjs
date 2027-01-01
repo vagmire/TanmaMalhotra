@@ -18,12 +18,12 @@ const watch=async (p,code)=>p.evaluate(async code=>{
 },code)
 try{
  const [a,b]=await Promise.all([0,1].map(async i=>{
-  const c=await browser.newContext({isMobile:!!i,hasTouch:!!i,viewport:i?{width:640,height:360}:{width:844,height:390}})
+  const c=await browser.newContext({ignoreHTTPSErrors:process.env.QA_TRUST_PROXY==='1',isMobile:!!i,hasTouch:!!i,viewport:i?{width:640,height:360}:{width:844,height:390}})
   const p=await c.newPage();p.setDefaultTimeout(45000)
   await p.addInitScript(()=>Object.defineProperty(navigator,'clipboard',{value:{writeText:async t=>{window.observerKey=t}}}))
   p.on('pageerror',e=>errors.push(e.message))
   p.on('websocket',ws=>ws.on('framereceived',e=>{const d=JSON.parse(e.payload);if(d.game&&d.people)frames[i].push([d.matchId,d.phase,d.game.players.map(p=>p.kind),d.series,d.game.players.map(p=>p.hp)])}))
-  await p.goto(url,{timeout:75000});assert.equal(await p.title(),'Aetherborn 2.8.1')
+  await p.goto(url,{timeout:75000});assert.equal(await p.title(),'Aetherborn 2.8.2')
   await p.selectOption('#quality',{index:3});return p
  }))
  await a.selectOption('#format','quick');await a.fill('#name','Vega');await a.click('#private');await a.click('#create')

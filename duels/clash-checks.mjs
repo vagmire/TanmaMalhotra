@@ -53,7 +53,7 @@ try{
  for(const row of out.slice(2)){
   assert(row.both&&row.clash,'Both attacks must meet')
   assert(row.points>=550&&row.fx>=73&&row.triangles>=37450,'Missing scene content')
-  assert(row.calls<=102,'Exceeded full-scene draw budget')
+  assert(row.calls<=60,'Exceeded full-scene draw budget')
   assert(row.compile===0&&row.link===0,'Clash still compiles shader programs on demand')
  }
  console.log('PASS full-scene WebGL clash work at 844×390, tier 1, coarse touch')
