@@ -6,7 +6,7 @@ import {buildSync} from 'esbuild'
 import assert from 'node:assert/strict'
 const read=name=>fs.readFileSync(name,'utf8')
 const source=['import * as T from "./three.js";',read('arena.js'),read('graphics.js'),
- read('client.js').replaceAll('requestAnimationFrame(frame)',''),
+ read('client.js').replace('function apply(d){','function apply(d){window.presents++;').replaceAll('requestAnimationFrame(frame)',''),
  `window.checkCadence=()=>{
  const measured=[],warnings=[];
  const tier=$('quality');tier.selectedIndex=3;tier.onchange();
@@ -38,7 +38,27 @@ const source=['import * as T from "./three.js";',read('arena.js'),read('graphics
    const rgb=el.getContext('2d').getImageData(0,0,1,1).data;
    if(!(rgb[0]|rgb[1]|rgb[2]))black++
  }
- return {measured,resize,clears,black}
+ // A 205 ms backlog has six simulation steps but needs just one HUD refresh.
+ renderer.render=()=>{};solo=true;intro=0;acc=0;renderAt=0;
+ round=duel([0,1]);state.game=round;state.me=seatNo=0;lastRound=round.number
+ window.presents=0;frame(last+205)
+ const backlog=[round.t,window.presents]
+ // Burst reuse, expiry, partial expiry and rematch during a full burst.
+ clearFX()
+ const identities=new Set(debrisPool)
+ let recycled=0
+ for(let j=0;j<20;j++){
+   burst(V(),hot,220)
+   if(effects.length!==180||debrisPool.length)throw Error('Wrong burst capacity')
+   tickFlames(.32)
+   burst(V(),hot,220)
+   if(j%2)tickFlames(1)
+   else clearFX()
+   if(effects.length||debrisPool.length!==180||new Set(debrisPool).size!==180||
+     debrisPool.some(e=>!identities.has(e)||e.o.parent))throw Error('Leaked particle')
+   recycled++
+ }
+ return {measured,resize,clears,black,backlog,recycled}
 }`].join('\n')
 const js=buildSync({stdin:{contents:source,resolveDir:process.cwd()},bundle:true,write:false,minify:true}).outputFiles[0].text
 const b=await chromium.launch({executablePath:process.env.CHROMIUM||undefined,args:['--disable-gpu','--disable-webgl']})
@@ -50,5 +70,6 @@ try{
  const result=await p.evaluate(()=>window.checkCadence())
  console.log(result)
  assert.deepEqual(result.measured,[90,90,90])
+ assert.deepEqual(result.backlog,[6,1]);assert.equal(result.recycled,20)
  assert.equal(result.resize,1);assert.equal(result.clears,0);assert.equal(result.black,0)
 }finally{await b.close()}

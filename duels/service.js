@@ -114,7 +114,14 @@ function view(r,i,now){
  let game=r.g;
  if(game?.events.length&&game.t-game.events[0].t>18)
    game={...game,events:game.events.filter(e=>cueAlive(game.t,e))};
- return {public:!!r.public,paired:!!r.paired,rival:r.rival,series:r.series,matchNo:r.matchNo,
+ // A button press is acknowledged when it enters the queue, sometimes
+ // before the first eligible tick. Bridge this gap on the owner's
+ // screen only. No jet, hit, charge or energy is granted before step().
+ const p=game?.players[i],queue=r.people[i].pending;
+ const queuedJet=r.phase==='fight'&&!r.pause&&!game.rest&&!p.jet&&!p.beamRelease&&
+   !p.cd[0]&&p.beamHeat<beamLimit&&!p.wind&&!p.dash&&!p.lock&&p.energy>=costs[0]&&
+   queue.at(-1)?.held&&queue.some(c=>c.held&&c.key===0);
+ return {queuedJet:queuedJet||undefined,public:!!r.public,paired:!!r.paired,rival:r.rival,series:r.series,matchNo:r.matchNo,
    watchKey:i===0?r.watchKey:undefined,readyMs:r.deadline?Math.max(0,r.deadline-now):0,
    reconnectMs:r.pause?Math.max(0,30000-now+Math.min(...r.people.map(freshAt))):0,
    arena:r.arena||0,best:r.best,code:r.code,me:i,matchId:r.matchId,cancelled:!!r.cancelled,phase:r.phase,reason:r.reason,remaining:Math.max(0,r.start-(r.pause||now))||0,paused:!!r.pause,people:r.people.map(p=>({name:p.name,kind:p.kind,nextKind:p.nextKind,ready:p.ready,waiting:now-freshAt(p)>pauseGrace})),game,ack:r.people[i].seq,action:r.people[i].action}
@@ -205,6 +212,10 @@ function mailCommand(db,m,code,tok,packet,invalidate=false){
     WHERE code=? AND (json_extract(body,'$.people[0].token')=? OR json_extract(body,'$.people[1].token')=?)
     RETURNING rev,body,updated,queue,box0,box1`).bind(...(invalidate?[Date.now()-500]:[]),tok,terminal,incomingSeq,packet,tok,terminal,incomingSeq,packet,code,tok,tok).first();
 }
+// A transition between stopped and moving must not be one packet late
+// just because the opponent won the last database revision. Ordinary
+// stick updates stay on the one-statement path.
+function moving(m){return Math.hypot(clip(m.x),clip(m.z),clip(m.lift))>.12}
 // Do not leave attacks, dodges or lifts behind a pending database round trip.
 // Only deposit a validated input. The normal room loop is the sole writer
 // of simulation state and replies, so snapshots stay ordered.
@@ -219,16 +230,18 @@ function mailEdge(db,stream,queued,busy,m,stamp,ping){
  const prior=pending||busy;
  if(m.seq<=prior.seq)return;
  const edge=m.held!==prior.held&&stamp.arrived-(stream.edgeAt??-Infinity)>=160;
+ const drive=!pending&&moving(m)!==prior.moving&&stamp.arrived-(stream.driveAt??-Infinity)>=180;
  const tap=stamp.arrived-(stream.tapAt??-Infinity)>=160&&stamp.actions.some(a=>
    a.action>stream.action&&a.action-stream.action<=4096&&
    !prior.actions.some(b=>b.action===a.action));
- if(!edge&&!tap){
+ if(!edge&&!tap&&!drive){
    if(pending&&m.held===pending.held)stamp.early=pending;
    return
  }
  if(edge)stream.edgeAt=stamp.arrived;
  if(tap)stream.tapAt=stamp.arrived;
- stamp.early={seq:m.seq,held:m.held,actions:stamp.actions,
+ if(drive)stream.driveAt=stamp.arrived;
+ stamp.early={seq:m.seq,held:m.held,actions:stamp.actions,moving:moving(m),
    reply:mailCommand(db,m,stream.code,stream.token,packCommand(m,ping,stamp),true).catch(()=>null)}
 }
 async function handle(db,m,ping,stream,stamp){
@@ -264,7 +277,10 @@ async function handle(db,m,ping,stream,stamp){
   if(stream)stream.row=null;
   // A new press or release must enter the inbox immediately. Waiting a
   // heartbeat to see it can put simultaneous heavy casts three ticks apart.
-  const fast=m.op==='input'&&cached&&stream.token===tok&&stream.code===code&&
+  const drive=m.op==='input'&&cached&&stream.moving!==moving(m)&&
+    stamp.arrived-(stream.driveAt??-Infinity)>=180;
+  if(drive)stream.driveAt=stamp.arrived;
+  const fast=m.op==='input'&&cached&&!drive&&stream.token===tok&&stream.code===code&&
     stream.held===(m.held===true)&&!actions.some(a=>a.action>stream.action)&&
     now-cached.updated<900&&m.matchId===stream.match&&m.roundNo===stream.number;
   // In-flight HTTP writes can finish out of order. A stale packet must
@@ -367,7 +383,7 @@ async function handle(db,m,ping,stream,stamp){
      if(!result)return {error:'Room expired'};
      const current=JSON.parse(result.body);
      if(stream&&current.phase==='fight'&&!current.pause&&!current.g.rest)
-       Object.assign(stream,{row:result,code,token:tok,match:current.matchId,number:current.g.number,held:m.held===true,action:current.people[i].action});
+       Object.assign(stream,{row:result,code,moving:moving(m),token:tok,match:current.matchId,number:current.g.number,held:m.held===true,action:current.people[i].action});
      return view(current,i,Date.now())
    }
    const done=await db.prepare('UPDATE duels_v5 SET rev=rev+1,body=?,updated=? WHERE code=? AND rev=?').bind(JSON.stringify(r),now,code,row.rev).run();
@@ -452,7 +468,7 @@ export default {async fetch(req,env){
       }
       try{
         do{
-          busy={seq:msg.seq,held:msg.held,actions:stamp.actions};
+          busy={seq:msg.seq,held:msg.held,actions:stamp.actions,moving:moving(msg)};
           let reply=await rpc(env,msg,ping,stream,stamp);reply.echo=msg.seq;
           if(Date.now()-sent>2500){probe=session();sent=Date.now();reply.probe=probe}
           server.send(JSON.stringify(reply));
