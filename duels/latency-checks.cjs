@@ -6,14 +6,16 @@ const selectFn=client.slice(client.indexOf('function select(k){'),client.indexOf
 const lobbyFns=client.slice(client.indexOf('let expedite=null'),client.indexOf('async function pump('))
 const code=`
 function miniClient(d){
-let finishAt=0,state,seatNo,latest,round=null,solo=false,desired=null,selectPending=false,pick=0,seen=0,snap=true,lastRound=0,brain={},stateBeforePause=false,active,playing,skipVote,names=['Vulkar','Aquoro'],auth={token:d.token,code:d.code},duo=[[{},{}],[{},{}]],pending=[],seq=0,via="WS",rtt=11,serial=0,epoch=1,disconnected=false,clock,performance={now:()=>now},setInterval=f=>clock=f;
+let finishAt=0,state,seatNo,latest,round=null,solo=false,desired=null,selectPending=false,pick=0,seen=0,snap=true,lastRound=0,brain={},stateBeforePause=false,active,playing,skipVote,names=['Vulkar','Aquoro'],auth={token:d.token,code:d.code},duo=[[{},{}],[{},{}]],pending=[],seq=0,via="WS",rtt=11,serial=0,epoch=1,disconnected=false,clock,performance={now:()=>now},wakeups=0;
+const setTimeout=(fn,ms)=>{assert(!clock,'only one scheduled send');return clock={fn,due:now+ms}};
+const clearTimeout=timer=>{if(timer===clock)clock=null};
 const canAct=()=>true,feedback=()=>{},tone=()=>{},show=()=>{},display=()=>{},release=()=>{pending=[]},resetView=()=>{},clearFX=()=>{},input=()=>({key:-1});
 const html={format:{value:'best'},traits:{textContent:'Volcanic Hit · Flamethrower · Ember · Fire Cut'}},$=id=>html[id]??(html[id]={classList:{toggle:()=>{}}});
 ${applyFn}
 ${selectFn}
 ${lobbyFns}
 const out=[],heard=[],socket={readyState:1,send(data){out.push(JSON.parse(data))}}
-return {apply,roomPacket,press(key,fields){pending.push({key,action:++serial,...fields});expedite()},out,activate(d){seq=d.ack;apply(d);playStream(epoch,socket)},async tick(drop){clock();while(out.length){const m=out.shift();const reply=await send(m);reply.echo=m.seq;if(!drop)heard.push({due:now+720,data:JSON.stringify(reply)});if(m.actions.length)commands.push({m,t:now})}while(heard.length&&heard[0].due<=now)socket.onmessage(heard.shift())}}
+return {apply,roomPacket,press(key,fields){pending.push({key,action:++serial,...fields});expedite()},out,activate(d){seq=d.ack;apply(d);playStream(epoch,socket)},wakes:()=>wakeups,async tick(drop){if(clock&&clock.due<=now){const {fn}=clock;clock=null;wakeups++;fn()}while(out.length){const m=out.shift();const reply=await send(m);reply.echo=m.seq;if(!drop)heard.push({due:now+720,data:JSON.stringify(reply)});if(m.actions.length)commands.push({m,t:now})}while(heard.length&&heard[0].due<=now)socket.onmessage(heard.shift())}}
 }
 const commands=[];
 (async()=>{
@@ -36,6 +38,8 @@ const commands=[];
  assert(!r.pause);assert.equal(r.g.stats[0].uses,1);assert.equal(r.people[0].action,3);assert(r.g.players[0].flight);
  const times=[1,2,3].map(i=>commands.find(c=>c.m.actions.some(a=>a.action===i)).t-start);
  assert.deepEqual(times,[50,70,90]);
+ assert.equal(b.wakes(),37);assert.equal(a.wakes(),36);
+ console.log('PASS one timer callback per scheduled combat packet',a.wakes(),b.wakes());
  console.log('PASS virtual stream using extracted browser playStream with 720ms snapshot delay, keypress packet times',times,'moves accepted',r.people[0].action)
 })().catch(e=>{console.error(e);process.exitCode=1})
 `

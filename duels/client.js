@@ -53,7 +53,7 @@ function headingInput(){
  // Other taps project onto the floor for leading or zoning a moving opponent.
 function pointAim(x,y){
  const me=actors[seatNo],target=actors[1-seatNo],foe=round.players[1-seatNo];
- const ray=V(x/innerWidth*2-1,1-y/innerHeight*2,.5).unproject(camera).sub(camera.position).normalize();
+ const ray=V(x/viewportWidth*2-1,1-y/viewportHeight*2,.5).unproject(camera).sub(camera.position).normalize();
  const scale=target.g.scale.x;
  const line=new T.Ray(camera.position,ray);
  const low=target.pos.clone().add(V(0,.65*scale,0)),high=target.pos.clone().add(V(0,3.35*scale,0));
@@ -105,8 +105,8 @@ function viewGestures(surface){
    }else if(!t.pinch&&t.motion>3){
      if(free)pointAim(t.x,t.y);
      else{
-       orbit=mapView?wrapAngle(orbit-dx*5.6/innerWidth):clip(orbit-dx*3.6/innerWidth,.57);
-       pitch=clip(pitch+dy*1.4/innerHeight,.75)
+       orbit=mapView?wrapAngle(orbit-dx*5.6/viewportWidth):clip(orbit-dx*3.6/viewportWidth,.57);
+       pitch=clip(pitch+dy*1.4/viewportHeight,.75)
      }
    }
  };
@@ -278,9 +278,12 @@ const initialRenderer=renderer;
 // canvas resize on its own, and restoring resolution requires sustained slack.
 let compactMode=false,resolutionLimit=1,resolutionFloor=.45,renderAt=0;
 let userQuality=false,slowWindows=0;
+const renderIntervals=[1000/20,1000/30,1000/60,1000/30];
+let configuredLevel=1,viewportDPR=1;
 $('quality').addEventListener('change',()=>{userQuality=true});
 const pacing={frames:0,missed:0,expensive:0,spare:0,adjusted:false};
 function resetBudget(level){
+ configuredLevel=level;viewportDPR=devicePixelRatio;
  viewportWidth=innerWidth;viewportHeight=innerHeight;
  const area=viewportWidth*viewportHeight;
  resolutionLimit=Math.min(devicePixelRatio,[.72,1.2,1.55,.82][level],Math.sqrt([280000,650000,1500000,252000][level]/area));
@@ -357,7 +360,14 @@ $('quality').onchange=()=>{
  if(!o.userData.full){o.userData.full=o.material;o.userData.fast=new T.MeshBasicMaterial({color:o.material.color.clone().add(o.material.emissive),side:T.DoubleSide,vertexColors:o.material.vertexColors})}
  o.material=level!==2?o.userData.fast:o.userData.full
  })};
-addEventListener('resize',$('quality').onchange);$('quality').onchange();
+// Mobile browser chrome can send duplicate resize notifications and
+// rapid orientation events. Keep the selected shader and scene bindings.
+// Reallocate only if the drawable dimensions or device scale changed.
+addEventListener('resize',()=>{
+ if(viewportWidth===innerWidth&&viewportHeight===innerHeight&&viewportDPR===devicePixelRatio)return;
+ resetBudget(configuredLevel);size(resolutionLimit)
+});
+$('quality').onchange();
 $('lock').onclick=()=>toggleView();
 function select(k){
  $('traits').textContent=k?'Tsunami · Hydro Cannon · Water Gun · Aqua Cut':'Volcanic Hit · Flamethrower · Ember · Fire Cut';
@@ -427,9 +437,14 @@ function controls(){
  });
  // Bind the original canvas even when software was chosen before controls ran.
  viewGestures(initialRenderer.domElement);
- const pad=$('stick');let thumb=null;
+ const pad=$('stick');let thumb=null,padBounds;
+ // Snapshot text and cooldown styles can dirty layout between touch events.
+ // The pad is fixed until the viewport changes. Read once per gesture.
+ const invalidatePad=()=>{padBounds=null};
+ addEventListener('resize',invalidatePad);
+ addEventListener('orientationchange',invalidatePad);
  const center=()=>{
-   const id=thumb;thumb=null;
+   const id=thumb;thumb=null;invalidatePad();
    if(id!==null&&pad.hasPointerCapture(id))pad.releasePointerCapture(id);
    stick=[0,0];$('knob').style.transform='none'
  };
@@ -437,7 +452,8 @@ function controls(){
  pad.onpointerdown=e=>{if(thumb!==null||!canAct())return;e.preventDefault();thumb=e.pointerId;pad.setPointerCapture(thumb);pad.onpointermove(e);expedite?.()};
  pad.onpointermove=e=>{
    if(e.pointerId!==thumb||!pad.hasPointerCapture(thumb))return;
-   const r=pad.getBoundingClientRect(),x=(e.clientX-r.x)*2/r.width-1,z=(e.clientY-r.y)*2/r.height-1;
+   const r=padBounds??=pad.getBoundingClientRect();
+   const x=(e.clientX-r.x)*2/r.width-1,z=(e.clientY-r.y)*2/r.height-1;
    const mag=Math.max(1,Math.hypot(x,z));stick=[x/mag,z/mag];
    $('knob').style.transform='translate('+stick[0]*63+'%,'+stick[1]*63+'%)'
  };
@@ -630,27 +646,29 @@ function showRecord(d,stats,won){
  }catch{}
 }
 function playStream(id,sock){
- let received=performance.now(),next=0,outgoing=new Map(),requested=null,finished=false;
+ let received=performance.now(),timer,outgoing=new Map(),requested=null,finished=false;
  function resume(){
-  if(finished)return;finished=true;clearInterval(interval);
+  if(finished)return;finished=true;clearTimeout(timer);
   if(id!==epoch)return;
   expedite=null;disconnected=true;release(true);$('banner').textContent='Reconnecting…';
   if(requested)desired=requested;
   sock.close();connect();pump(id)
  }
- function flush(force=false){
-  if(id!==epoch){clearInterval(interval);return}
+ // Sleep until the next packet. A press or release sends immediately and
+ // replaces the scheduled wakeup instead of racing a 16 ms polling loop.
+ function flush(){
+  clearTimeout(timer);
+  if(finished||id!==epoch)return;
   const now=performance.now();
   if(sock.readyState!==1||now-received>3200)return resume();
   if(!disconnected&&now-received>1800){
    disconnected=true;release(true);$('banner').textContent='Waiting for server…'
   }
-  if(!force&&now<next)return;
   if(desired){requested=desired;desired=null}
   const op=requested||'input';
   const packet=roomPacket(op);
   outgoing.set(seq,now);while(outgoing.size>90)outgoing.delete(outgoing.keys().next().value);
-  next=now+(playing?78:state?.phase==='intro'?145:400);
+  timer=setTimeout(flush,playing?78:state?.phase==='intro'?145:400);
   try{sock.send(JSON.stringify(packet))}catch{resume()}
  }
  sock.onmessage=e=>{
@@ -662,10 +680,11 @@ function playStream(id,sock){
   received=performance.now();
   if(outgoing.has(d.echo))rtt=Math.round(received-outgoing.get(d.echo));
   if(requested&&(d.phase==='intro'||d.phase==='fight'||requested==='ready'&&d.people[d.me].ready||requested==='select'&&!d.people[d.me].ready))requested=null;
-  pending=pending.filter(c=>c.action>d.action);seq=Math.max(seq,d.ack);serial=Math.max(serial,d.action);
+  if(pending.length)pending=pending.filter(c=>c.action>d.action);
+  seq=Math.max(seq,d.ack);serial=Math.max(serial,d.action);
   via="WS";disconnected=false;apply(d)
  };
- const interval=setInterval(flush,16);expedite=()=>flush(true);flush()
+ expedite=flush;flush()
 }
 
 async function pump(id){
@@ -679,7 +698,7 @@ async function pump(id){
  if(d.retry){if(op!=='input'&&!desired)desired=op}
  else{
  rtt=Math.round(performance.now()-t);if(disconnected||!state)note('');disconnected=false;retry=0;
- seq=Math.max(seq,d.ack);serial=Math.max(serial,d.action);pending=pending.filter(c=>c.action>d.action);apply(d)
+ seq=Math.max(seq,d.ack);serial=Math.max(serial,d.action);if(pending.length)pending=pending.filter(c=>c.action>d.action);apply(d)
  }
  }catch{
  if(id!==epoch)return;
@@ -831,8 +850,13 @@ function apply(d){
  const banner=$('banner');if(banner.textContent!==String(message))banner.textContent=message;
  const left=Math.ceil((round.left??2250)/30);
  const info=(round.best?'R'+round.number+'  ':'')+round.score[seatNo]+'–'+round.score[1-seatNo]+'   '+Math.floor(left/60) +':'+String(left%60).padStart(2,'0')+'\n'+(solo?'SOLO':via+' · '+rtt+' ms');
- if($('link').textContent!==info)$('link').textContent=info;
- $('link').classList.toggle('urgent',left<=10);
+ // Keep the live text node as latency readings arrive instead of
+ // detaching and re-creating it for each WebSocket snapshot.
+ const link=$('link');
+ if(link.firstChild){
+   if(link.firstChild.data!==info)link.firstChild.data=info
+ }else link.textContent=info;
+ link.classList.toggle('urgent',left<=10);
  $('skills').classList.toggle('idle',!canAct());
  display()
 }
@@ -934,7 +958,10 @@ function display(){
   clock.style.setProperty('--cd',360*left/span+'deg');
   const tenths=Math.ceil(left/3);
   if(action.tenths!==tenths){
-   action.tenths=tenths;clock.textContent=tenths?(tenths/10).toFixed(1):''
+   action.tenths=tenths;
+   const countdown=tenths?(tenths/10).toFixed(1):'';
+   if(clock.firstChild)clock.firstChild.data=countdown;
+   else if(countdown)clock.textContent=countdown
   }
  }
 }
@@ -1149,8 +1176,12 @@ function sampleLocations(set,now,dt){
  });
  if(round&&playing&&!round.rest){
    const [a,b]=points,contact=!set.some(p=>p.dive)&&Math.abs(a.y-b.y)<2.6;
+   // Once no constraint moves either pose, every subsequent pass is
+   // identical. Keep full relaxation for body/pillar/boundary contacts.
    for(let n=0;n<5;n++){
+     let corrected=false;
      if(contact&&dist(a,b)<bodyGap){
+       corrected=true;
        let x=b.x-a.x,z=b.z-a.z,d=Math.hypot(x,z);
        if(d<.01){x=set[1].x-set[0].x;z=set[1].z-set[0].z}
        const k=(bodyGap-d)*.5/(Math.hypot(x,z)||1);
@@ -1160,12 +1191,15 @@ function sampleLocations(set,now,dt){
        const p=points[i];
        if(!set[i].dive&&p.y<1.6)for(const [x,z] of round.pillars){
          const dx=p.x-x,dz=p.z-z,r=Math.hypot(dx,dz);
-         if(r<1.82){const angle=r?Math.atan2(dz,dx):Math.atan2(set[i].z-z,set[i].x-x);
+         if(r<1.82){
+           corrected=true;
+           const angle=r?Math.atan2(dz,dx):Math.atan2(set[i].z-z,set[i].x-x);
            p.x=x+1.82*Math.cos(angle);p.z=z+1.82*Math.sin(angle)}
        }
-       const norm=Math.max(1,Math.hypot(p.x,p.z)/15);
-       p.x/=norm;p.z/=norm
+       const norm=Math.hypot(p.x,p.z)/15;
+       if(norm>1){corrected=true;p.x/=norm;p.z/=norm}
      }
+     if(!corrected)break
    }
    if(contact&&dist(a,b)<bodyGap-.01)points.forEach((p,i)=>{p.x=set[i].x;p.z=set[i].z})
  }
@@ -1231,15 +1265,18 @@ function measureFrames(now){
 // rigs, but skip hidden scene work while a player is reading the menu.
 let titleWarm=false;
 function frame(now){
+ // Register before any animation, effects or uploads. A slow submit
+ // should not defer requesting the following refresh until after paint.
+ requestAnimationFrame(frame);
  if(!round&&!playing&&!$('home').hidden&&$('lobby').hidden){
-   if(titleWarm){last=now;renderAt=0;requestAnimationFrame(frame);return}
+   if(titleWarm){last=now;renderAt=0;return}
    titleWarm=true
  }else titleWarm=false;
- const interval=1000/[20,30,60,30][$('quality').selectedIndex];
+ const interval=renderIntervals[configuredLevel];
  // At 30 Hz (including low-power mobile browsers), a slightly early
  // callback is the only opportunity to draw before the next 33 ms.
  if(now+2<renderAt&&(now-last<interval*.87||renderAt-now>interval*.22)){
-   requestAnimationFrame(frame);return
+   return
  }
  const submitted=performance.now();
  // Small callback jitter must not cost a whole display refresh. Keep
@@ -1387,7 +1424,7 @@ function frame(now){
  lineOfSight()
  }
  camera.lookAt(focus);sky.position.copy(camera.position);scene.fog.density=.018*Math.min(1,15/camera.position.distanceTo(focus));
- const level=$('quality').selectedIndex;
+ const level=configuredLevel;
  tickFlock(delta,!renderer.software&&level>=1&&level<3&&!compactMode,level===2);
  beginPass();
  try{
@@ -1397,7 +1434,6 @@ function frame(now){
  const complete=performance.now();
  pacing.lastCost=playing?complete-submitted:null;
  measureFrames(complete);
- requestAnimationFrame(frame)
 }
 try{let saved=JSON.parse(sessionStorage.duel||'null');if(saved&&(!code||code===saved.code)){auth=saved;note('Restoring your room…');connect();pump(++epoch)}}catch{}
 requestAnimationFrame(frame);
