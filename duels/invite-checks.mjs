@@ -20,14 +20,15 @@ async function joinPage(url,i){
  const f=p.frameLocator('iframe')
  frames[i]=f
  await f.locator('#tide').waitFor()
- assert.equal(await f.locator('title').textContent(),'Aetherborn 2.8.4')
+ assert.equal(await f.locator('title').textContent(),'Aetherborn 2.9.0')
  assert.equal(p.url(),url)
  return f
 }
 try{
  const host=await joinPage(address,0)
  await host.locator('#name').fill('MapHost')
- await host.locator('#map').selectOption('1')
+ await host.locator('#gardenMap').click();assert.equal(await host.locator('#map').inputValue(),'0')
+ await host.locator('#ringMap').click()
  await host.locator('#private').click()
  await host.locator('#create').click()
  await host.locator('#status').getByText(/Waiting/).first().waitFor()

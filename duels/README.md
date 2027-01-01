@@ -1,4 +1,4 @@
-# Aetherborn 2.8.4
+# Aetherborn 2.9.0
 
 [Play Aetherborn Duels](https://vagmire.github.io/TanmaMalhotra/aetherborn/)
 
@@ -10,21 +10,32 @@ The duels directory contains the 3D game, its shared 30 Hz simulation and its au
 
 ## Choose your fighter and arena
 
-Tap a fighter or its nameplate, then open the **Alpine Grove** selector to choose a battlefield. The forest has two broad lagoons. **Ember Ring** restores the first basalt circle, with smaller pools near the edge, a compass inlay and cover at four different positions. The creator sets the arena in a private game. The first queued player chooses it in public matchmaking or a returning-rival game. A rematch keeps that layout. Leave the room to pick another map.
+Tap a portrait or nameplate. The move list changes with your pick. **Ember Ring** opens first and has two smaller pools near the edge of the basalt circle. Tap **Garden** for the forest, waterfall and two larger lagoons. Both buttons preview the actual arenas. The private host selects the map. In matchmaking or returning-rival games the first player in the queue sets the map. Rematches keep the layout.
 
-The menu uses transparent Blender Cycles portraits of the actual articulated models, over an original illustrated backdrop. In a multiplayer lobby both fighters are live 3D again. A hit adds welts and scratches below 100, 75, 46 and 24 HP. Returning to full health clears them. Each fighter projects a soft ground shadow from its animated joints, with no ground shadow while submerged.
+| Fighter | Heavy · 1 | Hold · 2 | Shot · 3 | Melee · 4 | Mobility · Space |
+| --- | --- | --- | --- | --- | --- |
+| Vulkar · Fire | Volcanic Hit | Flamethrower | Ember | Fire Cut | Fly or land |
+| Aquoro · Water | Tsunami | Hydro Cannon | Water Gun | Aqua Cut | Dive or surface |
+| Voltra · Electric | Storm Cage | Arc Beam | Spark Bolt | Volt Claw | Blink |
+| Briar · Grass | Thorn Surge | Vine Lash | Seed Shot | Leaf Blade | Vine Stride |
+
+Voltra covers a short distance in three collision-checked steps. Aim the stick or use a movement key to choose a direction. Blink consumes 15 energy. Briar spends 12 energy on a one-second steering speed boost. Neither movement grants invulnerability. Use the separate directional dodge to avoid incoming damage. Voltra and Briar wade more slowly through pools. Both can use their attacks against an airborne target.
+
+Single player rotates through the three other opponents across new matches. A rematch keeps the current pairing. Online, both seats can select any fighter including the same one. Older two-fighter rooms retain their original picks. For the full roster, both browsers need 2.9.0 and a new room.
+
+The opening uses transparent Blender Cycles renders of the actual articulated meshes over the in-game arenas. In the lobby the fighters are live 3D. A hit adds welts and scratches below 100, 75, 46 and 24 HP. Returning to full health clears them. Each fighter projects a soft ground shadow from its animated joints, with no ground shadow while submerged.
 
 Heavy grounded impacts can throw rock fragments. The browser loads an integrity-checked MIT Jolt Physics 1.1.2 module on demand and steps up to 12 rigid bodies in a worker. The server continues to decide player positions, collisions and damage. When the CDN, worker or WebAssembly is unavailable, the ordinary impact effect still plays.
 
 ## Reading attacks online
 
-Ember, Water Gun and Tsunami can move between server updates for up to seven ticks, about 233 ms. The client stops before a predicted collision. Only confirmed hits change health. A shot that starts and ends entirely between updates may still have no visible travel. The targeting ring and mouth charge now use the same animation clock as the fighter.
+Projectiles and waves can continue between server updates for 7 to 11 ticks depending on measured round-trip time, at most 367 ms. The client stops before a predicted collision. Only confirmed hits change health. A shot that starts and ends entirely between updates may still have no visible travel. The targeting ring and mouth charge now use the same animation clock as the fighter.
 
 A hit of at least 15 damage can break a heavy windup before the last three ticks. An **Interrupted** callout replaces the move label. The energy cost and cooldown still apply. A low projectile stopped by cover stays blocked if Tsunami destroys the pillar on that same tick. A follow-up shot can pass through the opening.
 
 ## Five-pulse bursts
 
-Hold **2** or the left attack button to use Flamethrower or Hydro Cannon. Drag on the button to steer. Each of the five segments above the button pays for one pulse of damage. A full burst at normal energy lasts 25 ticks, about 0.83 seconds. Lift early to stop. Tapping shares the same five pulses, even across dodges and other attacks. A partial burst replenishes after 2.2 seconds of rest.
+Hold **2** or the left attack button to use Flamethrower, Hydro Cannon, Arc Beam or Vine Lash. Drag on the button to steer. Each of the five segments above the button pays for one pulse of damage. A full burst at normal energy lasts 25 ticks, about 0.83 seconds. Lift early to stop. Tapping shares the same five pulses, even across dodges and other attacks. A partial burst replenishes after 2.2 seconds of rest.
 
 After the fifth pulse the move must cool for 2.2 seconds after its active frames. Lift and press again for a new burst. Holding through the timer leaves a **Release** prompt. While the move cools, use your projectile, close for a cut or change position. In clear conditions a full burst deals up to 20 direct damage and Vulkar can add 2 burn damage. Cover, water, aim, opposing jets and well-timed dodges affect the outcome.
 
@@ -45,7 +56,7 @@ For iPhone, start in landscape with **Mid · 30**. The FPS counter shows local r
 - **UE view** is optional and available to private hosts in the lobby. It enables a read-only WebSocket at /watch. Copy the private key for the separate Unreal source project. Never share the key publicly. Revoke in the lobby or close the room to end access. Spectators cannot send gameplay inputs through this endpoint. Browser combat uses the authoritative simulation in arena.js.
 - To test repeated matches run `npm run qa:host` and then `npm run test:rivals` in another terminal. A trusted deployed URL can be supplied as BENCH_URL for the private sequence including the spectator feed. The public matchmaking test only runs on an isolated local database.
 
-## The forest arena
+## Garden
 
 The arena now has tall firs, layered mountain ridges, a waterfall and two lagoons. Vulkar and Aquoro are about 15% smaller in the scene. Both use articulated bodies with separate animations for each attack, evasion, water entry and round outcomes. The camera keeps both fighters in the duel view and hides scenery that would block them.
 
@@ -63,7 +74,7 @@ Vulkar can fly over a pool or land on it. Use Space or the flight control to des
 | Reset view and zoom | R | Drag to change the angle and pinch outward to return to full scale |
 | Heavy, burst, projectile, melee | 1, hold 2, 3, 4 | Top, hold left, right, bottom |
 | Dodge | Shift plus movement | Dodge plus movement |
-| Take off, land, dive or surface | Space | Use Fly or Dive. In tracking mode you can also double tap the arena |
+| Fighter mobility | Space | Use Fly, Dive, Blink or Vine Stride. In tracking mode you can also double tap the arena |
 | Change flying altitude | Q down, E up | Drag vertically on the flight button |
 
 Aquoro dives only in a lagoon and needs 15 energy to dive. Both players can see through an occupied lagoon. A hidden diver breaks tracking. Aquoro can counterattack from the water with any of its four moves. Attacking reveals Aquoro immediately and starts a forced return to the surface. Low shots stop at pillars. Fly to shoot over cover or use a heavy attack to break it.
@@ -91,7 +102,7 @@ blender -b -t 5 -P portraits.py -- actors.json 1 /tmp/aquoro 900
 
 ## Reproducing the audit
 
-Run these checks from the duels directory. [Audit findings and results](AUDIT.md) describe the baseline, test environment and remaining limits.
+Run these checks from the duels directory. Use `PICKS=2,3 MAP=1` with the stress scripts for Voltra and Briar on Ember Ring. The solo benchmark also accepts `MAP=0` for Garden. In the two-client test `PICKS` accepts any two IDs from 0 to 3 in table order and defaults to Vulkar and Aquoro. Use `WEBGL1=1 node batch-checks.mjs` to force the older graphics context. [Audit findings and results](AUDIT.md) describe the baseline, test environment and remaining limits.
 
 - Use `npm run test:opening` for the built menu and `npm run test:jolt` for the real WebAssembly module and the offline fallback. Use `MAP=1 npm run test:duel-stress` with the QA server for the basalt circle.
 - Run `npm test` for combat, room lifecycle and decision tests. Use `SOAK=1 node service-checks.cjs` for a ten-minute virtual room.

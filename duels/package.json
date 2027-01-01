@@ -4,9 +4,9 @@
   "type": "module",
   "scripts": {
     "build": "node compile.mjs",
-    "test": "node checks.cjs && node service-checks.cjs && node balance.cjs && node latency-checks.cjs && node result-checks.cjs && node fairness-checks.cjs && node rooms-checks.cjs && node upgrade-checks.cjs && node observer-checks.cjs && node input-logic-checks.cjs && node cinematic-checks.cjs && node pipeline-checks.cjs && node hold-checks.cjs && node stream-checks.cjs && node arena-checks.cjs && node burst-checks.cjs && node pressure-checks.cjs && node volley-checks.cjs && node meter-checks.cjs && node overlap-replay.cjs && node shoreline-checks.mjs && node shadow-crop-checks.mjs && node cover-order-checks.cjs",
+    "test": "node checks.cjs && node service-checks.cjs && node balance.cjs && node latency-checks.cjs && node result-checks.cjs && node fairness-checks.cjs && node rooms-checks.cjs && node upgrade-checks.cjs && node observer-checks.cjs && node input-logic-checks.cjs && node cinematic-checks.cjs && node pipeline-checks.cjs && node hold-checks.cjs && node stream-checks.cjs && node arena-checks.cjs && node burst-checks.cjs && node pressure-checks.cjs && node volley-checks.cjs && node meter-checks.cjs && node overlap-replay.cjs && node shoreline-checks.mjs && node shadow-crop-checks.mjs && node cover-order-checks.cjs && node roster-checks.cjs && node input-handoff-checks.cjs && node refresh-checks.cjs",
     "test:camera": "node camera-checks.mjs",
-    "test:browser": "node camera-checks.mjs && node input-checks.mjs && node motion-checks.mjs && node rig-checks.mjs && node regression-checks.mjs && node pacing-checks.mjs && node hold-input-checks.mjs && node clash-checks.mjs && node injury-checks.mjs && node terrain-checks.mjs && node victory-checks.mjs && node cadence-checks.mjs && node shore-pixels.mjs && node heavy-checks.mjs && node batch-checks.mjs && node mobile-fill-checks.mjs && node hud-cost.mjs && node packet-motion-checks.mjs && node mist-checks.mjs && node tint-checks.mjs",
+    "test:browser": "node camera-checks.mjs && node input-checks.mjs && node motion-checks.mjs && node rig-checks.mjs && node regression-checks.mjs && node pacing-checks.mjs && node hold-input-checks.mjs && node clash-checks.mjs && node injury-checks.mjs && node terrain-checks.mjs && node victory-checks.mjs && node cadence-checks.mjs && node shore-pixels.mjs && node heavy-checks.mjs && node batch-checks.mjs && node mobile-fill-checks.mjs && node hud-cost.mjs && node packet-motion-checks.mjs && node mist-checks.mjs && node tint-checks.mjs && node handoff-checks.mjs && node forest-checks.mjs && node newfx-checks.mjs",
     "qa:host": "node qa-server.mjs",
     "test:online": "node online-checks.mjs",
     "test:stress": "node stress.mjs",
@@ -15,7 +15,7 @@
     "test:opening": "node compile.mjs && node opening-checks.mjs",
     "test:jolt": "node jolt-checks.mjs",
     "test:invite:live": "node invite-checks.mjs",
-    "test:worker": "node compile.mjs && WORKER_FIXTURE=1 node online-checks.mjs"
+    "test:worker": "node compile.mjs && WORKER_FIXTURE=1 node online-checks.mjs && node selection-checks.mjs"
   },
   "devDependencies": {
     "esbuild": "0.28.2",

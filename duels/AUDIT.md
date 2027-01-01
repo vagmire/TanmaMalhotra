@@ -1,3 +1,78 @@
+# Aetherborn 2.9.0 • Build 31
+
+[Play AETHERBORN](https://vagmire.github.io/TanmaMalhotra/aetherborn/) · [Benchmark data](benchmarks/duels-2.9.0.json) · [Controls and multiplayer](README.md)
+
+**The update is live. Stable 30 FPS on iPhone remains unverified.** In the live two-browser stress test, overlapping attack intervals averaged 27.62 to 30.38 submitted frames per second across four seats. The longest gap during these intervals was 129.9 ms. The Garden keyboard seat improved over the prior run while the touch seat fell slightly. These samples do not demonstrate a consistent speedup.
+
+## Choosing a fighter and map
+
+Ember Ring now opens first. Tap Garden on the opening screen to switch the background and arena before playing. In private multiplayer, the host selects the map. Start a fresh room for the expanded roster. Two-fighter rooms created on older versions keep their original restrictions.
+
+Voltra is an electric lynx with a short directional Blink. Briar is a forest pangolin whose Vine Stride boosts movement for one second. Both have four attacks and separate mobility. Both stay on the ground. Their articulated in-game models share the existing animation system. The opening portraits are Blender renders.
+
+![The four selectable fighters and the two arena buttons in the game at landscape phone size](benchmarks/duels-2.9.0-opening.jpg)
+
+## Diagnosed problems and checks
+
+| What could go wrong | Change and evidence |
+| --- | --- |
+| The server could acknowledge a hold before the first damage pulse. That acknowledgement removed the local pose too early. | Keep the accepted windup visible until the first confirmed pulse, interruption or release. In 32 schedules, 23 had early acknowledgements and none lost the transition after the fix. Releasing still cancels. Health only changes on server confirmation. |
+| Frequent receipts reset the visual clock even when the server tick stayed the same. Movement changes also waited behind busy sockets. | Preserve the clock across duplicate ticks. Give movement start and stop a rate-limited write path. Checked delayed packets, predicted cover collisions, underwater motion, 32 movement schedules and 12 busy-socket transitions. Steady inputs required no extra writes in that test. |
+| Repeated HUD work and transient effects added work when the browser caught up after a stall. | Batch HUD changes and reuse effect objects. A 205 ms backlog advanced six simulation steps with one HUD refresh. The recycling test ran 20 cycles. |
+| Trees, animated meshes and shadows did redundant GPU work. | Batch compatible forest geometry, upload fewer joint attributes and use single-channel shadow masks. See the rendering measurements below. Forest batches use extra startup memory. |
+| Switching from Fast 3D to a WebGL preset after loading a new fighter could produce an invalid texture format. | Select the shadow mask format from the WebGL context. The repeated Fast 3D to Mid test exercised all eight new moves and both mobility actions over 210 scripted frames. Mid peaked at 37 draw calls and 37,076 triangles in this test. |
+| Map selection was hard to find, and some opening controls conflicted on small screens. | The opening now has two visible arena buttons. Checked both previews, four selections, solo and private entry at 10 viewport sizes. The live guest deliberately chose the opposite map, then joined the host's arena. |
+
+Held attacks still have a deliberate limit. Five pulses last about 0.83 seconds at full energy. After a full burst, lift and press again after the 2.2-second cooldown. This limit applies equally to both players.
+
+## Live multiplayer measurements
+
+Two independent Chromium sessions used a keyboard and emulated touch. Each run used a private room on the hosted service, four paired holds, projectiles and a paired heavy attack. FPS here counts render submissions. The overall cycle includes time between attacks. The overlap column uses only the short intervals with both streams active. Single intervals can fall well outside the average.
+
+| Build and arena | Input | Cycle FPS | Overlap FPS | Overlap p95 gap | Worst overlap gap | Heavy FPS |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| 2.8.4 Garden | Keyboard | 29.57 | 28.09 | 54.5 ms | 115.9 ms | 30.02 |
+| 2.8.4 Garden | Touch | 29.52 | 28.29 | 49.5 ms | 125.9 ms | 29.84 |
+| 2.9.0 Garden | Keyboard | 29.43 | 29.20 | 55.5 ms | 107.7 ms | 29.47 |
+| 2.9.0 Garden | Touch | 29.63 | 27.88 | 73.3 ms | 129.9 ms | 29.59 |
+| 2.9.0 Ember Ring | Keyboard | 29.43 | 27.62 | 63.6 ms | 84.6 ms | 30.05 |
+| 2.9.0 Ember Ring | Touch | 29.10 | 30.38 | 41.2 ms | 53.7 ms | 29.94 |
+
+Garden used Vulkar and Aquoro. Both clients agreed on 54 and 76 HP at the end of the 2.9.0 sample. Ember Ring used Voltra and Briar and both clients reported 60 and 59 HP. Neither live run recorded a socket closure, a pause or a missing interior burst update. A separate test through the public game link verified the copied address, manual copy fallback, guest join and held attacks. The desktop selection test initially tried a touchscreen tap on a mouse-only context. After fixing that test driver, both map runs completed.
+
+The median gap between received snapshots was 222–227 ms. A player can feel delayed feedback despite regular rendering. Local prediction has a time limit and stops at cover. The server owns damage and results. Sparse snapshots cannot rule out a visual hitch between packets. A sustained device test and profiling server update delivery independently of input writes are the next priorities.
+
+### Limits of the performance measurements
+
+The browser ran on a shared Linux machine at 844 × 390 CSS pixels using the adaptive Fast 3D CPU canvas. Its internal resolution varied. Individual overlap samples totaled only 1.23–1.90 seconds per seat in the new live runs. The local Chromium overlap run measured 29.38 FPS. Two Linux WebKit runs measured 25.49 and 27.87 FPS in the corresponding scenario. The longer WebKit run had a 624 ms gap over the full test. Browser scheduling and host contention are possible factors. The measurements cannot isolate the cause of a particular iPhone stall.
+
+No physical iPhone, native Safari, sustained thermal test or display presentation trace was available. On the phone, the in-game **Dual** meter isolates overlapping attacks. Compare that figure with **FPS** and the connection indicator on each map. The existing adaptive resolution behavior remains in place. Maximum resolution throughout a fight is unverified.
+
+## WebGL rendering and model checks
+
+Compared the same Mid frames with optimizations enabled and disabled using software WebGL in Chromium. These checks isolate rendering work. They do not measure mobile GPU performance.
+
+| Garden overlap tick | Draw calls before → after | Triangles in both |
+| --- | ---: | ---: |
+| 2 | 47 → 36 | 43,048 |
+| 11 | 46 → 37 | 41,698 |
+| 20 | 47 → 36 | 43,246 |
+
+For this pair, shadow uploads fell from 73,728 to 18,432 bytes and weighted joint uploads from 59,136 to 30,144 bytes. Across 12 matched frames on both maps fewer than 0.02% of pixels per frame differed by more than two RGB levels. Small differences remain possible. No new visual preset reduction was imposed for simultaneous attacks.
+
+The following controlled WebGL captures use the game renderer without the control overlay. They show Arc Beam meeting Vine Lash on Ember Ring, the two new heavy attacks on Garden, and the original pair on Garden.
+
+![Voltra and Briar on both maps and Vulkar versus Aquoro in Garden](benchmarks/duels-2.9.0-battle.jpg)
+
+## Regression scope
+
+- The latest runs of 44 distinct local suites completed successfully during development. These ran incrementally. The live subset above was repeated after publication.
+- The roster suite checked eight new attacks in both seats, 32 clash cases, airborne counters, movement restrictions and 48 seeded AI battles. Four consecutive private matches with reselection and identical-character pairings reached matching final states. The separate balance suite ran 726 seeded matches covering 774 rounds.
+- The local two-client suite checked independent view modes and aim, flight, Water Gun, swimming, diving, underwater dodge, a best-of-three finish, rematch, public matchmaking, reconnection after socket loss and recovery after one-way loss. The deployed tests used private rooms.
+- Run the scripts from the duels directory. For the two stress cases use the local QA host and run `WIDTH=844 HEIGHT=390 MAP=0 PICKS=0,1 node duel-stress.cjs` and `WIDTH=844 HEIGHT=390 MAP=1 PICKS=2,3 node duel-stress.cjs`. Give BENCH_URL the deployed game origin to exercise the real private-room service.
+
+---
+
 # Aetherborn 2.8.4 • Build 30
 
 [Play AETHERBORN](https://vagmire.github.io/TanmaMalhotra/aetherborn/) · [Game source](https://github.com/vagmire/TanmaMalhotra/tree/86c244d8006266e3708ba6f19830bd3cec91d21c/duels) · [Recorded results](benchmarks/duels-2.8.4.json)
