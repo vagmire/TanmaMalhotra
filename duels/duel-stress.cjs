@@ -155,7 +155,7 @@ async function prepare(b,i,expected){
  await p.click(choice==='1'?'#ringMap':'#gardenMap')
  assert.equal(await p.inputValue('#map'),choice)
  await p.fill('#name',i?'Guest':'Host')
- await p.tap(['#lava','#tide','#spark','#leaf'][Number(matchup.split(',')[i])])
+ await p[i?'tap':'click'](['#lava','#tide','#spark','#leaf'][Number(matchup.split(',')[i])])
  return p
 }
 async function until(predicate,description,ms=10000){
