@@ -425,9 +425,9 @@ uniform sampler2D atlas;uniform vec3 basin,secondLake;uniform float clock;varyin
       const colors=[],index=[];
       for(let j=0;j<rows;j++)for(let i=0;i<n;i++){
         const angle=i*tau/n,k=j*n+i,l=j*n+(i+1)%n;
-        const h=Math.sin(angle),band=(j+Math.round(h*2))%7;
+        const h=Math.sin(angle),band=(j+Math.round(h*3))%8;
         const color=h<-.57?(j%2?0xffda87:0xd28143):h<-.36?0xf97425:
-          (band===0||band===1)&&h>.1?0x841538:h>.84?0xff7220:0xe73b23;
+          band<2&&h>.1?0x631033:band===2&&h>.15?0xffb52e:h>.84?0xff7220:0xe73b23;
         colors.push(...new T.Color(color).toArray());
         if(j<rows-1)index.push(k,l,k+n,l,l+n,k+n)
       }
@@ -692,7 +692,9 @@ function consolidate(root){
           }
           if(!offsets.length)continue;
           position.setUsage(T.DynamicDrawUsage);normal.setUsage(T.DynamicDrawUsage);
-          skins.push({position,normal,p,n,bind:p.slice(),rest:n.slice(),offset:Uint32Array.from(offsets),w:Float32Array.from(weights)})
+          const offset=Uint32Array.from(offsets);
+          geo.userData.bendOffsets=offset;
+          skins.push({position,normal,p,n,bind:p.slice(),rest:n.slice(),offset,w:Float32Array.from(weights)})
         }
       }
       return angle=>{
@@ -740,19 +742,34 @@ function consolidate(root){
         lensIndex.push(b,a+1,b+1)
       }
       packBody(lensDome,lensIndex,budgetBodies);
+      // Loft a tapered crest from [lateral, depth, lower edge, upper edge,
+      // thickness] sections. Bind the colour bands directly into the crest
+      // so the markings survive joint motion without extra decal passes.
+      function plume(root,side,sections,colors){
+        const wash=[],palette=colors.map(c=>new T.Color(c));
+        const arc=sections.length-1;
+        const piece=patch(root,ink,8,arc,(a,t)=>{
+          const [x,z,lo,hi,width]=sections[Math.round(t*arc)];
+          const n=Math.round(a*8),k=Math.min(n,8-n);
+          const c=palette[k];
+          wash.push(c.r,c.g,c.b);
+          return V(side*x-width*Math.sin(tau*a),lo+(hi-lo)*[0,.188,.57,.861,1][k],z)
+        });
+        piece.geometry.setAttribute('enamel',new T.Float32BufferAttribute(wash,3))
+      }
       let fan,throat;
       const head=group(body,0,fire?1.45:.67,fire?.76:1.23),jaw=group(head,0,fire?-.19:-.28,.22);
       if(fire){
         // Vulkar's crown is a pair of recurved obsidian horns around a
         // swept ember crest. The cheek fans and jaw use separate pivots.
         const ruby=mat(0xd32920,0x300704),ember=light(0xff8c20),sunset=mat(0x531a38,0x250407);
-        skin.color.setHex(0xf96424);
-        armor.color.setHex(0x28162c);
+        skin.color.setHex(0xf46a26);
+        armor.color.setHex(0x26132f);
         const cream=mat(0xffdc92),wine=mat(0x79172f),ivory=mat(0xfff3ce);
-        head.scale.set(.981,.963,1.021);
+        head.scale.set(1.047,1.026,1.023);
         // A square bridge, softly tapered cheeks and a broad, upturned
         // muzzle. The lower hinge lies inside the upper jaw in the bind pose.
-        profile(head,skin,[[-1.057,.007,.01,.01],[-.64,.091,.616,.621],[-.05,.066,.802,.715],[.38,.038,.766,.623],[.731,-.014,.605,.408],[1.02,-.013,.491,.281],[1.286,-.015,.469,.246],[1.487,-.04,.391,.225],[1.596,-.089,.014,.019]]);
+        profile(head,skin,[[-1.057,.007,.01,.01],[-.64,.087,.651,.666],[-.05,.095,.823,.779],[.38,.057,.785,.631],[.731,-.014,.605,.392],[1.02,-.023,.501,.242],[1.286,.002,.493,.263],[1.497,-.031,.397,.233],[1.603,-.062,.023,.025]]);
         profile(jaw,cream,[[-.7,.051,0,0],[-.29,-.025,.636,.292],[.224,-.047,.641,.246],[.791,-.047,.503,.185],[1.116,-.049,.382,.156],[1.342,-.081,0,0]]);
         ell(jaw,wine,0,.045,.523,.539,.085,.64);
         ell(jaw,ruby,0,.076,.754,.334,.063,.351);
@@ -764,24 +781,32 @@ function consolidate(root){
           const r=.476*(1-.29*u*u);
           return V(r*Math.cos(a*tau),.062+.123*u+(.093+.173*u)*Math.sin(a*tau),.02+.733*u)
         });
-        sweep(head,wine,1,[[0,.528,.48,.116],[0,.86,.143,.266],[0,1.079,-.272,.304],[0,1.161,-.83,.233],[0,1.359,-1.433,0]]);
-        sweep(head,ruby,1,[[0,.615,.55,.051],[0,.996,.139,.202],[0,1.285,-.375,.212],[0,1.397,-.946,.134],[0,1.654,-1.418,0]]);
-        sweep(head,ember,1,[[0,.412,.806,0],[0,.716,.53,.132],[0,1.112,.169,.134],[0,1.411,-.329,.121],[0,1.616,-1.21,0]]);
+        // Copper fire along the central ridge breaks into two licks.
+        const torch=[0x6f092c,0xc61226,0xff3813,0xff8117,0xffefa0];
+        plume(head,1,[[0,.829,.426,.426,0],[0,.472,.444,.882,.192],[0,.136,.552,1.331,.267],
+          [0,-.253,.727,1.657,.246],[0,-.675,1.03,1.825,.172],[0,-1.074,1.357,1.932,.088],[0,-1.41,2.239,2.239,0]],torch);
+        plume(head,1,[[0,-.125,.51,.823,.13],[0,-.554,.455,1.219,.262],[0,-.961,.595,1.368,.221],
+          [0,-1.394,1.026,1.342,.131],[0,-1.779,1.624,1.624,0]],torch);
         for(const s of [-1,1]){
-          sweep(head,armor,s,[[.324,.44,-.042,.244],[.588,.746,-.208,.276],[.715,.954,-.523,.244],[.793,1.053,-.976,.186],[.883,1.21,-1.298,.134]]);
-          sweep(head,gold,s,[[.843,1.133,-1.205,.161],[.889,1.242,-1.363,.114],[.862,1.534,-1.66,.077],[.702,1.784,-1.745,0]]);
-          sweep(head,ember,s,[[.657,.846,-.311,.278],[.693,.883,-.373,.274],[.695,.927,-.446,.25]]);
-          sweep(head,ruby,s,[[.448,.794,-.095,.082],[.663,1.018,-.278,.126],[.738,1.151,-.566,.085],[.81,1.205,-.99,0]]);
-          // Layered cheek plates with a warm ruff following the jaw line.
-          const ear=group(head,s*.66,.036,-.15);ear.scale.set(.731,.91,1.315);ears.push(ear);
-          sweep(ear,wine,s,[[0,.016,.107,.212],[.239,.161,-.124,.315],[.527,.376,-.396,.203],[.806,.711,-.738,0]]);
-          sweep(ear,ember,s,[[.062,.051,.193,.064],[.317,.22,.108,.147],[.555,.458,-.228,.093],[.77,.69,-.664,0]]);
-          sweep(ear,ruby,s,[[.013,-.138,.093,.183],[.288,-.136,-.083,.232],[.611,-.016,-.382,.162],[.866,.219,-.726,0]]);
-          sweep(ear,cream,s,[[.002,-.225,.157,.115],[.204,-.34,-.103,.179],[.466,-.364,-.373,.112],[.686,-.302,-.667,0]]);
-          const eye=group(head,s*.541,.193,.708);eyes.push(eye);
-          eye.rotation.order="YXZ";eye.rotation.y=s*.846;eye.rotation.z=s*.296;
-          ell(eye,ink,0,.012,0,.37,.289,.131,orb);
-          ell(eye,lenses[0],0,-.009,.046,.335,.25,.154,lensDome);
+          // Hooked black antlers with a gilded, forked end.
+          sweep(head,armor,s,[[.292,.423,.033,.286],[.561,.763,-.178,.32],[.761,.933,-.496,.251],[.94,.943,-.944,.186],[1.065,1.048,-1.315,.092]]);
+          sweep(head,gold,s,[[1.028,1.009,-1.202,.17],[1.09,1.058,-1.373,.148],[1.143,1.252,-1.618,.083],[1.037,1.673,-1.793,0]]);
+          sweep(head,ember,s,[[.611,.786,-.222,.329],[.646,.825,-.293,.319],[.692,.871,-.382,.297]]);
+          sweep(head,ruby,s,[[.569,.753,-.097,.119],[.823,1.079,-.353,.131],[.924,1.201,-.58,.084],[1.088,1.507,-.696,0]]);
+          // Flared gilded cheek guard and two swept flame locks.
+          const ear=group(head,s*.656,.014,-.105);ear.scale.y=1.11;ears.push(ear);
+          plume(ear,s,[[.044,.547,-.032,-.032,0],[.194,.262,-.141,.267,.134],
+            [.363,-.132,-.167,.475,.196],[.564,-.511,.026,.523,.143],
+            [.692,-.791,.215,.497,.095],[.786,-1.075,.424,.583,.041],[.817,-1.34,.867,.867,0]],
+            [0xf5931b,0xffcf38,0x7e153a,0x390e2e,0x25112d]);
+          plume(ear,s,[[.102,.304,-.137,-.083,.031],[.368,-.157,-.426,.095,.177],[.522,-.544,-.507,.061,.143],
+            [.727,-1.035,-.267,.108,.086],[.822,-1.451,.268,.268,0]],torch);
+          plume(ear,s,[[.02,.455,-.194,-.158,.034],[.159,-.021,-.482,-.133,.153],[.233,-.464,-.691,-.308,.106],
+            [.423,-.837,-.601,-.426,.064],[.61,-1.26,-.481,-.481,0]],torch);
+          const eye=group(head,s*.565,.171,.728);eyes.push(eye);
+          eye.rotation.order="YXZ";eye.rotation.y=s*.998;eye.rotation.z=s*.296;
+          ell(eye,ink,0,.012,0,.403,.309,.134,orb);
+          ell(eye,lenses[0],0,-.009,.046,.361,.271,.161,lensDome);
           const brow=group(head);brows.push(brow);
           sweep(brow,armor,s,[[.157,.285,.946,.024],[.446,.428,.817,.089],[.724,.523,.512,.146],[.956,.631,.106,0]]);
           sweep(brow,ruby,s,[[.148,.352,.878,.046],[.428,.559,.698,.157],[.673,.695,.387,.134],[.907,.795,-.126,0]]);
@@ -789,12 +814,16 @@ function consolidate(root){
           sweep(head,wine,s,[[.416,-.098,.913,0],[.694,-.085,.614,.062],[.881,-.028,.296,.11],[1.126,.107,-.223,0]],.73);
           sweep(head,cream,s,[[.511,-.14,.735,.027],[.729,-.109,.541,.058],[.902,-.021,.262,.07],[1.137,.017,-.097,0]]);
           sweep(head,gold,s,[[.779,-.062,.535,.038],[.991,.086,.306,.071],[1.204,.288,-.011,0]]);
-          ell(head,wine,s*.273,.159,1.369,.074,.039,.12).rotation.x=.603;
+          ell(head,wine,s*.273,.203,1.369,.074,.039,.12).rotation.x=.603;
           sweep(head,wine,s,[[0,-.246,1.542,.032],[.421,-.213,1.288,.044],[.552,-.181,.85,.05],[.736,-.122,.453,.04],[.807,-.027,.309,0]]);
-          sweep(head,ivory,s,[[.474,-.137,1.069,.097],[.483,-.274,1.046,.073],[.467,-.44,.941,0]]);
+          sweep(head,ivory,s,[[.487,-.124,1.133,.109],[.518,-.298,1.128,.072],[.481,-.538,1.012,0]]);
+          // A pale flare along the cheek following the swept crest.
+          plume(ear,s,[[.246,.317,-.042,.018,0],[.391,.152,-.064,.039,.021],
+            [.53,-.046,.017,.126,.019],[.626,-.21,.079,.191,.015],[.786,-.504,.25,.25,0]],
+            [0xf9a132,0xffbd44,0xffdf7c,0xffd16d,0xffcf6d]);
           const paw=group(body,s*.373,.646,-.148);paws.push(paw);
-          sweep(paw,skin,s,[[-.1,.025,-.055,.243],[.145,-.034,-.09,.319],[.322,-.213,-.104,.27],[.457,-.438,.057,.197],[.471,-.443,.252,.226],[.446,-.389,.531,.169]]);
-          ell(paw,skin,s*.448,-.386,.536,.281,.171,.232);
+          sweep(paw,skin,s,[[-.1,.025,-.055,.265],[.145,-.034,-.09,.349],[.322,-.213,-.104,.303],[.457,-.438,.057,.197],[.471,-.443,.252,.226],[.446,-.389,.531,.169]]);
+          ell(paw,skin,s*.448,-.386,.536,.305,.191,.261);
           for(let j=-1;j<2;j++){
             const x=.443+j*.16;
             sweep(paw,cream,s,[[x,-.364,.573,.092],[x+j*.019,-.346,.757-.057*Math.abs(j),.094],[x+j*.037,-.402,.881-.051*Math.abs(j),.052],[x+j*.053,-.54,.933-.076*Math.abs(j),0]]);
@@ -806,20 +835,20 @@ function consolidate(root){
           sweep(hinge,ember,s,[[.31,.278,-.045,.012],[.722,.463,-.103,.054],[1.407,1.174,-.403,0]]);
           sweep(sail,ivory,s,[[0,0,0,.14],[.046,.23,.078,.094],[.181,.413,.231,.049],[.372,.467,.416,0]]);
           const rays=[
-            [[0,0,0,.184],[.881,.529,-.212,.144],[1.972,.528,-.633,.104],[2.985,.055,-1.146,0]],
-            [[0,0,0,.115],[.797,.135,-.456,.087],[1.688,-.293,-.918,.063],[2.363,-1.112,-1.772,0]],
-            [[0,0,0,.105],[.459,-.319,-.57,.086],[.883,-.959,-1.24,.065],[1.031,-1.946,-1.94,0]],
-            [[0,0,0,.092],[.005,-.529,-.566,.071],[-.111,-1.318,-1.147,.055],[-.369,-2.054,-1.847,0]],
+            [[0,0,0,.196],[.752,.793,-.197,.168],[1.691,.993,-.576,.098],[3.227,.443,-1.161,0]],
+            [[0,0,0,.128],[.857,.235,-.483,.096],[1.772,-.191,-.949,.079],[2.659,-1.124,-1.96,0]],
+            [[0,0,0,.105],[.482,-.292,-.524,.086],[.989,-.901,-1.251,.065],[1.21,-2.021,-2.016,0]],
+            [[0,0,0,.092],[.005,-.529,-.566,.071],[-.111,-1.318,-1.147,.055],[-.328,-2.196,-1.778,0]],
             [[0,0,0,.085],[-.543,-.617,-.098,.074],[-1.124,-1.105,-.096,.044],[-1.48,-1.58,-.123,0]]
           ];
           const curves=rays.map((r,k)=>{
-            sweep(sail,k?skin:wine,s,r);
-            if(k<4)sweep(sail,k?ember:skin,s,r.map(([x,y,z,w],j)=>[x,y+w*.72,z+w*.61,w*(j===0?0:.36)]));
+            sweep(sail,k?wine:armor,s,r);
+            if(k<4)sweep(sail,k?ember:gold,s,r.map(([x,y,z,w],j)=>[x,y+w*.72,z+w*.61,w*(j===0?0:.36)]));
             return new T.CatmullRomCurve3(r.map(([x,y,z])=>V(s*x,y,z)));
           });
           for(let j=0;j<4;j++){
             const web=(u,t)=>{
-              const arch=Math.sin(u*pi),v=t*(1-.18*arch*t);
+              const arch=Math.sin(u*pi),v=t*(1-.245*arch*t);
               let p=curves[j].getPoint(v).lerp(curves[j+1].getPoint(v),u);
               p.z+=.18*arch*Math.sin(t*pi);
               return p;
@@ -830,12 +859,14 @@ function consolidate(root){
             const pigment=[];
             const panel=patch(sail,sunset,12,12,(u,v)=>{
               const arch=Math.sin(pi*u),step=Math.round(12*v);
-              const stops=[0,.11,.206,.297,.368,.42,.441,.57,.608,.756,.795,.921,1];
-              const color=[0x661635,0xb5262e,0xe4431e,0xfe711c,0xff9821,0xffbe32,0xf45319,0xd72c25,0xa81a30,0x991b2d,0x641632,0x41132e,0x35152d];
+              // Two ember bands and a dark border survive even-numbered
+              // row sampling on mobile. Stagger the cuts along each rib.
+              const stops=[0,.113,.23,.334,.423,.487,.576,.612,.693,.746,.781,.829,1];
+              const color=[0x701038,0xcc0f26,0xfa3011,0xff5a0d,0xffb417,0xff7c18,0xb91c36,0x6b1637,0x3b1337,0x771435,0xfd5920,0x72122f,0x271337];
               const wave=Math.sin(pi*v);
-              const d=stops[step]+wave*(.153*Math.pow(arch,4)-.123*(1-arch));
+              const d=stops[step]+wave*(.196*Math.pow(arch,3)-.135*(1-arch));
               const c=new T.Color(color[step]);
-              c.multiplyScalar(.77+.46*arch);
+              c.multiplyScalar(.68+.57*arch);
               pigment.push(c.r,c.g,c.b);
               return web(u,d)
             });
@@ -850,8 +881,12 @@ function consolidate(root){
             sweep(joint,ember,1,[[0,r,.16,.033],[0,r*1.28,.017,.028],[0,r*1.75,-r*.75,0]]);
           }
           if(j===25){
-            sweep(joint,ruby,1,[[0,0,.22,.083],[0,.085,-.292,.288],[0,.304,-.654,.234],[0,.573,-.971,.122],[0,.708,-1.326,0]]);
-            for(const s of [-1,1])sweep(joint,ember,s,[[.02,0,.076,.121],[.183,.103,-.324,.172],[.225,.352,-.626,.103],[.17,.559,-.848,0]]);
+            plume(joint,1,[[0,.207,-.048,.052,.05],[0,-.108,-.219,.253,.207],
+              [0,-.396,-.258,.653,.321],[0,-.665,-.102,.92,.257],[0,-.926,.251,.968,.149],
+              [0,-1.203,.542,1.011,.09],[0,-1.573,1.15,1.15,0]],torch);
+            for(const s of [-1,1])plume(joint,s,[[.079,0,0,0,0],[.239,-.341,-.169,.431,.137],
+              [.297,-.575,.055,.741,.122],[.218,-.672,.529,.996,.093],[.115,-.731,1.321,1.321,0]],
+              [0xd41b19,0xff8e0c,0xffea65,0xff6f00,0xff381b]);
           }
         }
       }else{
@@ -859,8 +894,9 @@ function consolidate(root){
         // Offset each plate along the surface normal; all relief belongs to
         // the same carapace joint, even underwater.
         const jade=mat(0x08c8ac),sea=mat(0x143f8b),pearl=mat(0xffedc8),surf=light(0x76fff3);
-        const reef=mat(0x077da7),lagoon=mat(0x1264bf),bronze=mat(0xba5834),amber=mat(0xffc44e),coral=mat(0xfd7976);
-        skin.color.setHex(0x3ac5df);armor.color.setHex(0x0d214d);
+        const reef=mat(0x11629f),lagoon=mat(0x164ab3),bronze=mat(0xba5834),amber=mat(0xffc44e),coral=mat(0xfd7976);
+        skin.color.setHex(0x2ec0d9);armor.color.setHex(0x0b1950);
+        const tide=[0x09236d,0x1733a5,0x036bdf,0x0ef9cf,0xe9fff9];
         const dome=(a,t,h=0)=>{
           const x=Math.cos(a)*Math.sin(t),y=Math.cos(t),z=Math.sin(a)*Math.sin(t);
           return V(x*(1.49+h),y*(1.35+h),z*(1.59+h))
@@ -873,8 +909,7 @@ function consolidate(root){
         for(const [material,r1,r2,y1,y2] of [[pearl,-.49,.016,-.29,-.145],[bronze,.016,.086,-.145,-.076],[amber,.086,.084,-.076,.055],[pearl,.084,.024,.055,.113],[sea,.024,-.13,.113,.173]]){
           patch(body,material,80,1,(a,u)=>rim(a*tau,r1+u*(r2-r1),y1+u*(y2-y1)))
         }
-        // Interlocking deep cobalt and lagoon blue shields with a split
-        // wave chevron sunk into the outer arc, edged with sea glass.
+        // Interlocking blue shields with a nacre lozenge on each outer arc.
         for(let row=0;row<2;row++){
           const count=row?10:5,lo=row?.922:.27,hi=row?1.461:.9;
           for(let j=0;j<count;j++){
@@ -885,13 +920,33 @@ function consolidate(root){
               const t=lo+(hi-lo)*v+.052*Math.abs(x)*(1-2*v);
               return dome(a,t,h+.09*(1-x*x)*Math.sin(pi*v))
             }
-            patch(body,row?(j%2?reef:lagoon):sea,8,6,(u,v)=>shield(u,v,.032));
-            patch(body,row?jade:edge,8,2,(u,v)=>shield(.08+u*.84,.24+.37*Math.abs(2*u-1)+v*(.23-.116*Math.abs(2*u-1)),.056));
-            patch(body,row?surf:jade,8,1,(u,v)=>shield(.14+u*.72,.68+.085*Math.abs(2*u-1)+v*(.167-.1*Math.abs(2*u-1)),.064));
+            // Each scute is a raised fan of enamel with a radial eye spot.
+            const tones=row?[0x074275,0x1459ae,0x0dc8ce,0x148cef,0x172f78,0x071b5e,0x15226b]:
+              [0x04315f,0x0ba6cd,0x46ffe9,0x147caa,0x074f98,0x093673,0x141650];
+            const wash=[];
+            const plate=patch(body,sea,8,6,(u,v)=>{
+              const c=new T.Color(tones[Math.round(v*6)]);
+              c.multiplyScalar((j%2?.92:1.17)*(.34+.68*Math.sin(u*pi)));
+              wash.push(c.r,c.g,c.b);
+              return shield(u,v,.037+Math.pow(Math.sin(u*pi),2)*.13*(1-v))
+            });
+            plate.geometry.setAttribute('enamel',new T.Float32BufferAttribute(wash,3));
+            patch(body,row?surf:amber,8,2,(u,v)=>{
+              const r=Math.abs(u*2-1),t=.432+.178*r+.364*v*(1-r);
+              return shield(.088+u*.824,t,.071+.129*(1-.68*r*r)*(1-t))
+            });
           }
         }
+        // A pair of backward-leaning fins emerge from the shell ridge.
+        // They share its transform even while the torso banks underwater.
+        for(const side of [-1,1]){
+          plume(body,side,[[.386,.967,.858,.858,0],[.491,.586,1.026,1.422,.107],
+            [.592,.256,1.109,1.642,.132],[.718,-.13,1.094,1.704,.123],
+            [.794,-.449,1.23,1.645,.089],[.811,-.692,1.377,1.625,.053],[.773,-.983,1.724,1.724,0]],
+            [0x103189,0x0c255a,0x0b70b2,0x0dd7d7,0xb6ffda]);
+        }
         // A soft, nearly round skull, broad cheeks and a short hooked bill.
-        head.scale.set(1.265,1.189,1.054);
+        head.scale.set(1.264,1.167,1.132);
         // A round forehead tapers into a short, undercut muzzle.
         patch(head,skin,30,20,(u,v)=>{
           const theta=tau*u,t=pi*v,r=Math.sin(t),a=Math.cos(theta),h=Math.sin(theta);
@@ -905,10 +960,10 @@ function consolidate(root){
         ell(jaw,grin,0,.022,.573,.632,.092,.287);
         ell(jaw,coral,0,.077,.666,.379,.063,.178);
         for(const s of [-1,1]){
-          const eye=group(head,s*.704,.163,.675);eyes.push(eye);
-          eye.rotation.order="YXZ";eye.rotation.y=s*.852;eye.rotation.z=s*.164;
-          ell(eye,ink,0,.006,0,.368,.403,.138,cornea);
-          ell(eye,lenses[1],-.021*s,.011,.04,.329,.369,.17,lensDome);
+          const eye=group(head,s*.761,.176,.613);eyes.push(eye);
+          eye.rotation.order="YXZ";eye.rotation.y=s*1.005;eye.rotation.z=s*.209;
+          ell(eye,ink,0,.006,0,.387,.387,.142,cornea);
+          ell(eye,lenses[1],-.021*s,.011,.04,.342,.344,.167,lensDome);
           const brow=group(head);brows.push(brow);
           sweep(brow,armor,s,[[.215,.284,.998,0],[.458,.377,.926,.071],[.767,.534,.641,.109],[.924,.591,.221,.095],[1.042,.511,-.171,0]]);
           sweep(brow,sea,s,[[.242,.363,.949,0],[.484,.515,.812,.117],[.756,.621,.471,.145],[.919,.622,.144,.096],[1.114,.589,-.24,0]]);
@@ -916,18 +971,23 @@ function consolidate(root){
           // The rounded cheek rises into a natural smile at the hinge.
           sweep(head,pearl,s,[[0,-.155,.988,.122],[.29,-.139,.926,.142],[.603,-.184,.757,.118],[.872,-.159,.461,.085],[1.014,-.068,.104,.043],[1.052,.009,-.181,0]],.845);
           sweep(head,grin,s,[[0,-.317,1.186,.012],[.269,-.302,1.133,.027],[.447,-.273,1.034,.033],[.674,-.23,.874,.033],[.865,-.177,.611,.027],[.984,-.094,.281,0]]);
-          sweep(head,reef,s,[[.801,-.196,.662,.017],[.966,-.089,.426,.061],[1.029,.13,.067,.122],[.989,.29,-.383,0]]);
+          sweep(head,reef,s,[[.791,-.214,.662,.019],[.967,-.116,.424,.062],[1.021,.136,.072,.152],[.992,.382,-.391,0]]);
           ell(head,sea,s*.127,-.037,1.09,.036,.026,.029).rotation.z=s*.48;
-          for(let q=0;q<3;q++)ell(head,surf,s*(.977+.03*q),-.115+.085*q,.455-.144*q,.044,.051,.061,new T.OctahedronGeometry());
-          sweep(head,lagoon,s,[[.299,.526,.722,0],[.42,.754,.344,.084],[.398,.822,-.154,.105],[.283,.708,-.609,.086],[.077,.488,-.884,0]]);
-          sweep(head,jade,s,[[.318,.641,.641,0],[.382,.848,.329,.049],[.372,.929,-.136,.051],[.266,.792,-.599,0]]);
+          for(let q=0;q<3;q++)ell(head,surf,s*(1.027+.055*q),-.115+.105*q,.346-.131*q,.056,.049,.056,new T.OctahedronGeometry());
+          // Recurved temple fins crest like a breaking wave.
+          plume(head,s,[[.231,.772,.432,.432,0],[.387,.473,.497,.812,.103],
+            [.512,.047,.501,1.004,.142],[.521,-.307,.593,1.029,.127],[.544,-.707,.636,.955,.09],
+            [.548,-1.012,.793,.958,.063],[.518,-1.341,1.222,1.222,0]],tide);
           for(let j=0;j<2;j++)legs.push(group(body));
           sweep(head,reef,s,[[.965,.232,-.201,0],[.789,.304,-.546,.111],[.441,.137,-.859,.127],[0,.109,-.974,.091]]);
           sweep(head,edge,s,[[.918,.121,-.29,0],[.781,.253,-.601,.047],[.417,.066,-.926,.05],[0,.059,-1.029,.036]]);
           for(let j=0;j<3;j++)ell(head,surf,s*(.672-.19*j),.055-.066*j,-.738-.113*j,.051,.061,.046,new T.OctahedronGeometry());
           // Paired crescent fins animate independently from the skull.
-          const ear=group(head,s*.883,.041,-.267);ears.push(ear);
-          const tips=[[.571,.68,-.941],[.702,.178,-1.042],[.537,-.248,-.947]];
+          const ear=group(head,s*.891,.091,-.231);ears.push(ear);
+          // A luminous nacre button joins the outer gill to the cheek.
+          ell(ear,amber,s*.169,.039,-.073,.123,.18,.168,new T.IcosahedronGeometry());
+          ell(ear,surf,s*.254,.052,-.056,.078,.122,.104,new T.IcosahedronGeometry());
+          const tips=[[.84,1.204,-1.384],[.892,.442,-1.586],[.653,-.327,-1.126]];
           for(const [x,y,z] of tips){
             sweep(ear,sea,s,[[0,0,0,.12],[x*.618,y*.35,z*.588,.081],[x*.84,y*.714,z*.864,.057],[x,y,z,0]])
           }
@@ -937,24 +997,27 @@ function consolidate(root){
               const swell=Math.sin(pi*u),d=v*(1-.268*swell*v);
               return V(s*((a[0]*(1-u)+b[0]*u)*d+.071*Math.sin(v*pi)),(a[1]*(1-u)+b[1]*u)*d-.117*Math.sin(v*pi),(a[2]*(1-u)+b[2]*u)*d)
             }
-            patch(ear,q?reef:jade,8,6,web);
+            patch(ear,q?lagoon:jade,8,6,web);
             patch(ear,pearl,8,1,(u,v)=>web(u,.826+.174*v).add(V(.016*s,0,.007)));
           }
         }
         profile(head,pearl,[[.807,-.147,.111,.099],[.972,-.151,.468,.175],[1.103,-.184,.323,.146],[1.167,-.205,.197,.095],[1.213,-.286,.021,.026]]);
-        // A single small crown fin framing the tidal pearl.
-        sweep(head,sea,1,[[0,.511,.776,.082],[0,.778,.524,.167],[0,.946,.293,.26],[0,1.023,-.076,.251],[0,1.052,-.418,.196],[0,1.042,-.71,.121],[0,1.181,-1.028,0]]);
-        sweep(head,jade,1,[[0,.623,.781,0],[0,.919,.576,.084],[0,1.135,.336,.116],[0,1.254,.068,.122],[0,1.257,-.273,.106],[0,1.165,-.694,.061],[0,1.181,-1.028,0]]);
-        ell(head,amber,0,.544,.822,.187,.213,.12,new T.OctahedronGeometry());
-        ell(head,surf,0,.551,.901,.115,.142,.087,new T.OctahedronGeometry());
+        // The main fin rises in an S curve. The white waterfall
+        // edge echoes the surf markings on the cheek fins and flukes.
+        plume(head,1,[[0,.825,.51,.51,0],[0,.684,.526,.981,.124],[0,.391,.531,1.411,.204],
+          [0,.01,.574,1.649,.228],[0,-.234,.69,1.732,.192],[0,-.58,.921,1.658,.134],
+          [0,-.89,.989,1.514,.102],[0,-1.089,1.131,1.52,.069],[0,-1.37,1.751,1.751,0]],tide);
+        ell(head,amber,0,.568,.822,.207,.246,.12,new T.OctahedronGeometry());
+        ell(head,surf,0,.571,.901,.141,.163,.087,new T.OctahedronGeometry());
         // A flexible peduncle and a forked caudal fin for swimming.
         fan=group(body,0,-.203,-1.227);
         sweep(fan,reef,1,[[0,0,0,.413],[0,-.27,-.703,.316],[0,-.191,-1.361,.232],[0,.186,-1.748,.173],[0,.377,-1.894,.1]]);
         sweep(fan,pearl,1,[[0,-.31,-.24,0],[0,-.531,-.829,.106],[0,-.392,-1.36,.08],[0,.064,-1.818,0]]);
         for(const side of [-1,1]){
-          sweep(fan,jade,side,[[0,-.098,-1.438,.112],[.133,.234,-1.789,.214],[.431,.336,-2.127,.211],[.653,.26,-2.356,0]]);
-          sweep(fan,sea,side,[[.037,.153,-1.76,.138],[.107,.562,-1.919,.269],[.142,.876,-2.125,.162],[.23,1.082,-2.416,0]]);
-          sweep(fan,surf,side,[[.205,.241,-1.864,0],[.334,.533,-1.944,.068],[.292,.824,-2.116,.066],[.23,1.082,-2.416,0]]);
+          plume(fan,side,[[0,-1.366,-.146,-.146,0],[.063,-1.669,-.115,.332,.151],
+            [.279,-1.884,-.149,.497,.19],[.539,-2.266,-.035,.377,.114],[.808,-2.684,.001,.001,0]],tide);
+          plume(fan,side,[[.023,-1.556,.124,.124,0],[.105,-1.8,.159,.559,.161],[.202,-1.994,.289,1.041,.144],
+            [.246,-2.187,.651,1.197,.116],[.273,-2.431,.983,1.292,.077],[.268,-2.671,1.198,1.367,.043],[.212,-2.819,1.596,1.596,0]],tide);
         }
       }
       const stride=[],chest=group(body,0,0,0);
@@ -964,7 +1027,7 @@ function consolidate(root){
         // A continuous S-shaped neck runs into the nape under the pivot.
         profile(trunk,skin,[[-.701,.016,.063,.037],[-.462,.012,.706,.606],[-.055,.016,.906,.744],[.358,.016,.971,.781],[.812,.02,1.013,.699],[1.126,.013,.774,.598],[1.377,-.084,.527,.471],[1.717,-.231,.426,.438],[2.019,-.48,.422,.387],[2.234,-.681,.237,.157]]);
       }else profile(trunk,skin,[[-.68,.02,.01,.01],[-.45,.03,.652,.524],[.04,0,.816,.63],[.57,0,.941,.648],[.92,-.09,.718,.521],[1.31,-.283,.43,.331],[1.51,-.39,.13,.12]]);
-      const breast=mat(fire?0xffcc72:0xffe1a0);
+      const breast=mat(fire?0xffcc72:0xffedbd);
       const collar=mat(fire?0x8f1834:0x183d8b);
       const bib=group(chest,0,.043,0);bib.rotation.x=-pi/2;
       if(fire){
@@ -1018,15 +1081,15 @@ function consolidate(root){
       head.position.y=fire?2.128:1.592;
       head.scale.multiplyScalar(fire?.925:.893);
       if(fire){
-        for(let j=0;j<2;j++){paws[j].position.set((j?1:-1)*.766,.816,.018);paws[j].scale.set(1.31,1.697,1.49);wings[j].position.set((j?1:-1)*.47,1.001,-.463)}
+        for(let j=0;j<2;j++){paws[j].position.set((j?1:-1)*.766,.816,.018);paws[j].scale.set(1.341,1.659,1.56);wings[j].position.set((j?1:-1)*.47,1.001,-.463)}
       }else{
         for(const m of body.children.slice())if(m.isMesh)carapace.add(m);
-        const lagoon=mat(0x1264bf),sea=mat(0x143f8b),amber=mat(0xffc44e),surf=light(0x76fff3);
+        const lagoon=mat(0x164ab3),sea=mat(0x143f8b),amber=mat(0xffc44e),surf=light(0x76fff3);
         carapace.position.set(0,.305,-.473);carapace.rotation.x=-.845;carapace.scale.set(.955,.958,.96);
         for(let j=0;j<4;j++){
           const l=legs[j];if(j%2===0){l.visible=false;continue}
           const s=j===1?-1:1;
-          l.position.set(s*.756,.676,.063);l.scale.set(.95,1.212,.957);
+          l.position.set(s*.773,.706,.116);l.scale.set(1.019,1.282,1.106);
           // The shoulder scute roots the flipper at the edge of its shell.
           sweep(l,lagoon,s,[[.025,.246,0,.062],[.204,.303,-.026,.217],[.408,.281,-.047,.231],[.673,.241,-.05,.093]],.665);
           sweep(l,amber,s,[[.087,.341,.014,0],[.336,.469,-.021,.048],[.502,.418,-.039,.043],[.763,.289,-.065,0]]);
@@ -1036,8 +1099,10 @@ function consolidate(root){
           sweep(l,amber,s,[[.886,.005,-.073,.458],[1.039,.006,-.083,.444]],.88);
           sweep(l,armor,s,[[.446,.119,.267,0],[.756,.184,.337,.09],[.904,.196,.311,.108],[1.232,.178,.216,0]]);
           ell(l,surf,s*.814,.178,.402,.131,.095,.088,new T.OctahedronGeometry());
-          sweep(l,edge,s,[[.312,.251,.073,0],[.671,.327,-.108,.115],[.952,.389,-.339,.138],[1.224,.435,-.786,0]]);
-          sweep(l,surf,s,[[.484,.379,-.012,0],[.789,.449,-.21,.058],[1.078,.508,-.536,0]]);
+          plume(l,s,[[.411,.097,.173,.235,.042],[.642,-.088,.224,.461,.114],[.798,-.286,.195,.566,.139],
+            [1.044,-.538,.229,.528,.091],[1.203,-.928,.478,.478,0]],
+            [0x042264,0x1151a2,0x017ebe,0x0acbc7,0x79fffa]);
+          sweep(l,surf,s,[[.488,.337,.042,0],[.747,.471,-.198,.054],[1.182,.487,-.802,0]]);
           for(let n=-1;n<=1;n++){
             const z=n*.202-.092;
             sweep(l,bone,s,[[1.351,.013,z,.122],[1.559,-.018,z+.016*n,.096],[1.76-.068*Math.abs(n),-.107,z+.028*n,0]])
@@ -1059,13 +1124,17 @@ function consolidate(root){
       // Warm scale edges on the forearms.
       if(fire)for(const side of [-1,1]){
           const arm=paws[side>0?1:0];
-          sweep(arm,edge,side,[[.024,.121,.24,.069],[.168,.075,.109,.22],[.293,.086,-.07,.233],[.469,.224,-.413,0]]);
-          sweep(arm,collar,side,[[.013,.176,.334,0],[.221,.27,.154,.11],[.353,.302,-.061,.099],[.469,.224,-.413,0]]);
+          plume(arm,side,[[.125,.314,.073,.156,.04],[.274,.126,-.029,.342,.246],[.346,-.119,-.044,.369,.284],
+            [.428,-.354,.069,.337,.139],[.561,-.619,.287,.287,0]],
+            [0x57102c,0xb31827,0xef3921,0xff8d20,0xffcd43]);
+          sweep(arm,armor,side,[[.013,.176,.334,0],[.221,.27,.154,.11],[.353,.302,-.061,.099],[.471,.304,-.524,0]]);
           sweep(arm,gold,side,[[.037,.219,.329,0],[.231,.354,.118,.041],[.414,.351,-.167,0]]);
           sweep(arm,armor,side,[[.455,-.425,-.012,.208],[.471,-.443,.172,.267],[.469,-.418,.296,.26],[.452,-.413,.347,.238]]);
           sweep(arm,collar,side,[[.619,-.351,.336,0],[.704,-.393,.148,.124],[.694,-.315,-.029,.079],[.758,-.195,-.262,0]]);
           sweep(arm,gold,side,[[.472,-.438,.236,.286],[.466,-.431,.299,.281]]);
-          sweep(arm,edge,side,[[.218,-.257,.129,.024],[.35,-.24,-.014,.109],[.486,-.122,-.334,0]]);
+          plume(arm,side,[[.377,.091,-.206,-.131,.039],[.529,-.093,-.289,-.021,.148],
+            [.623,-.226,-.286,.017,.109],[.723,-.409,-.173,.039,.081],[.791,-.536,.127,.127,0]],
+            [0x46112d,0x871329,0xe12319,0xf86a1c,0xffc949]);
       }
       // Give both silhouettes an ink edge, two light bands and a coloured rim.
       for(const side of [-1,1]){
@@ -1337,25 +1406,29 @@ function consolidate(root){
         const side=j?1:-1;
         ear.rotation.z=side*(.073*Math.sin(t*3+j*.54)+.31*bounce*Math.sin(hello*11)-.27*strike+.17*charge-.23*lean);
         ear.rotation.y=side*(.118*wave*swimPhase+.147*jet+.172*recoil-.21*bounce);
-        ear.rotation.x=water?.165*Math.sin(t*4+j)+.24*swimPhase:-.08*flap*flight;
+        ear.rotation.x=water?.125*Math.sin(t*4+j)+.24*swimPhase-.25*charge+.18*release:
+          -.098*flap*flight+.062*breath+.23*charge-.17*release;
+        ear.scale.z=1+(water?.084:.137)*charge-.081*lean+.044*jet;
         const swipe=j===0?.583*windBack-.46*reach+.33*cross:0;
         b.wrists[j]((water?side:1)*(.08*Math.sin(t*3+j)+.24*charge+.24*jet+swipe-.31*release+.16*follow
           +.38*swimPhase*Math.sin(stroke-1.1)-.247*bounce))
       });
       b.paws.forEach((paw,j)=>{
         const side=j?1:-1,lead=j===0;
-        paw.rotation.x=.09*Math.sin(t*3+j)+.43*flight+.19*lean-.15*spit+.18*snapBack-.18*strike-.35*bounce-.55*pull+.46*release-.29*jet-(lead?.104*reach:0);
+        // Lead with the close claw, then open the shoulders on release.
+        const guard=(1-strike)*(1-afloat)*(1-lean);
+        paw.rotation.x=guard*(lead?.068:-.349)+.09*Math.sin(t*3+j)+.43*flight+.19*lean-.15*spit+.18*snapBack-.18*strike-.35*bounce-.55*pull+.46*release-.29*jet-(lead?.104*reach:0);
         // The lead claw begins on -X. Positive yaw brings its tip forward.
         paw.rotation.y=-side*(.31*charge-.4*release)+(lead?.548*reach+.656*cross-.642*windBack:.35*reach);
-        paw.position.z=lead?.478*reach+.217*cross-.163*windBack:0;
-        paw.scale.z=1.49+(lead?.558*reach+.217*cross:0);
+        paw.position.z=lead?.478*reach+.217*cross-.163*windBack:.134*guard;
+        paw.scale.z=1.56+(lead?.558*reach+.217*cross:0);
         paw.rotation.z=side*(.16*Math.sin(t*2)+.49*bounce+.52*charge+.21*jet+(lead?.45*windBack-.21*cross:0))
       });
       wings.forEach((wing,j)=>wing.rotation.z+=(j?1:-1)*bounce*.24);
       if(water)legs.forEach((l,j)=>{
         if(!(j%2))return;
         const side=j===1?1:-1;
-        const swimSweep=.16+.429*wave,guard=.771-.572*pull-.84*release-.374*jet-.413*spit;
+        const swimSweep=.16+.429*wave,guard=.708+side*.121*(1-strike)-.572*pull-.84*release-.374*jet-.413*spit;
         l.rotation.z=side*(blend(guard,swimSweep,swimPhase*(1-strike))-.213*crest+.167*snapBack+.068*recoilPulse);
         l.rotation.x=.51*stepping*Math.sin(stride-side*1.57)+.31*swimPhase*Math.cos(stroke)-.172*jet;
         l.rotation.y=side*(.813+.371*stepping*Math.sin(stride-side*1.57)+.582*charge+.762*release-.183*jet
@@ -1363,8 +1436,8 @@ function consolidate(root){
         if(j===1){
           l.rotation.z-=1.3*bounce+1.27*windBack+.97*reach;
           l.rotation.y+=.719*reach+.963*cross-.85*windBack;
-          l.position.z=.063+.238*reach+.174*cross-.136*windBack;
-          l.scale.x=.95+.214*reach
+          l.position.z=.116+.238*reach+.174*cross-.136*windBack;
+          l.scale.x=1.019+.214*reach
         }
       });
       // The simulation already lowers the root by 1.6 on a dive. Tread
@@ -1558,35 +1631,40 @@ function consolidate(root){
       b.hit = Math.max(0, b.hit - dt);
       b.attack = Math.max(0, b.attack - dt);
     }
-    const debrisPool=Array.from({length:48},()=>new T.Mesh(rock,hot));
+    // Keep one record per particle for the whole session. Instances
+    // are detached when inactive, including at rematch and round resets.
+    const debrisLimit=180;
+    const debrisPool=Array.from({length:debrisLimit},()=>({o:new T.Mesh(rock,hot),v:V(),life:0}));
     const effects = [],
       shots = [],
       sphere = new T.SphereGeometry(1, 8, 6),
       torus = new T.TorusGeometry(1, 0.025, 5, 56);
+    function recycleDebris(e){
+      scene.remove(e.o);
+      debrisPool.push(e)
+    }
     function burst(p, m, n = 12, power = 4) {
-      for (let i = 0; i < n && effects.length < 180; i++) {
-        let o=debrisPool.pop();
-        if(o){o.visible=true;o.material=m;scene.add(o)}else o=obj(scene,rock,m);
-        o.position.copy(p);
-        effects.push({
-          o,
-          v: V(Math.random() - 0.5, Math.random(), Math.random() - 0.5).multiplyScalar(power),
-          life: 0.25 + Math.random() * 0.32,
-        });
+      for(let i=0;i<n&&debrisPool.length;i++){
+        const e=debrisPool.pop(),o=e.o;
+        o.visible=true;o.material=m;o.position.copy(p);o.scale.setScalar(1);
+        scene.add(o);
+        e.v.set(Math.random()-.5,Math.random(),Math.random()-.5).multiplyScalar(power);
+        e.life=.25+Math.random()*.32;
+        effects.push(e)
       }
     }
     function tickFlames(dt) {
-      for (let i = effects.length - 1; i >= 0; i--) {
-        let e = effects[i];
-        e.life -= dt;
+      let activeCount=0;
+      for(let i=0;i<effects.length;i++){
+        const e=effects[i];
+        e.life-=dt;
+        if(e.life<=0){recycleDebris(e);continue}
         e.o.position.addScaledVector(e.v, dt);
-        e.v.y -= dt * 7;
-        e.o.scale.setScalar(e.life * 0.29);
-        if (e.life <= 0) {
-          scene.remove(e.o);debrisPool.push(e.o);
-          effects.splice(i, 1);
-        }
+        e.v.y-=dt*7;
+        e.o.scale.setScalar(e.life*.29);
+        effects[activeCount++]=e
       }
+      effects.length=activeCount
     }
     // Reusable geometry. Local +Z follows the shot or mouth-to-target vector.
     const fxWhite=light(0xfffcdf),fxIce=light(0xeaffff);
@@ -1667,7 +1745,7 @@ function consolidate(root){
     function haloAt(p,size,material){
       stamp(fxRing,material,p,size,size,size).rotation.x=-pi/2
     }
-    // Cache at most seven 30 Hz steps of *flight* per incoming snapshot.
+    // Cache 7–11 flight ticks, depending on measured round trip time.
     // Stop before an uncertain hit, crossing, pillar or expiry. Never step
     // the fighters, mutate server data, spawn speculative effects or damage.
     const trailsById=new Map();
@@ -1681,11 +1759,12 @@ function consolidate(root){
       for(const id of trailsById.keys())if(!flightPacket.some(s=>s.id===id))trailsById.delete(id);
       const path={players:round.players,pillars:round.pillars,shots:flightPacket.map(s=>({...s}))};
       for(const s of path.shots){
-        const track=trailsById.get(s.id)??{y:new Float64Array(8),tick:round.t};
+        const track=trailsById.get(s.id)??{y:new Float64Array(12),tick:round.t};
         track.y[0]=s.y;track.end=0;trailsById.set(s.id,track)
       }
       const ignore=()=>{};
-      for(let tick=1;tick<=7&&path.shots.length;tick++){
+      const horizon=clampView(Math.ceil(rtt*.03)+1,7,11);
+      for(let tick=1;tick<=horizon&&path.shots.length;tick++){
         advanceShots(path,ignore,ignore,ignore);
         for(const s of path.shots){
           const track=trailsById.get(s.id);
@@ -2210,11 +2289,11 @@ function terrain(){
    flare(chargeAt,b.i,2+4.5*charge)
   }
   if(p.burn)flare(fxCopy(b.pos).add(fxPoint(0,1.8,0)),0,2.4+.7*Math.sin(time*22));
-  if(p.dash)for(let n=1;n<=4;n++)stamp(drop,palette[p.kind][1],fxCopy(b.pos).add(fxPoint(-p.dx*.57*n,1+p.y*.02,-p.dz*.57*n)),.11,.14,.64,aim(fxPoint(p.dx,0,p.dz)));
+  if(b.evade&&Number.isFinite(p.dx)&&Number.isFinite(p.dz))for(let n=1;n<=4;n++)stamp(drop,palette[p.kind][1],fxCopy(b.pos).add(fxPoint(-p.dx*.57*n,1+p.y*.02,-p.dz*.57*n)),.11,.14,.64,aim(fxPoint(p.dx,0,p.dz)));
   if(p.dive){
-   for(let j=0;j<8;j++)stamp(fxBall,fxIce,fxPoint(p.x+.68*Math.sin(j*5),.15+.55*((time+j*.31)%1),p.z+.66*Math.cos(j*5)),.075,.085,.075);
+   for(let j=0;j<8;j++)stamp(fxBall,fxIce,fxPoint(b.pos.x+.68*Math.sin(j*5),.15+.55*((time+j*.31)%1),b.pos.z+.66*Math.cos(j*5)),.075,.085,.075);
 
-   for(let j=0;j<3;j++)haloAt(fxPoint(p.x+Math.sin(time+j*2)*2,.23,p.z+Math.cos(time+j*2)*2),.74+.28*Math.sin(time*7+j),ice);
+   for(let j=0;j<3;j++)haloAt(fxPoint(b.pos.x+Math.sin(time+j*2)*2,.23,b.pos.z+Math.cos(time+j*2)*2),.74+.28*Math.sin(time*7+j),ice);
   }
   const clashing=round.clash&&b.localJet!==0&&q.localJet!==0;
   const heading=b.jetAim??p.aim??p.angle;
@@ -2371,6 +2450,20 @@ function queueInstance(o){
 // Keep the flexible vertices contiguous for two small ranged uploads.
 // Append the marks by severity, changing only draw count at HP thresholds.
 const mobileRigs=new WeakMap(),rigPass=[];
+function copyTriples(to,from,offset,map){
+ for(let k=0;k<map.length;k++,offset+=3){
+   const j=map[k];
+   to[offset]=from[j];to[offset+1]=from[j+1];to[offset+2]=from[j+2]
+ }
+}
+function copyRigAttribute(to,attr,part){
+ if(!part.order){to.array.set(attr.array,3*part.offset);return}
+ const source=attr.array,dest=to.array;
+ for(let j=0;j<part.order.length;j++){
+   const k=3*part.order[j];
+   dest[k]=source[3*j];dest[k+1]=source[3*j+1];dest[k+2]=source[3*j+2]
+ }
+}
 function mobileRig(b){
  const parts=[],flex=[],joints=[],marks=b.wear.marks.slice().sort((a,b)=>a.tier-b.tier);
  let vertices=0,indices=0;
@@ -2386,13 +2479,22 @@ function mobileRig(b){
    if(geo.attributes.position.usage===T.DynamicDrawUsage)flex.push({o,geo});
    else add(o,geo,o.parent)
  });
- const flexStart=vertices,rigidCount=parts.length;
+ const rigidEnd=vertices,rigidCount=parts.length;
  for(const {o,geo} of flex){
    if(joints.length>=32&&!joints.includes(o.parent))break;
    add(o,geo,o.parent)
  }
  flex.length=parts.length-rigidCount;
- const flexCount=vertices-flexStart,baseCount=parts.length;
+ // The rigid wrist bases and inner sails never move in joint space.
+ // Pack only vertices with nonzero skin weights into the uploaded span.
+ // Preserve face order and remap colours, normals and joint IDs together.
+ const flexEnd=vertices,baseCount=parts.length;
+ let flexStart=rigidEnd;
+ for(let i=rigidCount;i<baseCount;i++){
+   const g=parts[i].geo,offsets=g.userData.bendOffsets;
+   if(offsets)flexStart+=g.attributes.position.count-offsets.length
+ }
+ const flexCount=flexEnd-flexStart;
  const drawCounts=[indices];
  let mark=0;
  for(let tier=1;tier<=4;tier++){
@@ -2408,11 +2510,25 @@ function mobileRig(b){
  for(const key of ['position','normal','color'])geo.setAttribute(key,new T.BufferAttribute(new Float32Array(vertices*3),3));
  for(const a of [geo.attributes.position,geo.attributes.normal])a.setUsage(T.DynamicDrawUsage);
  const joint=new Uint8Array(vertices),index=new Uint16Array(indices);
- let at=0;
- for(const {geo:g,offset,id} of parts){
-   for(const key of ['position','normal','color'])geo.attributes[key].array.set(g.attributes[key].array,offset*3);
-   joint.fill(id,offset,offset+g.attributes.position.count);
-   for(const j of g.index.array)index[at++]=offset+j
+ let at=0,still=rigidEnd,bending=flexStart;
+ for(const [i,part] of parts.entries()){
+   const {geo:g,id}=part,count=g.attributes.position.count;
+   if(i>=rigidCount&&i<baseCount){
+     const offsets=g.userData.bendOffsets;
+     if(offsets){
+       const order=part.order=new Uint16Array(count).fill(65535);
+       for(const k of offsets)order[k/3]=bending++;
+       for(let j=0;j<count;j++)if(order[j]===65535)order[j]=still++
+     }else{part.offset=bending;bending+=count}
+   }
+   for(const key of ['position','normal','color'])copyRigAttribute(geo.attributes[key],g.attributes[key],part);
+   if(part.order){
+     for(const v of part.order)joint[v]=id;
+     for(const j of g.index.array)index[at++]=part.order[j]
+   }else{
+     joint.fill(id,part.offset,part.offset+count);
+     for(const j of g.index.array)index[at++]=part.offset+j
+   }
  }
  parts.length=baseCount;
  geo.setAttribute('jointIndex',new T.BufferAttribute(joint,1));
@@ -2433,9 +2549,11 @@ function mobileRig(b){
    }
  };
  scene.add(mesh);
- return {mesh,parts,joints,marks,drawCounts,flexStart,flexCount,flex}
+ return {mesh,parts,joints,marks,drawCounts,rigidEnd,flexEnd,flexStart,flexCount,flex}
 }
 function queueRig(b){
+ // 32 joint matrices and normal bases require 224 vertex uniform vectors.
+ if(renderer.capabilities.maxVertexUniforms<232)return;
  if(!mobileRigs.has(b))mobileRigs.set(b,mobileRig(b));
  const rig=mobileRigs.get(b);
  if(!rig)return;
@@ -2446,9 +2564,16 @@ function queueRig(b){
    const {position,normal}=mesh.geometry.attributes;
    let at=3*flexStart;
    for(const {geo} of flex){
-     position.array.set(geo.attributes.position.array,at);
-     normal.array.set(geo.attributes.normal.array,at);
-     at+=geo.attributes.position.array.length
+     const offsets=geo.userData.bendOffsets;
+     if(offsets){
+       copyTriples(position.array,geo.attributes.position.array,at,offsets);
+       copyTriples(normal.array,geo.attributes.normal.array,at,offsets);
+       at+=3*offsets.length
+     }else{
+       position.array.set(geo.attributes.position.array,at);
+       normal.array.set(geo.attributes.normal.array,at);
+       at+=geo.attributes.position.array.length
+     }
    }
    for(const a of [position,normal]){
      a.clearUpdateRanges();a.addUpdateRange(3*flexStart,3*flexCount);a.needsUpdate=true
@@ -2457,8 +2582,9 @@ function queueRig(b){
  for(const part of parts){
    const source=part.geo.attributes.color;
    if(part.version!==source.version){
-     col.array.set(source.array,part.offset*3);
-     col.addUpdateRange(part.offset*3,source.array.length);
+     copyRigAttribute(col,source,part);
+     if(part.order)col.addUpdateRange(3*rig.rigidEnd,3*(rig.flexEnd-rig.rigidEnd));
+     else col.addUpdateRange(part.offset*3,source.array.length);
      col.needsUpdate=true;part.version=source.version
    }
    part.o.visible=false
@@ -2494,9 +2620,51 @@ function primeClash(){
  renderer.compile(preview,camera,scene);
  clashPrepared=true
 }
+// Keep the existing sector visibility and frustum checks, but submit each
+// run of visible geometry from a single static position and colour stream.
+// Camera movement then changes only the ranges, never the vertex buffer.
+let mobileForest;
+function packForest(){
+ const geo=new T.BufferGeometry(),parts=[];
+ const length=grovePieces.reduce((n,o)=>n+o.geometry.attributes.position.count,0);
+ const positions=new T.BufferAttribute(new Float32Array(length*3),3);
+ const colours=new T.BufferAttribute(new Float32Array(length*3),3);
+ let offset=0;
+ for(const o of grovePieces){
+   o.updateWorldMatrix(true,false);
+   const {position,color}=o.geometry.attributes;
+   const count=position.count;
+   const p=position.clone().applyMatrix4(o.matrixWorld);
+   positions.array.set(p.array,offset*3);colours.array.set(color.array,offset*3);
+   parts.push({o,offset,count});offset+=count
+ }
+ geo.setAttribute('position',positions);geo.setAttribute('color',colours);
+ const mesh=new T.Mesh(geo,[grovePieces[0].material]);
+ mesh.frustumCulled=false;mesh.visible=false;
+ scene.add(mesh);
+ return {mesh,parts,view:new T.Matrix4(),frustum:new T.Frustum()}
+}
+function queueForest(){
+ const {mesh,parts,view,frustum}=mobileForest??=packForest();
+ camera.updateMatrixWorld();
+ frustum.setFromProjectionMatrix(view.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+ const groups=mesh.geometry.groups;
+ let runs=0,run=null;
+ for(const {o,offset,count} of parts){
+   if(!o.visible||!o.parent.visible)continue;
+   batched.push(o);o.visible=false;
+   if(!frustum.intersectsObject(o))continue;
+   if(run&&run.start+run.count===offset){run.count+=count;continue}
+   run=groups[runs]??(groups[runs]={materialIndex:0});
+   run.start=offset;run.count=count;runs++
+ }
+ groups.length=runs;
+ mesh.visible=runs>0
+}
 function beginPass(){
  if(renderer.software)return;
  if(!clashPrepared)primeClash();
+ if(compactMode&&!arenaIndex)queueForest();
  for(let i=0;i<drawn;i++){
    const o=fxCache[i];
    const smaller=compactMode&&simpleFX.get(o.geometry);
@@ -2529,6 +2697,7 @@ function beginPass(){
 }
 function finishPass(){
  if(renderer.software)return;
+ if(mobileForest)mobileForest.mesh.visible=false;
  for(const {mesh,parts} of rigPass){
   mesh.visible=false;
   for(const part of parts)part.o.visible=true
@@ -2839,8 +3008,8 @@ function softwareRenderer(canvas,context){
     let w=n*.5-scale*(camera.position.z-sh.position.z+k*(atX*world[2]+v*world[6]-world[10]));
     for(let x=x0,i=y*width+x;x<x1;x++,i++,u+=xs,w+=zs){
       if(u<0||w<0||u>=n-1||w>=n-1||depth[i]>1/k+.0001)continue;
-      const ix=u|0,iy=w|0,q=4*(ix+n*iy)+3;
-      const a0=alpha[q],a1=alpha[q+4],a2=alpha[q+n*4],a3=alpha[q+n*4+4];
+      const ix=u|0,iy=w|0,q=ix+n*iy;
+      const a0=alpha[q],a1=alpha[q+1],a2=alpha[q+n],a3=alpha[q+n+1];
       if(!(a0|a1|a2|a3))continue;
       const a=(a0+(u-ix)*(a1-a0))*(1-w+iy)+(a2+(u-ix)*(a3-a2))*(w-iy);
       if(!a)continue;
@@ -3187,13 +3356,11 @@ function renderCinematic(r,enabled){
 // sample the same footprint. No shadow-camera pass, scene readback or
 // additional draw call is needed for the wings, tail or feet.
 const shadeSize=96, shadeSpan=16;
-const clearShadow=new Uint8Array(shadeSize*shadeSize*4);
-clearShadow.fill(255);
-for(let j=3;j<clearShadow.length;j+=4)clearShadow[j]=0;
 function contactShadow(){
- const n=shadeSize,pixels=new Uint8Array(n*n*4);
- pixels.fill(255);
- const tex=new T.DataTexture(pixels,n,n);
+ // Only coverage changes. Keep the same byte values, bilinear filter,
+ // tint and projected coordinates without uploading 3 white channels.
+ const n=shadeSize,pixels=new Uint8Array(n*n);
+ const tex=new T.DataTexture(pixels,n,n,renderer.capabilities?.isWebGL2?T.RedFormat:T.LuminanceFormat);
  tex.magFilter=tex.minFilter=T.LinearFilter;
  tex.needsUpdate=true;
  const quad=new T.PlaneGeometry(shadeSpan,shadeSpan);
@@ -3205,6 +3372,10 @@ function contactShadow(){
  const plane=obj(scene,quad,new T.MeshBasicMaterial({
    map:tex,color:0x09132a,fog:false,transparent:true,depthWrite:false
  }));
+ plane.material.onBeforeCompile=shader=>{
+   shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',
+      'diffuseColor.a*=texture2D(map,vMapUv).r;');
+ };
  plane.rotation.x=-pi/2;
  plane.userData.mask=new Uint8Array(n*n);
  plane.userData.tmp=new Uint8Array(n*n);
@@ -3231,7 +3402,7 @@ function cropFootprint(shade,box){
 }
 function castFootprint(b){
  const shade=b.shade,n=shadeSize,scale=n/(shadeSpan*shade.scale.x);
- const {mask,tmp}=shade.userData,tex=shade.material.map,rgba=tex.image.data;
+ const {mask,tmp}=shade.userData,tex=shade.material.map,alpha=tex.image.data;
  const lift=Math.max(0,b.pos.y),footing=Math.max(0,1-lift);
  // The key light comes from the left, slightly in front of the creature.
  const sx=.77,sz=-.57;
@@ -3315,7 +3486,7 @@ function castFootprint(b){
  // neighbours outside a row are transparent, never the adjacent row.
  const left=Math.max(0,Math.floor(minX)-s),right=Math.min(n,Math.ceil(maxX)+s+1);
  const low=Math.max(0,Math.floor(minZ)),high=Math.min(n,Math.ceil(maxZ)+1);
- tmp.fill(0);rgba.set(clearShadow);
+ tmp.fill(0);alpha.fill(0);
  const a=Math.max(s,left),beyond=Math.min(n-s,right);
  for(let y=low;y<high;y++){
    const row=y*n;
@@ -3325,7 +3496,7 @@ function castFootprint(b){
  }
  const stride=s*n,end=Math.min(n-s,high+s);
  for(let y=Math.max(s,low-s);y<end;y++){
-   for(let j=y*n+left;j<y*n+right;j++)rgba[4*j+3]=(tmp[j-stride]+2*tmp[j]+tmp[j+stride])>>2
+   for(let j=y*n+left;j<y*n+right;j++)alpha[j]=(tmp[j-stride]+2*tmp[j]+tmp[j+stride])>>2
  }
  tex.needsUpdate=true
 }

@@ -50,11 +50,19 @@ const js=buildSync({stdin:{contents:src,resolveDir:process.cwd()},bundle:true,mi
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM||undefined,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']})
 try{
  const p=await browser.newPage({viewport:{width:844,height:390},hasTouch:true,isMobile:true})
+ if(process.env.WEBGL1==='1')await p.addInitScript(()=>{
+   const get=HTMLCanvasElement.prototype.getContext
+   HTMLCanvasElement.prototype.getContext=function(name,...args){
+     return name==='webgl2'?null:get.call(this,name,...args)
+   }
+ })
  const errors=[];p.on('pageerror',e=>errors.push(e.message))
  p.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,480))})
  const url='http://localhost:4566/'
  await p.route(url,r=>r.fulfill({contentType:'text/html',body:read('page.html').replace('/*GAME*/',()=>js)}))
  await p.goto(url)
+ await p.selectOption('#quality',{index:1})
+ if(process.env.WEBGL1==='1')assert.equal(await p.evaluate(()=>document.querySelector('canvas').getContext('webgl')?.getParameter(7938).startsWith('WebGL 1')),true)
  const rows=await p.evaluate(()=>window.inspectBatches())
  console.table(rows)
  assert.deepEqual(errors,[])

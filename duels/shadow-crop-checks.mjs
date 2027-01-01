@@ -31,10 +31,10 @@ const create=Function('T',[
   let unbounded=0,clipped=0,outlier;
   for(let k=0;k<90;k++){
     time+=1/30;b.g.rotation.y=k*Math.PI/45;animate(b,1/30);
-    const sh=b.shade,uv=sh.geometry.attributes.uv,n=shadeSize,rgba=sh.material.map.image.data;
+    const sh=b.shade,uv=sh.geometry.attributes.uv,n=shadeSize,alpha=sh.material.map.image.data;
     const x0=uv.getX(0),x1=uv.getX(1),y0=uv.getY(2),y1=uv.getY(0);
     for(let y=0;y<n;y++)for(let x=0;x<n;x++){
-      if(!rgba[4*(x+n*y)+3])continue
+      if(!alpha[x+n*y])continue
       if(x-.5<x0*n||x+1.5>x1*n||y-.5<y0*n||y+1.5>y1*n)unbounded++;
       if(Math.max(0,x-.5)<x0*n||Math.min(n,x+1.5)>x1*n||Math.max(0,y-.5)<y0*n||Math.min(n,y+1.5)>y1*n){
         clipped++;if(!outlier)outlier=[k,x,y,x0*n,x1*n,y0*n,y1*n]

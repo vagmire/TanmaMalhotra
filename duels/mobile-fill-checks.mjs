@@ -33,12 +33,12 @@ window.mobileProbe=()=>{
     read(pixels);
     let area=0,clipped=0;
     for(const b of actors){
-     const sh=b.shade,uv=sh.geometry.attributes.uv,n=shadeSize,rgba=sh.material.map.image.data;
+     const sh=b.shade,uv=sh.geometry.attributes.uv,n=shadeSize,alpha=sh.material.map.image.data;
      const x0=uv.getX(0),x1=uv.getX(1),y0=uv.getY(2),y1=uv.getY(0);
      area+=(x1-x0)*(y1-y0)/actors.length;
      // Allow for the bilinear filter radius on both axes.
      for(let y=0;y<n;y++)for(let x=0;x<n;x++)
-       if(rgba[4*(x+n*y)+3]&&(Math.max(0,x-.5)<x0*n||Math.min(n,x+1.5)>x1*n||Math.max(0,y-.5)<y0*n||Math.min(n,y+1.5)>y1*n))clipped++;
+       if(alpha[x+n*y]&&(Math.max(0,x-.5)<x0*n||Math.min(n,x+1.5)>x1*n||Math.max(0,y-.5)<y0*n||Math.min(n,y+1.5)>y1*n))clipped++;
      cropFootprint(sh,[0,0,n,n])
     }
     referenceDraw=true;

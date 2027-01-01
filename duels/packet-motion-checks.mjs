@@ -44,6 +44,10 @@ window.probe=()=>{
  start(1);tick(5);for(let j=0;j<14;j++)tick()
  for(let j=0;j<10;j++)out.wave.push(draw().wave)
  disconnected=true;out.paused=[draw().wave,draw().wave]
+ rtt=340
+ start(1);tick(5);for(let j=0;j<14;j++)tick()
+ out.delayed=Array.from({length:15},()=>draw().wave)
+ rtt=0
  start(0,10);tick(1,1)
  for(let j=0;j<10;j++)out.collision.push(draw().x)
  start(0,10);round.pillars=[[0,0]];tick(1)
@@ -79,6 +83,8 @@ try{
    assert(a.slice(1).every((n,i)=>n>=a[i]-.001),'Backwards motion '+a)
  }
  assert.equal(x.wave[7],x.wave[9])
+ assert(x.delayed.slice(1,12).every((v,i)=>v>x.delayed[i]))
+ assert.equal(x.delayed[12],x.delayed[14])
  assert.equal(x.paused[0],x.paused[1])
  for(const e of x.interrupted)assert(e.notice.includes('Interrupted')&&!e.wind&&e.cd>0)
  assert(Math.max(...x.collision)<0&&Math.max(...x.cover)<-.98&&Math.max(...x.target)<3.48)

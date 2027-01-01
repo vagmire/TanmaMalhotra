@@ -25,7 +25,7 @@ window.scuffs=(kind)=>{
  a.g.rotation.y=1.52
  animate(a,1/30)
  const changed=old.filter((v,i)=>v!==data[i]).length
- const alphaCount=old.filter((v,i)=>i%4===3&&v>20).length
+ const alphaCount=old.filter(v=>v>20).length
  a.pos.y=3;a.flying=!kind;animate(a,1/30)
  const offset=a.shade.position.distanceTo(V(0,0,0))
  const start=performance.now()
