@@ -24,3 +24,24 @@ for(const offset of [6,5,0]) {
   if(offset===6)assert.deepEqual(g.players.map(p=>p.hp),[80,34])
   console.log('Heavy start gap',offset,'ticks, releases',times,'HP',g.players.map(p=>p.hp))
 }
+
+// The four-pair build 28 and build 29 traces in the 2.8.3 audit both
+// started the wave seven ticks after Volcanic Hit. Reconstruct the final
+// exchange using only the observed starting HP and input ticks.
+for (const [hp,shot,wind,expected] of [
+  [[88,82],[523,521],[574,581],[88,46]],
+  [[84,76],[524,531],[578,585],[84,40]]
+]){
+  const game=duel([0,1],false,0,0)
+  game.t=Math.min(...shot)-1
+  game.players.forEach((p,i)=>p.hp=hp[i])
+  const released=[]
+  for(let t=game.t+1;t<wind[1]+110;t++){
+    step(game,[0,1].map(i=>({x:0,z:0,key:t===shot[i]?1:t===wind[i]?5:-1,aim:0,held:false})))
+    for(const e of game.events)if(e.t===t&&e.k===5)released.push([e.i,t])
+  }
+  assert.deepEqual(game.stats.map(p=>p.heavy),[1,1])
+  assert.deepEqual(released,[[0,wind[0]+16]])
+  assert.deepEqual(game.players.map(p=>p.hp),expected)
+  console.log('PASS interrupted seven-tick start gap',wind,'final HP',expected)
+}

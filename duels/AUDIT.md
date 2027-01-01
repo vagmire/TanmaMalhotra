@@ -1,3 +1,72 @@
+# Aetherborn 2.8.3 • Build 29
+
+[Play AETHERBORN](https://vagmire.github.io/TanmaMalhotra/aetherborn/) · [Game source](https://github.com/vagmire/TanmaMalhotra/tree/a90cf5763e9cd9b5d7fa01474a092f992ffdbbbc/duels) · [Recorded test data](benchmarks/duels-2.8.3.json)
+
+**Stable 30 FPS on iPhone remains unverified.** The in-game FPS and Dual counters measure local frame submissions. For a device check use the normal Mid preset and turn the phone sideways. Dual samples intervals during overlapping attacks. It can average near 30 while individual frames take longer than 33.3 ms.
+
+## Where the delays came from
+
+The original 16.75–25.46 FPS online sample used two browser sessions sharing one Linux host, with WebGL disabled. The first repeat on the same unmodified 2.8.2 service averaged 28.97 and 29.89 FPS during overlapping streams. Hardware, scheduling and load all affect the result. No physical iPhone or Apple graphics processor was available.
+
+- The instrumented repeat recorded long main-thread tasks and gaps between browser animation callbacks. For one 370 ms interval the game spent about 18 ms inside its rendering callback. There were also expensive frames where the callback itself took close to 140 ms. Network latency alone cannot explain those costs.
+- On the same automated movement and snapshot sequence, joystick input repeatedly asked for layout after changes to the health and cooldown HUD. There were 122 layout calculations in 120 updates. That cost applies when dragging. The earlier stationary release test did not include joystick movement.
+- Each client polled every 16 ms even when the next packet was not due. During combat both fighters also drew individual parts of the mobile rigs and lit debris, uploaded damage meshes and blended shadows over transparent areas.
+- The first Linux WebKit comparison was severely disrupted. One new-build interval took 809 ms with about 32 ms recorded in game preparation and drawing. During subsequent live and WebKit runs Linux reported over 50% virtual CPU steal time across the machine. This is time the virtual CPUs were forced to wait for the host. There are no corresponding counters from the original build 28 release run. The evidence cannot attribute every earlier dip to a single cause.
+
+## Changes verified
+
+| Workload | Observed result |
+|---|---|
+| 120 touch and server updates, 45 clashing ticks | Layout calculations fell from 122 to 3. Joystick bounds reads fell from 121 to 1 during the drag. Rotation and a new press both refreshed the cached bounds. |
+| Packet scheduling | One scheduled wake per regular packet. With a 720 ms simulated reply delay the two clients used 36 and 37 timer wakes over three seconds. Immediate presses still went out at 50, 70 and 90 ms. |
+| Collision and prediction | 10,000 pose pairs matched the old solver. Correction passes now stop when neither player needs adjustment. |
+| Attack effects | Reused vectors, quaternions and reserved meshes. 7,308 effect transforms across 208 frames matched the previous build, covering four moves per fighter. |
+| Mobile WebGL Mid, mixed stream clash | 57 → 50 draw calls at full HP and 72 → 50 at 19 HP. The full-HP frame retained 42,258 triangles, 550 points and 73 effects. |
+| Two Volcanic Hits | At tick 24, grouping lit stones reduced 89 calls to 60 relative to drawing stones independently. All 49,452 triangles remained. |
+| Shadow and image tests | Corrected a row-edge blur leak during flight. No shadow samples clipped across 180 grounded and flying poses. The shadow quads covered 25.3–34.6% of the original area across nine frames. In the same-frame render comparisons at most one pixel per 329,160 differed by more than two channel levels. |
+| Frame scheduling | Requested the next refresh before draw work. Duplicate resize events no longer rebuild the scene settings. Synthetic callbacks at 30, 60 and 120 Hz each yielded 90 frames over three seconds, with no black frame on the forced resize. |
+
+The rendering changes keep the existing graphics presets, dynamic resolution limits, attack counts, gameplay clock and combat rules. Mobile WebGL work counts and image comparisons use Chromium SwiftShader. They cannot measure Apple GPU speed. Two experimental CPU rasterizer changes showed inconsistent timing under load and were excluded.
+
+## Frame timing
+
+The 22-second tests ran the normal game loop with scripted inputs in an 844 × 390 viewport. Fast 3D was selected to compare with the previous tests. FPS is calculated from real completion intervals. Every run exercised 100 simultaneous stream ticks, paired projectiles and heavy attacks. Percentiles are frame intervals for overlapping streams.
+
+| Environment | Version | Whole run FPS | Clashes FPS | Heavy window FPS | Clash p95 |
+|---|---|---:|---:|---:|---:|
+| Chromium | 2.8.2 | 27.62 | 25.59 | 30.04 | 65.7 ms |
+| Chromium | 2.8.3 | 29.84 | 30.14 | 29.90 | 47.3 ms |
+| Linux WebKit, initial | 2.8.2 | 16.68 | 16.02 | 16.51 | 148 ms |
+| Linux WebKit, initial | 2.8.3 | 8.51 | 8.26 | 4.72 | 627 ms |
+| Linux WebKit, CPU 0–1 | 2.8.2 | 24.01 | 21.64 | 18.87 | 59 ms |
+| Linux WebKit, CPU 0–1 | 2.8.3 | 25.04 | 23.77 | 20.04 | 78 ms |
+
+The repeated WebKit runs restricted the browser and its child processes to the same two less-contended CPUs with taskset. Both measured 2.7% steal time on the selected CPUs. The rest of the shared workload was uncontrolled. The real-time results are individual runs. Render quality was adaptive within the unchanged presets. The heavy window was slightly slower in the newer Chromium run.
+
+## Private multiplayer verification
+
+Each private match used a real server, two independent Chromium contexts, simultaneous keyboard and emulated touchscreen input, and both elements. Both deployed HTML responses matched the corresponding compiled checkout. The tests counted completed Fast 3D canvas submissions. They ran on one computer. The first and last runs allowed all nine CPUs. The three middle runs used CPU affinity 0–1.
+
+| Run | Overlapping stream FPS, host / guest | Heavy window FPS, host / guest | Observed end HP on both clients | Outcome |
+|---|---|---|---|---|
+| 2.8.2 first repeat | 28.97 / 29.89 | 23.86 / 29.17 | 58 / 82 | Four paired bursts and both heavy releases |
+| 2.8.2 with other tests active | 27.50 / 27.65 | 28.29 / 28.93 | 88 / 46 | Four paired bursts, one heavy interrupted |
+| 2.8.3 with other tests active | 17.84 / 17.72 | 22.61 / 23.33 | 84 / 40 | Four paired bursts, one heavy interrupted |
+| 2.8.3 after other tests stopped | 27.61 / 28.05 | 29.19 / 30.03 | 46 / 64 | Six paired bursts, paired projectiles and both heavy releases |
+| 2.8.3 normal scheduling repeat | 29.03 / 30.00 | 20.46 / 26.01 | 54 / 48 | Four paired bursts, paired projectiles and both heavy releases |
+
+All five tests saw matching health, zero socket closures and zero gaps in sampled attack sequences. The two interrupted tests failed the strict assertion requiring two heavy releases. Both clients recorded both starts seven ticks apart. Replaying each exchange with the observed initial HP, projectile ticks and heavy start ticks reproduced both outcomes in the [authoritative simulation test](overlap-replay.cjs). Volcanic Hit reached Aquoro before Tsunami entered the three-tick protected release period.
+
+The first published build 29 run had 137 and 135 callback gaps over 40 ms during the stream cycles. During the isolated repeat the counts fell to 21 and 22 despite two extra burst pairs. The isolated strict overlap sample contained 62 and 66 intervals, with p95 times of 57.1 and 46.9 ms respectively. Both clients had a median input echo near 290 ms. This measures a particular network route, separate from rendering. The final all-CPU repeat recorded 36 and 43 strict overlap intervals with p95 times of 54.6 and 42.1 ms. Its heavy window was slower. These timings cannot establish an improvement in live FPS on an iPhone.
+
+### Regression scope
+
+All 18 existing CJS suites passed, including the virtual-latency input test and a six-match, 12-round simulation. Input layout across eight sizes, keyboard and touch holds, reconnection, collision prediction, paired dives, two arenas, moving cameras, impact effects, attack transitions, injury rendering and victory logic were exercised. The motion test initially timed out during navigation under load. An isolated rerun passed 24 scenarios with 316 animation samples. All 48 shoreline captures passed with no player-marker overlap and the previous minimum shoreline-to-center ratio of 84.2%.
+
+The first GitHub Pages invite test joined successfully but failed its overlap assertion under load. It had started inputs as soon as controls appeared. The retry waited for two battle snapshots on each WebSocket before pressing. The original attack assertions stayed in place. Both players joined Ember Ring from the branded public page, recorded 38 and 37 snapshots respectively, and cast once apiece through the entire hold. The clipboard-denied path and release both passed. The retry confirms behavior once both connections are active. The precise cause of the first overlap failure is unresolved.
+
+---
+
 # Aetherborn 2.8.2 • Build 28
 
 [Play AETHERBORN](https://vagmire.github.io/TanmaMalhotra/aetherborn/) · [Source under test](https://github.com/vagmire/TanmaMalhotra/tree/c3ef94f3b2c458db4296d7f279d644a25ea11017/duels) · [Measurements](benchmarks/duels-2.8.2.json)

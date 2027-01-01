@@ -1,4 +1,4 @@
-# Aetherborn 2.8.2
+# Aetherborn 2.8.3
 
 [Play Aetherborn Duels](https://vagmire.github.io/TanmaMalhotra/aetherborn/)
 
@@ -98,6 +98,11 @@ Run `WEBKIT=1 npm run test:online` to exercise Chromium against a WebKit guest u
 `npm run test:invite:live` launches two independent browsers and creates one private room on the public deployment. It checks the copied address, the manual copy fallback, guest autofill, selection and held combat on both seats.
 
 ## Rendering checks
+
+For the 2.8.3 comparison, use a separate checkout of `fcac26a698b9dc13dc541fb6813a7d0ff2930de1` as the reference. Pass its `duels` directory to `node hud-cost.mjs /path/to/reference/duels`, `node pose-parity.cjs /path/to/reference/duels` and `node fx-parity.mjs /path/to/reference/duels`. Run `node mobile-fill-checks.mjs` and `node shadow-crop-checks.mjs` from the current directory to verify cropped footprints and grouped rock submissions.
+
+`TRACE_FILE=/tmp/duel- npm run test:duel-stress` saves frame timings, callback times and main-thread tasks for each test seat. Keep these local. The stress runner disables hardware graphics so its render times describe Fast 3D only. Use the in-game Dual readout to check the player's selected renderer.
+
 
 See the [release audit](AUDIT.md) for device and live match results. Run `node draw-cost.mjs /path/to/reference/duels` to compare CPU draw costs at a fixed resolution. The script alternates builds in one browser. Run `node overlap-replay.cjs` to reproduce the close heavy interrupt boundary.
 

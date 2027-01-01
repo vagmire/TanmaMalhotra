@@ -20,7 +20,7 @@ async function joinPage(url,i){
  const f=p.frameLocator('iframe')
  frames[i]=f
  await f.locator('#tide').waitFor()
- assert.equal(await f.locator('title').textContent(),'Aetherborn 2.8.2')
+ assert.equal(await f.locator('title').textContent(),'Aetherborn 2.8.3')
  assert.equal(p.url(),url)
  return f
 }
@@ -50,6 +50,13 @@ try{
  console.log('PASS clipboard denied fallback, room autofill, real guest join and map')
  await Promise.all([host.locator('#ready').click(),guest.locator('#ready').tap()])
  await Promise.all(frames.map(f=>f.locator('#skills:not(.idle) #fire').waitFor()))
+ // The HUD can become interactive while a socket is still connecting.
+ // Verify both transport paths before testing a simultaneous WebSocket cast.
+ const deadline=Date.now()+9000
+ while(snapshot.some(frames=>frames.length<2)){
+   if(Date.now()>deadline)throw Error('No paired fight snapshots on invitation')
+   await pages[0].waitForTimeout(60)
+ }
  const box=await guest.locator('#fire').boundingBox()
  const cdp=await pages[1].context().newCDPSession(pages[1])
  const touch=down=>cdp.send('Input.dispatchTouchEvent',{type:down?'touchStart':'touchEnd',touchPoints:down?[{x:box.x+box.width/2,y:box.y+box.height/2,id:1}]:[]})
@@ -57,6 +64,10 @@ try{
  await pages[0].waitForTimeout(6200)
  await Promise.all([pages[0].keyboard.up('2'),touch(false)])
  await pages[0].waitForTimeout(1700)
+ console.log('Samples per seat',JSON.stringify(snapshot.map(seat=>({
+   count:seat.length,uses:seat.at(-1)?.stats.map(v=>v.uses),
+   active:seat.filter(g=>g.players.some(p=>p.jet)).map(g=>[g.t,...g.players.map(p=>p.jet)])
+ }))))
  for(const seat of snapshot){
   const both=seat.filter(g=>g.players.every(p=>p.jet>0))
   assert(both.length>=2&&both.at(-1).t-both[0].t<25)
