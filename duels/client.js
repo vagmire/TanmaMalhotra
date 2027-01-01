@@ -125,6 +125,9 @@ function lens(fov,near){
   camera.fov=fov;camera.near=near;camera.updateProjectionMatrix()
  }
 }
+// Cache layout size on resize. Reading the viewport between HUD writes
+// otherwise forces a synchronous style/layout pass inside the camera loop.
+let viewportWidth=innerWidth,viewportHeight=innerHeight;
 function arenaShot(now,dt,set){
  const aspect=camera.aspect,vertical=aspect<1.01;
  const fresh=rig.fresh,k=fresh?1:1-Math.exp(-12*dt);
@@ -140,7 +143,7 @@ function arenaShot(now,dt,set){
  const D=70,R=18.25,peak=6.55+rig.air;
  // Solve the perspective fit at the front rim and at the highest point
  // above the far rim. The lateral bound includes the widest visible chord.
- const upper=vertical?.155:clampView(60/innerHeight,.115,.215);
+ const upper=vertical?.155:clampView(60/viewportHeight,.115,.215);
  const lower=vertical?.704:.971;
  const top=1-2*upper,bottom=2*lower-1;
  const frontDepth=D-R*cs,backDepth=D+15*cs-peak*sn;
@@ -200,7 +203,7 @@ function fightShot(dt,set){
  const distance=27+Math.max(0,gap-12)*.55;
  const mid=shot.mid;
  mid.lerp(V((a.x+b.x)*.5,(a.y+b.y)*.5+2.26,(a.z+b.z)*.5),smooth(16));
- const top=tall?.175:clampView(56/innerHeight,.096,.197);
+ const top=tall?.175:clampView(56/viewportHeight,.096,.197);
  const bottom=tall?.72:aspect<1.54?.79:.858;
  const left=tall?.035:aspect<1.54?.086:.127,right=tall?.965:aspect<1.54?.826:.772;
  // Fit the animated heads, bodies and ground contact points in projected
@@ -225,28 +228,31 @@ function fightShot(dt,set){
  rig.fresh=false
 }
 function lineOfSight(){
+ const sx=Math.sin(rig.heading),cz=Math.cos(rig.heading);
+ const eye=camera.position;
  for(const sector of sentinels){
-   if(sector.userData.wood&&sector.position.x*Math.sin(rig.heading)+sector.position.z*Math.cos(rig.heading)>(mapView?6:10)){
+   if(sector.userData.wood&&sector.position.x*sx+sector.position.z*cz>(mapView?6:10)){
      sector.visible=false;continue
    }
-   const x=sector.position.x-camera.position.x,z=sector.position.z-camera.position.z;
-   const radius=sector.userData.viewRadius||2.5;
-   sector.visible=!actors.some(({pos})=>{
-     const dx=pos.x-camera.position.x,dz=pos.z-camera.position.z;
+   const x=sector.position.x-eye.x,z=sector.position.z-eye.z;
+   const radius=(sector.userData.viewRadius||2.5)+2.3;
+   sector.visible=true;
+   for(let i=0;i<actors.length;i++){
+     const pos=actors[i].pos,dx=pos.x-eye.x,dz=pos.z-eye.z;
      const t=(x*dx+z*dz)/(dx*dx+dz*dz||1);
-     if(t<0||t>1.08)return false;
-     return Math.hypot(x-t*dx,z-t*dz)<radius+2.3
-   })
+     if(t<0||t>1.08)continue;
+     if((x-t*dx)**2+(z-t*dz)**2<radius*radius){sector.visible=false;break}
+   }
  }
 }
 function battleCamera(now,dt,set){
- const upper=camera.aspect<1.01?.155:clampView(60/innerHeight,.115,.215);
+ const upper=camera.aspect<1.01?.155:clampView(60/viewportHeight,.115,.215);
  if(mapView)arenaShot(now,dt,set);else fightShot(dt,set);
  camera.lookAt(focus);camera.updateMatrixWorld();
  lineOfSight();
  const me=actors[seatNo],p=set[seatNo],you=$('you');
  if(round.rest||!playing){show('aimPoint',false);show('you',false);return}
- const tag=me.pos.clone().add(V(0,(p.dive?2.6:p.kind?4.12:4.85)*me.g.scale.y,0)).project(camera);
+ const tag=me.pos.clone().add(V(0,(p.kind?4.12:4.85)*me.g.scale.y,0)).project(camera);
  show('you',true);
  you.classList.toggle('pointerOnly',round.t-(round.start||0)>60||tag.y>.54);
  placeMarker(you,50+50*tag.x,clampView(50-50*tag.y,upper*100+3,94));
@@ -262,7 +268,7 @@ function battleCamera(now,dt,set){
 // Keep the existing CSS anchors. Translate the two moving markers on
 // their own layers, without relaying out the HUD on each camera step.
 function placeMarker(el,x,y){
- const px=Math.round(x*innerWidth)/100,py=Math.round(y*innerHeight)/100;
+ const px=Math.round(x*viewportWidth)/100,py=Math.round(y*viewportHeight)/100;
  if(px===el._x&&py===el._y)return;
  el._x=px;el._y=py;el.style.translate=px+'px '+py+'px'
 }
@@ -275,11 +281,12 @@ let userQuality=false,slowWindows=0;
 $('quality').addEventListener('change',()=>{userQuality=true});
 const pacing={frames:0,missed:0,expensive:0,spare:0,adjusted:false};
 function resetBudget(level){
- const area=innerWidth*innerHeight;
+ viewportWidth=innerWidth;viewportHeight=innerHeight;
+ const area=viewportWidth*viewportHeight;
  resolutionLimit=Math.min(devicePixelRatio,[.72,1.2,1.55,.82][level],Math.sqrt([280000,650000,1500000,252000][level]/area));
  resolutionFloor=Math.min(resolutionLimit,renderer.software?Math.min(.56,Math.sqrt(113000/area)):Math.min([.55,.83,.94,.56][level],Math.sqrt([205000,388000,560000,113000][level]/area)));
  pacing.frames=pacing.missed=pacing.expensive=pacing.spare=0;
- pacing.adjusted=false;
+ pacing.adjusted=false;pacing.lastCost=null;
  compactMode=level===0||renderer.software||level===1&&matchMedia('(pointer:coarse)').matches;
  document.body.classList.toggle('fast3d',!!renderer.software);
  slowWindows=0;
@@ -499,7 +506,8 @@ function connect(){
  nextSocket=performance.now()+4000;
  try{
   const sock=new WebSocket(location.origin.replace('http','ws')+'/arena');ws=sock;
-  const timer=setTimeout(()=>{if(sock.readyState===0)sock.close()},4500);
+  // Keep HTTP playable while a cold mobile connection negotiates the upgrade.
+  const timer=setTimeout(()=>{if(sock.readyState===0)sock.close()},10000);
   sock.onopen=()=>clearTimeout(timer);
   sock.onclose=()=>{clearTimeout(timer);if(ws===sock)via='HTTP'};
   sock.onerror=()=>sock.close()
@@ -1105,8 +1113,9 @@ const shatteredStone=(()=>{
  }
  return {tick,impact,reset,meshes,get status(){return mode},get pending(){return busy}}
 })();
+const moveCues=new WeakMap();
 function clearFX(){
- shatteredStone.reset();
+ clearMeter();shatteredStone.reset();
  for(const pair of duo)for(const b of pair)b.streamCall=null;
  for(const id of ['call0','call1'])$(id).hidden=true;
  for(const b of duo.flat()){b.age=b.impact=b.shoreAge=10;b.contactTick=b.shorePoint=null;b.swim=b.afloat=false;b.turn=b.drift=b.grip=b.wade=b.lastFacing=b.wonTime=b.defeatTime=b.launchLift=b.airKick=0;b.duration=b.sustain=b.roll=b.paddle=b.air=b.stridePhase=b.stroke=0;b.streamCall=-Infinity;b.launches?.clear();}for(let e of effects)scene.remove(e.o);effects.length=0}
@@ -1182,6 +1191,42 @@ function poseTime(now,dt){
  return animClock
 }
 let fpsAt=0,frameCount=0,lastRound=0;
+// Count completed render submissions, independent of the 30 Hz simulation.
+// Track only intervals whose two ends both show simultaneous attacks.
+// Samples remain local to this tab, with no readback or GPU synchronization.
+const dualFrames=new Float64Array(90);
+let dualCount=0,dualMs=0,lastDual=0,lastMeterRound;
+function clearMeter(){
+ fpsAt=frameCount=dualCount=dualMs=lastDual=0;
+ lastMeterRound=undefined;
+ if($('fps').textContent)$('fps').textContent=''
+}
+document.addEventListener('visibilitychange',clearMeter);
+function casting(b){return b.jet||b.wind||b.age<b.duration}
+function measureFrames(now){
+ if(!playing||round.rest||document.hidden){
+   if(fpsAt)clearMeter();
+   return
+ }
+ const stamp=round.number;
+ if(lastMeterRound!==stamp){clearMeter();lastMeterRound=stamp}
+ if(casting(actors[0])&&casting(actors[1])){
+   if(lastDual){
+     const j=dualCount%dualFrames.length;
+     if(dualCount>=dualFrames.length)dualMs-=dualFrames[j];
+     dualFrames[j]=now-lastDual;dualMs+=dualFrames[j];dualCount++
+   }
+   lastDual=now
+ }else lastDual=0;
+ if(!fpsAt){fpsAt=now;return}
+ frameCount++;
+ if(now-fpsAt<1200)return;
+ const hz=Math.round(frameCount*1000/(now-fpsAt));
+ const dual=dualCount>=8&&dualMs>0?' · Dual '+Math.round(1000*Math.min(dualCount,dualFrames.length)/dualMs):'';
+ const text=hz+' FPS'+dual;
+ if($('fps').textContent!==text)$('fps').textContent=text;
+ frameCount=0;fpsAt=now
+}
 // Warm shaders once behind the key art. The live lobby still renders both
 // rigs, but skip hidden scene work while a player is reading the menu.
 let titleWarm=false;
@@ -1190,21 +1235,21 @@ function frame(now){
    if(titleWarm){last=now;renderAt=0;requestAnimationFrame(frame);return}
    titleWarm=true
  }else titleWarm=false;
- if(now+2<renderAt){requestAnimationFrame(frame);return}
- const submitted=performance.now(),interval=1000/[20,30,60,30][$('quality').selectedIndex];
+ const interval=1000/[20,30,60,30][$('quality').selectedIndex];
+ // At 30 Hz (including low-power mobile browsers), a slightly early
+ // callback is the only opportunity to draw before the next 33 ms.
+ if(now+2<renderAt&&(now-last<interval*.87||renderAt-now>interval*.22)){
+   requestAnimationFrame(frame);return
+ }
+ const submitted=performance.now();
  // Small callback jitter must not cost a whole display refresh. Keep
  // phase across a late vsync but never bank more than half a frame.
  renderAt=!renderAt||now-renderAt>2*interval?now+interval:
    Math.max(now+interval*.5,renderAt+interval);
- if(playing){
-  frameCount++;
-  if(!fpsAt){frameCount=0;fpsAt=now}
-  else if(now-fpsAt>=1200){
-   $('fps').textContent=Math.round(frameCount*1000/(now-fpsAt))+' FPS';frameCount=0;fpsAt=now
-  }
- }else if(fpsAt){fpsAt=0;$('fps').textContent=''}
-
  const elapsed=Math.max(0,now-last),delta=Math.min(.19,elapsed/1000);last=now;
+ // Changing backing dimensions erases the displayed image. Apply the
+ // decision before this frame's draw, never to the frame just painted.
+ if(pacing.lastCost!=null)trackFrame(elapsed,pacing.lastCost,interval);
  if(solo){acc+=Math.min(.5,elapsed/1000);while(acc>1/30){soloTick();acc-=1/30}}
  for(const id of ['call0','call1']){const el=$(id);if(!el.hidden&&(now>=el.expire||!playing||round?.rest))el.hidden=true}
  if(notice>0&&(notice-=delta)<=0)$('feedback').textContent='';
@@ -1273,9 +1318,9 @@ function frame(now){
    b.wind=b.hit=b.attack=b.inv=b.cast=b.evade=b.jet=b.jump=b.bank=b.turn=0;
    b.drift=b.wade=b.paddle=b.airKick=b.launchLift=0;b.shoreAge=b.age=b.impact=10
  }
+ if(!round)b.g.rotation.y+=.15*Math.sin(time*.93+i);
  animate(b,delta);
  if(p.dive&&!b.victoryPose)b.halo.visible=b.shade.visible=false;
- if(!round)b.g.rotation.y+=.15*Math.sin(time*.93+i);
 
  let w=ripple[i];w.visible=!!round&&(p.swim||p.afloat||p.dive)&&!!lake(round,p);w.position.set(b.pos.x,.065,b.pos.z);w.scale.setScalar((p.dive?1.3:1)+.12*Math.sin(time*7));
  if((p.swim||p.afloat)&&!p.dive&&round&&Math.hypot(p.vx,p.vz)>2&&now>(b.sprayAt||0)){burst(w.position,ice,1,2.1);b.sprayAt=now+83}
@@ -1293,8 +1338,8 @@ function frame(now){
    const card=$('call'+(e.i===seatNo?0:1));card.textContent=title;
    card.style.setProperty('--call',tones[b.i]);card.hidden=false;
    card.expire=now+(e.k===11?1040:610);
-   card.getAnimations().forEach(a=>a.cancel());
-   card.animate([{opacity:0,transform:'translateY(5px)'},{opacity:1,transform:'translateY(0)',offset:.16},{opacity:1,offset:.79},{opacity:0}],{duration:card.expire-now,fill:'forwards'})
+   moveCues.get(card)?.cancel();
+   moveCues.set(card,card.animate([{opacity:0,transform:'translateY(5px)'},{opacity:1,transform:'translateY(0)',offset:.16},{opacity:1,offset:.79},{opacity:0}],{duration:card.expire-now,fill:'forwards'}))
  }
  if(late)continue;
  if(playing&&(e.k===5||e.k===8))shatteredStone.impact(e,round);
@@ -1349,7 +1394,9 @@ function frame(now){
   if(hardwareCinematic&&level===2&&!compactMode)renderCinematic(renderer,true);
   else renderer.render(scene,camera)
  }finally{finishPass()}
- trackFrame(elapsed,performance.now()-submitted,interval);
+ const complete=performance.now();
+ pacing.lastCost=playing?complete-submitted:null;
+ measureFrames(complete);
  requestAnimationFrame(frame)
 }
 try{let saved=JSON.parse(sessionStorage.duel||'null');if(saved&&(!code||code===saved.code)){auth=saved;note('Restoring your room…');connect();pump(++epoch)}}catch{}

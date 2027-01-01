@@ -4,6 +4,9 @@
       tau = 2 * pi;
     const scene = new T.Scene(),
       camera = new T.PerspectiveCamera(43, 1, 0.1, 160);
+    // The arena root is identity. Posed fighters supply their own matrix
+    // trees once per frame, shared by the shadow, batch and raster passes.
+    scene.matrixAutoUpdate=false;
     let renderer;
 try{ renderer=new T.WebGLRenderer({antialias:false,powerPreference:"high-performance"})}
 catch{const c=document.createElement("canvas");renderer=softwareRenderer(c,c.getContext("2d",{alpha:false,willReadFrequently:true}))}
@@ -11,8 +14,13 @@ catch{const c=document.createElement("canvas");renderer=softwareRenderer(c,c.get
     function size(ratio) {
       camera.aspect=innerWidth/innerHeight;
       camera.updateProjectionMatrix();
-      renderer.setPixelRatio(ratio);
-      renderer.setSize(innerWidth,innerHeight);
+      if(renderer.isWebGLRenderer){
+        // Resizing with setPixelRatio then setSize reallocates twice.
+        renderer.setDrawingBufferSize(innerWidth,innerHeight,ratio);
+      }else{
+        renderer.setPixelRatio(ratio);
+        renderer.setSize(innerWidth,innerHeight)
+      }
     }
     scene.fog = new T.FogExp2(0x79527b, 0.028);
     function group(parent, x = 0, y = 0, z = 0) {
@@ -236,8 +244,10 @@ uniform sampler2D atlas;uniform vec3 basin,secondLake;uniform float clock;varyin
     fieldMaterial.userData.ground=true;
     obj(scene,new T.PlaneGeometry(64,64),fieldMaterial,0,-.015,0).rotation.x=-pi/2;
     const waterBeyond=new T.MeshBasicMaterial({color:0x27789a,fog:false});
-    const horizon=obj(scene,new T.PlaneGeometry(270,270),waterBeyond,0,-1.8,0);
+    const horizon=obj(scene,new T.PlaneGeometry(270,270),waterBeyond,0,-4.2,0);
     horizon.rotation.x=-pi/2;horizon.userData.gpuOnly=true;
+    // Let opaque surfaces reject background fragments before sky shading.
+    horizon.renderOrder=10;sky.renderOrder=11;
     // Build coloured facets into one buffer per sector. A whole foreground
     // grove can be culled without leaving pieces in front of a fighter.
     function grove(parent,fn){
@@ -515,9 +525,20 @@ uniform sampler2D atlas;uniform vec3 basin,secondLake;uniform float clock;varyin
 const inkLight=new T.ShaderMaterial({
  side:T.DoubleSide,vertexColors:true,uniforms:{pulse:{value:0}},
  vertexShader:`varying vec3 col;uniform float pulse;
+ #ifdef RIGID_JOINTS
+ attribute float jointIndex;
+ uniform mat4 jointEye[RIGID_JOINTS];
+ uniform mat3 jointNormal[RIGID_JOINTS];
+ #endif
  void main(){
+ #ifdef RIGID_JOINTS
+ int joint=int(jointIndex);
+ vec3 n=normalize(jointNormal[joint]*normal);
+ vec4 eye=jointEye[joint]*vec4(position,1.);
+ #else
  vec3 n=normalize(normalMatrix*normal);
  vec4 eye=modelViewMatrix*vec4(position,1.);
+ #endif
  float rim=abs(dot(n,normalize(-eye.xyz)));
  float l=dot(n,normalize(vec3(-.47,.8,.44)));
  float tone=.52+.31*smoothstep(-.32,-.14,l)+.36*smoothstep(.24,.52,l);
@@ -1346,14 +1367,20 @@ function consolidate(root){
           l.scale.x=.95+.214*reach
         }
       });
+      // The simulation already lowers the root by 1.6 on a dive. Tread
+      // more upright along the sloping bank, easing back into a horizontal
+      // stroke in deep water. This changes the rig only, never the hitbox.
+      const pool=swim&&round&&(lake(round,pos)||(fighter&&lake(round,fighter)));
       if(b.i){
         b.curl(.19*Math.sin(t*3.3-.8)+.414*swimPhase*Math.sin(stroke-1.31)-.39*pull+.332*release+.24*lean-.225*bounce);
         b.fan.rotation.y+=.44*swimPhase*wave+.164*bank;
         b.fan.rotation.x+=.138*swimPhase*Math.cos(stroke)-.13*charge;
         const submerged=T.MathUtils.smoothstep(-pos.y,.58,1.6);
-        body.rotation.x+=(.87+.065*wave)*swimPhase;
-        head.rotation.x-=.77*swimPhase;
-        body.position.y+=(-.38+.068*wave-.98*submerged)*swimPhase;
+        const shallow=pool?1-curve(pool.r-dist(pos,pool),1.95,Math.min(pool.r,4.35)):0;
+        const tread=shallow*submerged;
+        body.rotation.x+=(.87+.065*wave-.35*tread)*swimPhase;
+        head.rotation.x-=(.77-.28*tread)*swimPhase;
+        body.position.y+=(-.38+.068*wave-.35*submerged+.4*tread)*swimPhase;
         body.rotation.z+=.078*Math.sin(t*6)*swimPhase;
       }
       if(!b.i){
@@ -1476,6 +1503,21 @@ function consolidate(root){
           }
         }
       }
+      // The snout can reach dry land while the root is still in the pool.
+      // Follow both animated eye sockets through rolls and recoil, using
+      // the same aperture as the terrain. Reuse the ankle solver's scratch
+      // vector and raise the entire torso only as far as the bank requires.
+      if(pool&&alive&&pos.y<0){
+        let lift=0;
+        for(const eye of b.eyes){
+          const point=b.hip.copy(eye.position).multiply(head.scale).applyQuaternion(head.quaternion)
+            .add(head.position).applyQuaternion(body.quaternion).add(body.position)
+            .multiply(g.scale).applyQuaternion(g.quaternion).add(pos);
+          const clearance=Math.max(0,pool.r-.21-dist(point,pool));
+          lift=Math.max(lift,.46-.8*clearance-point.y);
+        }
+        body.position.y+=lift*curve(-pos.y,0,.54)/g.scale.y;
+      }
       // Solve planted ankle targets in body space. The upper leg and shank
       // use the same lengths as their bind offsets, with the knee bending
       // forward. Blend out every constraint before a tumble, jump or swim.
@@ -1505,6 +1547,8 @@ function consolidate(root){
         if(b.paws[j])b.paws[j].rotation.x-=.44*step*forward
       });
       paintInjuries(b);
+      g.matrixWorldAutoUpdate=false;
+      g.updateMatrixWorld(true);
       if(b.shade.visible)castFootprint(b);
       b.halo.position.set(pos.x, 0.055, pos.z);
       b.halo.visible = active;
@@ -1700,6 +1744,9 @@ function consolidate(root){
     flameGeometry.setAttribute('color',new T.Float32BufferAttribute(heat,3));
     const flamePaint=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide});
     const foam=palette[1].map(m=>new T.MeshBasicMaterial({color:m.color,side:T.DoubleSide,transparent:true,opacity:.69,depthWrite:false}));
+    // The foam has one unlit tint on both sides and never writes depth.
+    // Keep all triangles and transparency, but avoid a second draw per crest.
+    for(const paint of foam)paint.forceSinglePass=true;
     // Treat elemental light consistently in the distant and software views.
     for(const mat of [...palette.flat(),...foam,...glows,flamePaint]){
       mat.fog=false;
@@ -2045,7 +2092,11 @@ function terrain(){
     // An independent aperture for each lagoon lets two Aquoros dive at once.
     if(state.phase!=='over'&&actors.some(local=>local.i&&local.swim&&local.pos.y<-.66&&Math.hypot(local.pos.x-p.x,local.pos.z-p.z)<r)){
       (basin.value.z<0?basin:secondLake).value.set(p.x,p.z,(r-.21)**2);
-      stamp(floorDisk,seabed,V(a.x,-3.9,a.z),r+3,1,r+3);
+      // The horizon must sit below this bed. Extend the camera rays from
+      // the waterline down to it, covering the aperture at shallow angles.
+      const eye=camera.position,reach=(eye.y+3.9)/Math.max(.1,eye.y+.015);
+      const center=V(eye.x+(a.x-eye.x)*reach,-3.9,eye.z+(a.z-eye.z)*reach);
+      stamp(floorDisk,seabed,center,r*reach,1,r*reach);
       stamp(floorDisk,lakeSurface,p,r-.13,1,r-.13);
     }
     for(let n=0;n<5;n++){
@@ -2181,6 +2232,71 @@ function queueInstance(o){
  o.updateMatrix();batch.setMatrixAt(batch.count,o.matrix);batch.setColorAt(batch.count,m.color);
  batch.count++;batched.push(o);o.visible=false
 }
+// Submit the rigid sections of each fighter together on mobile WebGL.
+// Only joint matrices change every frame. Flexible sections, eyes and
+// removable scuffs keep their own geometry. The CPU path still sees the
+// original scene, including identical pose and wear information.
+const mobileRigs=new WeakMap(),rigPass=[];
+function mobileRig(b){
+ const parts=[];
+ let vertices=0,indices=0;
+ b.g.traverseVisible(o=>{
+   if(!o.isMesh||o.material!==b.paint||!o.geometry.index||o.geometry.userData.scuff)return;
+   const full=o.geometry;
+   if(full.attributes.position.usage===T.DynamicDrawUsage)return;
+   const geo=full.userData.facial?full:reducedBodies.get(full)||full;
+   parts.push({o,geo,offset:vertices,version:geo.attributes.color.version});
+   vertices+=geo.attributes.position.count;indices+=geo.index.count
+ });
+ // 32 * (4+3) vectors leaves room for built-in matrices even at the
+ // WebGL2 minimum of 256 vertex uniform vectors. Fall back for larger rigs.
+ if(parts.length<2||parts.length>32||vertices>65535)return null;
+ const geo=new T.BufferGeometry();
+ for(const key of ['position','normal','color'])geo.setAttribute(key,new T.BufferAttribute(new Float32Array(vertices*3),3));
+ const joint=new Uint8Array(vertices),index=new Uint16Array(indices);
+ let at=0;
+ for(let i=0;i<parts.length;i++){
+   const {geo:g,offset}=parts[i];
+   for(const key of ['position','normal','color'])geo.attributes[key].array.set(g.attributes[key].array,offset*3);
+   joint.fill(i,offset,offset+g.attributes.position.count);
+   for(const j of g.index.array)index[at++]=offset+j
+ }
+ geo.setAttribute('jointIndex',new T.BufferAttribute(joint,1));
+ geo.setIndex(new T.BufferAttribute(index,1));
+ const material=b.paint.clone();
+ material.defines={RIGID_JOINTS:32};
+ const eye=new Float32Array(32*16),normal=new Float32Array(32*9);
+ material.uniforms={pulse:b.paint.uniforms.pulse,jointEye:{value:eye},jointNormal:{value:normal}};
+ const mesh=new T.Mesh(geo,material);
+ mesh.visible=false;mesh.frustumCulled=false;
+ // This callback runs after the camera, world and animation transforms
+ // have all been updated. Use inverse transpose for nonuniform joint scales.
+ mesh.onBeforeRender=(renderer,world,camera)=>{
+   for(let i=0;i<parts.length;i++){
+     const o=parts[i].o;
+     o.modelViewMatrix.multiplyMatrices(camera.matrixWorldInverse,o.matrixWorld).toArray(eye,16*i);
+     o.normalMatrix.getNormalMatrix(o.modelViewMatrix).toArray(normal,9*i)
+   }
+ };
+ scene.add(mesh);
+ return {mesh,parts}
+}
+function queueRig(b){
+ if(!mobileRigs.has(b))mobileRigs.set(b,mobileRig(b));
+ const rig=mobileRigs.get(b);
+ if(!rig)return;
+ const {mesh,parts}=rig,col=mesh.geometry.attributes.color;
+ for(const part of parts){
+   const source=part.geo.attributes.color;
+   if(part.version!==source.version){
+     col.array.set(source.array,part.offset*3);
+     col.addUpdateRange(part.offset*3,source.array.length);
+     col.needsUpdate=true;part.version=source.version
+   }
+   part.o.visible=false
+ }
+ mesh.visible=true;rigPass.push(rig)
+}
 // Compile the clash variants with the menu, before either player fires.
 // These proxy meshes never enter the scene or submit a draw.
 let clashPrepared=false;
@@ -2192,12 +2308,16 @@ function primeClash(){
    preview.add(o)
  }
  preview.add(new T.Mesh(fxBall,mistMat),new T.Mesh(planeGlow,glows[0]));
+ // The first tsunami and volcanic impact use different material
+ // programs from the streams. Warm these behind the title as well.
+ preview.add(new T.Mesh(fxBall,foam[0]),new T.Mesh(floorDisk,poolMat),
+             new T.Mesh(floorDisk,lavaMat),new T.Mesh(drop,boulder));
  renderer.compile(preview,camera,scene);
  clashPrepared=true
 }
 function beginPass(){
  if(renderer.software)return;
- if(!clashPrepared&&!round)primeClash();
+ if(!clashPrepared)primeClash();
  for(let i=0;i<drawn;i++){
    const o=fxCache[i];
    const smaller=compactMode&&simpleFX.get(o.geometry);
@@ -2212,15 +2332,22 @@ function beginPass(){
      a.clearUpdateRanges();a.addUpdateRange(0,mesh.count*a.itemSize);a.needsUpdate=true
    }
  }
- if(compactMode)for(const b of actors)if(b.g.visible)b.g.traverseVisible(o=>{
-  if(!o.isMesh)return;
-  if(o.geometry.userData.facial)return;
-  const low=reducedBodies.get(o.geometry);
-  if(low){lodSwaps.push(o,o.geometry);o.geometry=low}
- })
+ if(compactMode)for(const b of actors)if(b.g.visible){
+  queueRig(b);
+  b.g.traverseVisible(o=>{
+   if(!o.isMesh||o.geometry.userData.facial)return;
+   const low=reducedBodies.get(o.geometry);
+   if(low){lodSwaps.push(o,o.geometry);o.geometry=low}
+  })
+ }
 }
 function finishPass(){
  if(renderer.software)return;
+ for(const {mesh,parts} of rigPass){
+  mesh.visible=false;
+  for(const part of parts)part.o.visible=true
+ }
+ rigPass.length=0;
  for(let i=0;i<lodSwaps.length;i+=2)lodSwaps[i].geometry=lodSwaps[i+1];
  lodSwaps.length=0;
  for(const o of batched)o.visible=true;
@@ -2259,10 +2386,18 @@ function softwareRenderer(canvas,context){
  let ratio=1,width=0,height=0,image,pixels,depth;
  let terrainPixels,terrainDepth,layers,previousView=new T.Matrix4(),visibility=-1,holes=-1;
  let snapshotValid=false;
- const pixelRadial=new Float32Array(256);
+ // Blend a fixed-colour vapour layer with integer lookups. Each table
+ // applies exactly the same alpha curve and truncation as pack().
+ const pixelRadial=new Float32Array(256),hazeRed=new Uint8Array(65536),
+       hazeGreen=new Uint8Array(65536),hazeBlue=new Uint8Array(65536);
  for(let j=0;j<256;j++){
   const d=Math.sqrt(j/255);
-  pixelRadial[j]=d<.44?.56-d*(.26/.44):.30*(1-d)/.56
+  pixelRadial[j]=d<.44?.56-d*(.26/.44):.30*(1-d)/.56;
+  const a=pixelRadial[j];
+  for(let x=0,i=j*256;x<256;x++,i++){
+    const base=x*(1-a);
+    hazeRed[i]=base+224*a;hazeGreen[i]=base+249*a;hazeBlue[i]=base+255*a
+  }
  }
  const mists=[];
  // Additive glows and vapour need alpha, unlike the opaque z buffer.
@@ -2277,11 +2412,11 @@ function softwareRenderer(canvas,context){
   const l=Math.max(0,Math.floor(x-r)),end=Math.min(width,Math.ceil(x+r)),scale=255/(r*r);
   for(let py=Math.max(0,Math.floor(y-r));py<Math.min(height,y+r);py++){
    const row=(py-y)**2*scale;
-   for(let px=l;px<end;px++){
-    const k=(row+(px-x)**2*scale)|0;
-    if(k>=255)continue;
-    const a=pixelRadial[k],f=1-a,i=py*width+px,c=pixels[i];
-    pixels[i]=pack((c&255)*f+224*a,((c>>8)&255)*f+249*a,((c>>16)&255)*f+255*a)
+   const half=Math.sqrt(Math.max(0,(255-row)/scale));
+   const last=Math.min(end,Math.ceil(x+half));
+   for(let px=Math.max(l,Math.floor(x-half)+1),i=py*width+px;px<last;px++,i++){
+    const k=(row+(px-x)**2*scale)<<8,c=pixels[i];
+    pixels[i]=0xff000000|hazeRed[k|(c&255)]|(hazeGreen[k|((c>>>8)&255)]<<8)|(hazeBlue[k|((c>>>16)&255)]<<16)
    }
   }
  }
@@ -2305,17 +2440,14 @@ function softwareRenderer(canvas,context){
  // vertex, reject outside the viewport before any per-pixel work.
  function triangle(i,j,k,c){
   let ay=xy[i+1],by=xy[j+1],cy=xy[k+1];
-  // A subpixel face that touches no sample row or column cannot write
-  // depth. Cull it before sorting the corners or computing edge slopes.
-  if((Math.ceil(ay)===Math.ceil(by)&&Math.ceil(ay)===Math.ceil(cy))||
-     (Math.ceil(xy[i])===Math.ceil(xy[j])&&Math.ceil(xy[i])===Math.ceil(xy[k])))return;
+  if((ay<=0&&by<=0&&cy<=0)||(ay>=height&&by>=height&&cy>=height))return;
+  if((xy[i]<=0&&xy[j]<=0&&xy[k]<=0)||(xy[i]>=width&&xy[j]>=width&&xy[k]>=width))return;
   if(ay>by){let a=ay;ay=by;by=a;a=i;i=j;j=a}
   if(by>cy){let a=by;by=cy;cy=a;a=j;j=k;k=a}
   if(ay>by){let a=ay;ay=by;by=a;a=i;i=j;j=a}
-  let y=ay<0?0:Math.ceil(ay),stop=cy>=height?height:Math.ceil(cy);
+  let y=ay<=0?0:Math.ceil(ay)|0,stop=cy>=height?height:Math.ceil(cy)|0;
   if(y>=stop)return;
   const ax=xy[i],bx=xy[j],cx=xy[k];
-  if((ax<0&&bx<0&&cx<0)||(ax>=width&&bx>=width&&cx>=width))return;
   const az=xy[i+2],bz=xy[j+2],cz=xy[k+2];
   if(!az||!bz||!cz)return;
   const ac=1/(cy-ay),dx=(cx-ax)*ac,dz=(cz-az)*ac;
@@ -2324,13 +2456,14 @@ function softwareRenderer(canvas,context){
   const zx=(bz-az-dz*(by-ay))/span;
   let x1=ax+dx*(y-ay),z1=az+dz*(y-ay);
   for(let half=0;half<2;half++){
-   const end=half?stop:Math.min(stop,Math.ceil(by));
+   const end=half?stop:Math.min(stop,Math.ceil(by)|0);
    if(y>=end)continue;
    const step=half?(cx-bx)/(cy-by):(bx-ax)/(by-ay);
    let x2=half?bx+step*(y-by):ax+step*(y-ay);
    for(;y<end;y++,x1+=dx,x2+=step,z1+=dz){
-    let l=span>0?x1:x2,h=span>0?x2:x1;
-    l=l<=0?0:Math.ceil(l);h=h>=width?width:Math.ceil(h);
+    // Clipping before ceil keeps the inner loop in integer screen space.
+    const left=span>0?x1:x2,edge=span>0?x2:x1;
+    const l=left<=0?0:Math.ceil(left)|0,h=edge>=width?width:Math.ceil(edge)|0;
     if(l>=h)continue;
     let z=z1+zx*(l-x1);
     const right=y*width+h;
@@ -2446,14 +2579,32 @@ function softwareRenderer(canvas,context){
     const stride=2*k/(width*proj[0]),xs=stride*world[0],zs=stride*world[2];
     const groundDepth=1/k,poolDepth=1/(k+5);
     let px=dx-k*world[0]/proj[0],pz=dz-k*world[2]/proj[0];
-    for(let x=0,at=y*width;x<width;x++,at++,px+=xs,pz+=zs){
-     if(px< -32||px>=32||pz< -32||pz>=32){
-      if(k<135){pixels[at]=arenaIndex?0xff442945:0xff976a28;depth[at]=groundDepth}
-      continue
+    // Clip each scanline analytically against the 64-unit map before
+    // sampling the atlas. The dry case needs no lake tests or per-pixel
+    // depth stores. Both apertures still use the original world-space test.
+    const row=y*width;
+    if(k<135){
+     pixels.fill(arenaIndex?0xff442945:0xff976a28,row,row+width);
+     depth.fill(groundDepth,row,row+width)
+    }
+    let left=0,right=width;
+    if(xs>0){left=Math.max(left,Math.ceil((-32-px)/xs));right=Math.min(right,Math.ceil((32-px)/xs))}
+    else if(xs<0){left=Math.max(left,Math.floor((32-px)/xs)+1);right=Math.min(right,Math.floor((-32-px)/xs)+1)}
+    else if(px< -32||px>=32)continue;
+    if(zs>0){left=Math.max(left,Math.ceil((-32-pz)/zs));right=Math.min(right,Math.ceil((32-pz)/zs))}
+    else if(zs<0){left=Math.max(left,Math.floor((32-pz)/zs)+1);right=Math.min(right,Math.floor((-32-pz)/zs)+1)}
+    else if(pz< -32||pz>=32)continue;
+    if(left>=right)continue;
+    px+=xs*left;pz+=zs*left;
+    if(k>=135)depth.fill(groundDepth,row+left,row+right);
+    if(!hole){
+     for(let at=row+left;at<row+right;at++,px+=xs,pz+=zs){
+      pixels[at]=land[(((pz+32)*16|0)<<10)+((px+32)*16|0)]
      }
+    }else for(let at=row+left;at<row+right;at++,px+=xs,pz+=zs){
      const inPool=(lake.z>0&&(px-lake.x)**2+(pz-lake.y)**2<lake.z)||(lake2.z>0&&(px-lake2.x)**2+(pz-lake2.y)**2<lake2.z);
      pixels[at]=inPool?0xff995713:land[(((pz+32)*16|0)<<10)+((px+32)*16|0)];
-     depth[at]=inPool?poolDepth:groundDepth
+     if(inPool)depth[at]=poolDepth
     }
    }
   }
@@ -2472,11 +2623,14 @@ function softwareRenderer(canvas,context){
   for(const b of actors){
    if(!b.shade.visible)continue;
    const n=shadeSize,sh=b.shade,alpha=sh.material.map.image.data,scale=n/(shadeSpan*sh.scale.x);
-   const r=shadeSpan*sh.scale.x*.5;
+   // Most of the shadow plane is empty. Restrict projection to the
+   // nonzero footprint plus the filter guard, including the lifted wings.
+   const box=sh.userData.extent;
    let y0=height,y1=0,x0=width,x1=0;
    const corner=V();
    for(let j=0;j<4;j++){
-     corner.set(sh.position.x+(j&1?r:-r),0,sh.position.z+(j&2?r:-r)).project(camera);
+     corner.set(sh.position.x+((j&1?box[2]:box[0])-n*.5)/scale,0,
+       sh.position.z+(n*.5-(j&2?box[3]:box[1]))/scale).project(camera);
      const x=(1+corner.x)*width*.5,y=(1-corner.y)*height*.5;
      y0=Math.min(y0,Math.floor(y));y1=Math.max(y1,Math.ceil(y));
      x0=Math.min(x0,Math.floor(x));x1=Math.max(x1,Math.ceil(x))
@@ -2851,6 +3005,7 @@ function contactShadow(){
  plane.rotation.x=-pi/2;
  plane.userData.mask=new Uint8Array(n*n);
  plane.userData.tmp=new Uint8Array(n*n);
+ plane.userData.extent=[0,0,n,n];
  return plane
 }
 function castFootprint(b){
@@ -2863,7 +3018,7 @@ function castFootprint(b){
  const body=Math.round(170-6*Math.min(8,lift));
  const wing=body-13;
  mask.fill(0);
- let x=0,y=0,lastX=0,lastY=0;
+ let x=0,y=0,lastX=0,lastY=0,minX=n,minZ=n,maxX=0,maxZ=0;
  function project(node,a=0,h=0,c=0,ground=false){
    const m=node.matrixWorld.elements;
    const altitude=ground?0:Math.max(0,m[1]*a+m[5]*h+m[9]*c+m[13]);
@@ -2873,6 +3028,8 @@ function castFootprint(b){
  }
  function disk(r,alpha,x0=x,y0=y){
    const radius=r*n/shadeSpan;
+   minX=Math.min(minX,x0-radius);minZ=Math.min(minZ,y0-radius);
+   maxX=Math.max(maxX,x0+radius);maxZ=Math.max(maxZ,y0+radius);
    const lo=Math.max(1,Math.ceil(y0-radius)),hi=Math.min(n-2,Math.floor(y0+radius));
    for(let v=lo;v<=hi;v++){
     const w=Math.sqrt(Math.max(0,radius*radius-(v-y0)*(v-y0)));
@@ -2887,7 +3044,6 @@ function castFootprint(b){
   const count=Math.max(1,Math.ceil(Math.hypot(x-lastX,y-lastY)/(r*n/shadeSpan)));
   for(let j=1;j<=count;j++)disk(r,alpha,lastX+(x-lastX)*j/count,lastY+(y-lastY)*j/count)
  }
- b.g.updateMatrixWorld(true);
  project(b.body,0,-.52,0);disk(.87,body);
  project(b.body,0,.33,b.i?-.39:0);line(b.i?1.56:1.02,body);
  project(b.head);line(.97,body);
@@ -2928,7 +3084,11 @@ function castFootprint(b){
  }
  if(footing>0){project(b.g,0,0,0,true);disk(1.3,Math.round(119*footing))}
  // Separable penumbra. Altitude widens the soft border.
- const s=lift>1?2:1;
+ const s=lift>1?2:1,box=shade.userData.extent;
+ // Pad for the separable penumbra and bilinear taps. Clamp to the
+ // existing ground projection to keep samples inside the texture.
+ box[0]=Math.max(0,minX-s-3);box[1]=Math.max(0,minZ-s-3);
+ box[2]=Math.min(n,maxX+s+3);box[3]=Math.min(n,maxZ+s+3);
  for(let j=s;j<n*n-s;j++)tmp[j]=(mask[j-s]+2*mask[j]+mask[j+s])>>2;
  for(let j=0;j<s*n;j++)rgba[4*j+3]=rgba[4*(n*n-1-j)+3]=0;
  for(let j=s*n;j<n*n-s*n;j++)rgba[4*j+3]=(tmp[j-s*n]+2*tmp[j]+tmp[j+s*n])>>2;
@@ -2995,7 +3155,7 @@ function buildWear(b){
    lines.setAttribute('position',new T.Float32BufferAttribute(xyz,3));
    lines.setAttribute('color',new T.Float32BufferAttribute(rgb,3));
    lines.setIndex(idx);
-   lines.computeVertexNormals();
+   lines.computeVertexNormals();lines.userData.scuff=true;
    marks.push({joint,tier,mesh:new T.Mesh(lines,brush)})
  }
  for(const side of [-1,1]){
