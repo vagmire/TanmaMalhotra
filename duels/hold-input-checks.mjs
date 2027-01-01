@@ -178,7 +178,16 @@ try{
    await interrupt('stall')
    if(end==='blur'){await blur();await touch('touchEnd')}
    else if(end==='keyup')await p.keyboard.up('Digit2')
-   else await touch(end)
+   else if(end==='touchCancel'){
+     // CDP can acknowledge cancellation before dispatch to the DOM.
+     // Synchronize only on delivery, never on the input state under test.
+     await p.evaluate(()=>{window.cancelDelivered=new Promise(resolve=>{
+       const timer=setTimeout(()=>resolve(false),2000)
+       addEventListener('pointercancel',()=>{clearTimeout(timer);resolve(true)},{once:true,capture:true})
+     })})
+     await touch(end)
+     assert(await p.evaluate(()=>window.cancelDelivered),'touch cancellation never delivered')
+   }else await touch(end)
    await restore(false)
    await stopped()
    console.log('PASS no ghost attack after offline '+end)

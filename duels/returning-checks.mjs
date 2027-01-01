@@ -23,7 +23,7 @@ try{
   await p.addInitScript(()=>Object.defineProperty(navigator,'clipboard',{value:{writeText:async t=>{window.observerKey=t}}}))
   p.on('pageerror',e=>errors.push(e.message))
   p.on('websocket',ws=>ws.on('framereceived',e=>{const d=JSON.parse(e.payload);if(d.game&&d.people)frames[i].push([d.matchId,d.phase,d.game.players.map(p=>p.kind),d.series,d.game.players.map(p=>p.hp)])}))
-  await p.goto(url,{timeout:75000});assert.equal(await p.title(),'Aetherborn 2.8.3')
+  await p.goto(url,{timeout:75000});assert.equal(await p.title(),'Aetherborn 2.8.4')
   await p.selectOption('#quality',{index:3});return p
  }))
  await a.selectOption('#format','quick');await a.fill('#name','Vega');await a.click('#private');await a.click('#create')
