@@ -1558,7 +1558,7 @@ function consolidate(root){
       b.hit = Math.max(0, b.hit - dt);
       b.attack = Math.max(0, b.attack - dt);
     }
-    const debrisPool=[];
+    const debrisPool=Array.from({length:48},()=>new T.Mesh(rock,hot));
     const effects = [],
       shots = [],
       sphere = new T.SphereGeometry(1, 8, 6),
@@ -1608,12 +1608,32 @@ function consolidate(root){
     function flare(p,kind,size){
       stamp(planeGlow,glows[kind],p,size,size,1,camera.quaternion)
     }
+    // Scratch storage for this pass only. stamp copies transforms to the
+    // meshes. No hitbox, shot history or animation target stores a reference.
+    const fxPoints=Array.from({length:160},()=>V());
+    const fxTurns=Array.from({length:40},()=>new T.Quaternion());
+    let nextPoint=0,nextTurn=0;
+    function fxPoint(x=0,y=0,z=0){
+      const j=nextPoint++;
+      return (fxPoints[j]??(fxPoints[j]=V())).set(x,y,z)
+    }
+    function fxCopy(v){return fxPoint(v.x,v.y,v.z)}
+    function fxTurn(){
+      const j=nextTurn++;
+      return fxTurns[j]??(fxTurns[j]=new T.Quaternion())
+    }
     const fxCache=[];
+    // Reserve inactive objects without adding them to the render tree.
+    // Use them in creation order to preserve transparent tie breaking.
+    const reserveFX=Array.from({length:128},()=>new T.Mesh(fxBall,fxWhite));
     let drawn=0;
     function stamp(geo,mat,pos,x,y,z,q){
       let o=fxCache[drawn++];
-      if(!o){o=obj(scene,geo,mat);fxCache.push(o)}
-      o.visible=true;o.geometry=geo;o.material=mat;o.position.copy(pos);o.scale.set(x,y,z);
+      if(!o){
+        o=reserveFX[drawn-1]||new T.Mesh(geo,mat);
+        scene.add(o);fxCache.push(o)
+      }
+      o.visible=o.matrixWorldAutoUpdate=true;o.geometry=geo;o.material=mat;o.position.copy(pos);o.scale.set(x,y,z);
       if(q)o.quaternion.copy(q);else o.rotation.set(0,0,0);
       return o
     }
@@ -1643,17 +1663,16 @@ function consolidate(root){
       return V(Math.cos(a)*r,Math.sin(pi*u*.74)+k*.123*Math.sin(pi*u),Math.sin(a)*r)
     });
     const forward=V(0,0,1);
-    function aim(axis){return new T.Quaternion().setFromUnitVectors(forward,axis.clone().normalize())}
+    function aim(axis){return fxTurn().setFromUnitVectors(forward,fxCopy(axis).normalize())}
     function haloAt(p,size,material){
       stamp(fxRing,material,p,size,size,size).rotation.x=-pi/2
     }
     function missile(s,actor,extra){
-      const c=palette[actor.i],dir=V(Math.sin(s.a),0,Math.cos(s.a)),q=aim(dir);
+      const c=palette[actor.i],dir=fxPoint(Math.sin(s.a),0,Math.cos(s.a)),q=aim(dir);
       // Do not extrapolate the first visible release past the jaw on a
       // slow frame. Later snapshots start at their actual simulation tick.
       if(!s.k&&s.life===31&&!actor.launches?.has(s.id))extra=0;
-      let p=V(s.x,s.y,s.z).addScaledVector(dir,extra);
-      const mouth=actor.jaw.localToWorld(V(0,.08,actor.i?.76:1.13));
+      let p=fxPoint(s.x,s.y,s.z).addScaledVector(dir,extra);
       // A travelling front at ground level should not snap back to the jaw.
       if(s.k){
         p.y=.1;
@@ -1661,14 +1680,14 @@ function consolidate(root){
         const swell=(s.crest?2.22:1.04)+.061*Math.sin(8*time);
         stamp(breaker,flamePaint,p,width,swell,1.28,q);
         // A narrow rising breaker is locked in at cast time for flying targets.
-        const foamAt=p.clone().addScaledVector(dir,-.75);
+        const foamAt=fxCopy(p).addScaledVector(dir,-.75);
         for(let i=0;i<3;i++){
           const r=.1+((time*2+i/3)%1);
-          stamp(blade,foam[1+i%2],foamAt.clone().addScaledVector(dir,1-r*1.44),width*(2+r),.76,1.32,q)
+          stamp(blade,foam[1+i%2],fxCopy(foamAt).addScaledVector(dir,1-r*1.44),width*(2+r),.76,1.32,q)
         }
         for(let j=-5;j<=5;j++){
           const y=(3.19-.028*j*j)*swell+.16*Math.sin(j+time*13);
-          const crest=V(j*.6*width,y,.74-.029*j*j).applyQuaternion(q).add(p);
+          const crest=fxPoint(j*.6*width,y,.74-.029*j*j).applyQuaternion(q).add(p);
           stamp(fxBall,foam[Math.abs(j)%2],crest,.52,.42,.55,q);
           const u=(time*2.75+j+6)%1;
           crest.addScaledVector(dir,.53+u*1.12);crest.y+=.39*Math.sin(u*pi)-u*u*1.24;
@@ -1682,39 +1701,41 @@ function consolidate(root){
       const speed=actor.i?1.18:1.02,travelled=(32-s.life)*speed;
       const launches=actor.launches??(actor.launches=new Map());
       if(!launches.has(s.id)){
-        const origin=V(s.x,s.y,s.z).addScaledVector(dir,-travelled);
+        const origin=fxPoint(s.x,s.y,s.z).addScaledVector(dir,-travelled);
         const target=round.players[1-s.i];
         const span=Math.max(.2,Math.min(8,dist(origin,target)-1.52)-speed);
+        // Both vectors outlive the current paint pass.
+        const mouth=actor.jaw.localToWorld(V(0,.08,actor.i?.76:1.13));
         launches.set(s.id,{mouth,span,offset:mouth.clone().sub(origin).addScaledVector(dir,-speed)})
       }
       const launch=launches.get(s.id);
       const headStart=Math.max(0,1-(travelled+extra-speed)/launch.span);
       p.addScaledVector(launch.offset,headStart);
       const trail=Math.min(3.8,Math.max(.1,p.distanceTo(launch.mouth)));
-      const back=p.clone().addScaledVector(dir,-trail);
+      const back=fxCopy(p).addScaledVector(dir,-trail);
       if(headStart>0&&p.distanceTo(launch.mouth)<3.8)back.copy(launch.mouth);
       flare(p,actor.i,3.85);
-      const ray=aim(p.clone().sub(back));
+      const ray=aim(fxCopy(p).sub(back));
       for(const spin of [-1,1]){
         stamp(wake,c[actor.i?0:1],p,spin*1.62,1.8,trail,ray).rotateZ(spin*time*12)
       }
       if(actor.i){
         // Pressure slug with a white nose and a series of breaking rings.
         stamp(fxBall,c[2],p,.62,.62,1.08,q);
-        stamp(fxBall,c[0],p.clone().addScaledVector(dir,.47),.44,.44,.82,q);
-        stamp(drop,c[1],p.clone().lerp(back,.5),.48,.48,.59*trail,ray);
+        stamp(fxBall,c[0],fxCopy(p).addScaledVector(dir,.47),.44,.44,.82,q);
+        stamp(drop,c[1],fxCopy(p).lerp(back,.5),.48,.48,.59*trail,ray);
         for(let i=0;i<3;i++){
           const u=(time*2.3+i/3)%1,r=.84-.49*u;
-          stamp(jetPulse,c[i%2],p.clone().lerp(back,u),r,r,r,ray)
+          stamp(jetPulse,c[i%2],fxCopy(p).lerp(back,u),r,r,r,ray)
         }
       }else{
-        const rot=new T.Quaternion().setFromUnitVectors(upAxis,back.clone().sub(p).normalize());
+        const rot=fxTurn().setFromUnitVectors(upAxis,fxCopy(back).sub(p).normalize());
         stamp(flameGeometry,flamePaint,p,.87,trail,.87,rot).rotateY(time*14);
         stamp(fxBall,c[1],p,.71,.71,.8,q);
-        stamp(fxBall,c[0],p.clone().addScaledVector(dir,.38),.51,.51,.64,q);
+        stamp(fxBall,c[0],fxCopy(p).addScaledVector(dir,.38),.51,.51,.64,q);
         for(let i=0;i<5;i++){
           const a=i*tau/5+time*11;
-          const at=V(.74*Math.cos(a),.74*Math.sin(a),-trail*.43).applyQuaternion(q).add(p);
+          const at=fxPoint(.74*Math.cos(a),.74*Math.sin(a),-trail*.43).applyQuaternion(q).add(p);
           stamp(drop,c[1+i%3],at,.17,.17,trail*(.32+.16*Math.cos(a)),q)
         }
       }
@@ -1754,42 +1775,42 @@ function consolidate(root){
     }
     function erupt(p,c,water,u,ultimate){
       const rise=Math.sin(pi*u)**.65,rad=(ultimate?3.13:2.53)*(.62+.38*u);
-      const base=V(p.x,.12,p.z),height=(ultimate?4.27:3.14)+Math.max(0,p.y-1.34);
-      flare(base.clone().add(V(0,1,0)),water,rad*2.35);
+      const base=fxPoint(p.x,.12,p.z),height=(ultimate?4.27:3.14)+Math.max(0,p.y-1.34);
+      flare(fxCopy(base).add(fxPoint(0,1,0)),water,rad*2.35);
       stamp(attackRing,c[1],base,rad,rad,rad).rotation.x=-pi/2;haloAt(base,rad*.86,c[2]);
       for(let j=0;j<(ultimate?9:6);j++){
         let a=j*tau/(ultimate?9:6)+time*(water?4:.64);
-        let v=V(Math.sin(a),0,Math.cos(a)),h=rise*height*(.72+.27*Math.cos(j*4.45));
+        let v=fxPoint(Math.sin(a),0,Math.cos(a)),h=rise*height*(.72+.27*Math.cos(j*4.45));
         if(water){
           stamp(plume,foam[1+j%3],base,rad,h,rad).rotation.y=a;
           if(j%2===0)stamp(plume,foam[0],base,rad*.93,h*1.04,rad*.93).rotation.y=a+.08;
         }else{
-          const foot=base.clone().addScaledVector(v,rad*.68);
+          const foot=fxCopy(base).addScaledVector(v,rad*.68);
           const o=stamp(flameGeometry,flamePaint,foot,rad*.29,h*1.27,rad*.28);
           o.rotation.order='YXZ';o.rotation.y=a;o.rotation.x=.14+.14*Math.sin(time*15+j);
           const fork=stamp(flameGeometry,flamePaint,foot,rad*.136,h*.74,rad*.14);
           fork.rotation.order='YXZ';fork.rotation.y=a+.46;fork.rotation.x=.51;
         }
-        let tip=base.clone().addScaledVector(v,rad*(.65+u)).add(V(0,h*1.14,0));
+        let tip=fxCopy(base).addScaledVector(v,rad*(.65+u)).add(fxPoint(0,h*1.14,0));
         stamp(water?fxBall:drop,c[j%3],tip,.112,.24,.112).rotation.z=Math.cos(a);
       }
     }
     function castArt(b){
       const k=b.move,u=b.age/b.duration;
       if(!(u>=0&&u<1))return;
-      const c=palette[b.i],mouth=b.jaw.localToWorld(V(0,.08,b.i?.78:1.15));
-      const end=b.target,axis=end.clone().sub(mouth),q=aim(axis),r=Math.sin(pi*u);
+      const c=palette[b.i],mouth=b.jaw.localToWorld(fxPoint(0,.08,b.i?.78:1.15));
+      const end=b.target,axis=fxCopy(end).sub(mouth),q=aim(axis),r=Math.sin(pi*u);
       if(k===5&&!b.i&&!b.quenched){
         erupt(end,c,0,u,true);
         for(let j=0;j<8;j++){
-          const a=j*tau/8,at=V(end.x,.16,end.z),v=V(Math.cos(a),0,Math.sin(a));
-          stamp(drop,c[1],at.clone().addScaledVector(v,1.85),.24*r,.1,2*r,aim(v));
-          stamp(drop,boulder,at.addScaledVector(v,u*4).add(V(0,r*(3+j%3),0)),.24*r,.47*r,.34*r).rotation.x=u*9
+          const a=j*tau/8,at=fxPoint(end.x,.16,end.z),v=fxPoint(Math.cos(a),0,Math.sin(a));
+          stamp(drop,c[1],fxCopy(at).addScaledVector(v,1.85),.24*r,.1,2*r,aim(v));
+          stamp(drop,boulder,at.addScaledVector(v,u*4).add(fxPoint(0,r*(3+j%3),0)),.24*r,.47*r,.34*r).rotation.x=u*9
         }
       }
       if(k===2){
         const yaw=round.players[actors.indexOf(b)].dir??b.g.rotation.y,scale=b.g.scale.x;
-        const at=b.pos.clone().add(V(2.62*Math.sin(yaw),2.42*scale,2.62*Math.cos(yaw)));
+        const at=fxCopy(b.pos).add(fxPoint(2.62*Math.sin(yaw),2.42*scale,2.62*Math.cos(yaw)));
         // Lead edge reaches the opponent first, followed by tapered claw marks.
         const contact=.1/b.duration;
         // Trace the first claw tip through the follow-through without extending the hitbox.
@@ -1799,7 +1820,7 @@ function consolidate(root){
             const progress=u-z*.028;
             if(progress<.08)break;
             const angle=yaw+side*(progress-contact)*3.8;
-            const tip=at.clone().add(V(Math.sin(angle)*2.4,side*(progress-.27)*2.15,Math.cos(angle)*2.4));
+            const tip=fxCopy(at).add(fxPoint(Math.sin(angle)*2.4,side*(progress-.27)*2.15,Math.cos(angle)*2.4));
             const r=(1-z/7)*Math.sin(pi*u)*.27;
             stamp(drop,c[z%2],tip,r,r,r*2.2).rotation.y=angle+pi*.5
           }
@@ -1813,7 +1834,7 @@ function consolidate(root){
           arc.position.y+=b.i?.17*j:(j-1)*.68;
           arc.rotation.y+=b.i?-.37*j:.17*j;
           const a=arc.rotation.y;
-          stamp(b.i?fxBall:drop,c[1],at.clone().add(V(3.7*span*Math.cos(a),.37*j,-3.7*span*Math.sin(a))),.25*span,.25*span,.52*span)
+          stamp(b.i?fxBall:drop,c[1],fxCopy(at).add(fxPoint(3.7*span*Math.cos(a),.37*j,-3.7*span*Math.sin(a))),.25*span,.25*span,.52*span)
         }
       }
       // A short-lived muzzle flash ends when the projectile separates.
@@ -1825,13 +1846,13 @@ function consolidate(root){
         stamp(jetPulse,c[1],mouth,size*1.65,size*1.65,size,q);
       }
       if(k===5&&!b.i&&!b.quenched){
-        const center=end.clone().add(V(0,1.1,0));
+        const center=fxCopy(end).add(fxPoint(0,1.1,0));
         for(let j=0;j<4;j++){
           const a=j*pi/2+u*6.28;
-          let p=center.clone().add(V(2.55*Math.sin(a),0,2.55*Math.cos(a)));
+          let p=fxCopy(center).add(fxPoint(2.55*Math.sin(a),0,2.55*Math.cos(a)));
           if(b.i){
             const rad=(1.45+.42*j)*r;
-            stamp(fxRing,c[j%3],center.clone().add(V(0,j*.76,0)),rad,rad,rad).rotation.set(pi/2+.28*Math.cos(a),0,.3)
+            stamp(fxRing,c[j%3],fxCopy(center).add(fxPoint(0,j*.76,0)),rad,rad,rad).rotation.set(pi/2+.28*Math.cos(a),0,.3)
           }else{
             let f=Math.min(1,u*1.66-j*.13);f=Math.max(0,f);
             p.lerp(center,f);p.y+=3.73*(1-f*f);
@@ -1844,20 +1865,21 @@ function consolidate(root){
       }
     }
     function paintCombat(frameStart=performance.now()){
+      nextPoint=nextTurn=0;
       drawn=0;basin.value.z=-1;
       for(const b of actors){
         if(b.age<b.duration)castArt(b);
         if(b.impact<.31){
-          const u=b.impact/.31,c=palette[b.blocked?b.i:b.foe.i],p=b.pos.clone().add(V(0,1.44,0));
-          const view=camera.position.clone().sub(p).normalize(),q=aim(view),rad=.63+2.16*u;
+          const u=b.impact/.31,c=palette[b.blocked?b.i:b.foe.i],p=fxCopy(b.pos).add(fxPoint(0,1.44,0));
+          const view=fxCopy(camera.position).sub(p).normalize(),q=aim(view),rad=.63+2.16*u;
           // These sparks sit just above the visible hide and armor.
           p.addScaledVector(view,1.56*b.g.scale.x);
           flare(p,b.blocked?b.i:b.foe.i,4*(1-u));
           stamp(attackRing,c[b.blocked?1:0],p,rad,rad,1-u,q);
           for(let j=0;j<9;j++){
             let a=j*tau/9,r=(1-u)*.185;
-            const v=V(Math.cos(a),Math.sin(a),0).applyQuaternion(q);
-            stamp(drop,c[j%3],p.clone().addScaledVector(v,rad*(1+.42*Math.sin(j*7))),r,r,r*6,aim(v))
+            const v=fxPoint(Math.cos(a),Math.sin(a),0).applyQuaternion(q);
+            stamp(drop,c[j%3],fxCopy(p).addScaledVector(v,rad*(1+.42*Math.sin(j*7))),r,r,r*6,aim(v))
           }
         }
       }
@@ -1869,7 +1891,7 @@ function consolidate(root){
         const fraction=playing?Math.max(0,Math.min(.94,(frameStart-latest)*.03)):0;
         for(const s of round.shots)missile(s,actors[s.i],fraction*(s.k?.61:actors[s.i].i?1.18:1.02))
       }
-      for(let i=drawn;i<fxCache.length;i++)fxCache[i].visible=false;
+      for(let i=drawn;i<fxCache.length;i++)fxCache[i].visible=fxCache[i].matrixWorldAutoUpdate=false;
     }
 const falls=light(0xbafaff),melt=light(0xff951c);
 const cascades=[];
@@ -2078,16 +2100,16 @@ function terrain(){
    if(arenaIndex||!layer.visible)continue;
    for(let j=0;j<6;j++){
      const u=(time*(.92+.04*(j%3))+j*.39)%1;
-     const thread=stamp(fxBall,falls,V(x+.52*(j-2.5)*(1+u*.35),.23+(tier+.36)*(1-u*u),z-sign*(1.36+u*1.92)),.048,.19+.52*u,.054);
+     const thread=stamp(fxBall,falls,fxPoint(x+.52*(j-2.5)*(1+u*.35),.23+(tier+.36)*(1-u*u),z-sign*(1.36+u*1.92)),.048,.19+.52*u,.054);
      thread.rotation.x=sign*(.075+.29*(1-u))
    }
  }
  for(const [x,z] of round.pillars||[]){
    const j=x<0?0:x>0?1:z<0?2:3;
-   stamp(glacialRocks[j],glacialMaterial,V(x,0,z),1,1,1).rotation.y=j*.81;
+   stamp(glacialRocks[j],glacialMaterial,fxPoint(x,0,z),1,1,1).rotation.y=j*.81;
  }
  for(const a of round.zones||[]){
-  const p=V(a.x,.084,a.z),r=a.r*Math.min(1,a.life/9),wet=['water','vortex'].includes(a.type);
+  const p=fxPoint(a.x,.084,a.z),r=a.r*Math.min(1,a.life/9),wet=['water','vortex'].includes(a.type);
   if(a.type==='lake'){
     // An independent aperture for each lagoon lets two Aquoros dive at once.
     if(state.phase!=='over'&&actors.some(local=>local.i&&local.swim&&local.pos.y<-.66&&Math.hypot(local.pos.x-p.x,local.pos.z-p.z)<r)){
@@ -2095,62 +2117,62 @@ function terrain(){
       // The horizon must sit below this bed. Extend the camera rays from
       // the waterline down to it, covering the aperture at shallow angles.
       const eye=camera.position,reach=(eye.y+3.9)/Math.max(.1,eye.y+.015);
-      const center=V(eye.x+(a.x-eye.x)*reach,-3.9,eye.z+(a.z-eye.z)*reach);
+      const center=fxPoint(eye.x+(a.x-eye.x)*reach,-3.9,eye.z+(a.z-eye.z)*reach);
       stamp(floorDisk,seabed,center,r*reach,1,r*reach);
       stamp(floorDisk,lakeSurface,p,r-.13,1,r-.13);
     }
     for(let n=0;n<5;n++){
      const f=.7+.3*Math.sin(3*time+5*n);
-     stamp(fxBall,falls,V(p.x+Math.cos(n*4)*Math.min(3.41,r*.68),.042,p.z+Math.sin(n*4)*Math.min(3.41,r*.68)+Math.sin(time+4*n)*.4),.54*f,.017,.052)
+     stamp(fxBall,falls,fxPoint(p.x+Math.cos(n*4)*Math.min(3.41,r*.68),.042,p.z+Math.sin(n*4)*Math.min(3.41,r*.68)+Math.sin(time+4*n)*.4),.54*f,.017,.052)
     }
     continue
   }
   if(a.type==='steam'){
-   for(let i=0;i<7;i++)stamp(fxBall,mistMat,V(p.x+Math.cos(i*4)*1.26,1.23+.74*Math.sin(time*3+i),p.z+Math.sin(i*4)),1.4,1.15,1.1);
+   for(let i=0;i<7;i++)stamp(fxBall,mistMat,fxPoint(p.x+Math.cos(i*4)*1.26,1.23+.74*Math.sin(time*3+i),p.z+Math.sin(i*4)),1.4,1.15,1.1);
    continue
   }
   stamp(floorDisk,wet?poolMat:a.type==='stone'||a.type==='ash'?boulder:lavaMat,p,r,1,r);
   if(a.type==='stone'||a.type==='ash')continue;
-  haloAt(V(p.x,.146,p.z),r*(.87+.08*Math.sin(time*6)),wet?ice:hot);
-  if(!wet)for(let j=0;j<7;j++)stamp(drop,boulder,V(a.x+.47*r*Math.cos(j*4),.144,a.z+.47*r*Math.sin(j*4)),.18*r,.055,.39*r).rotation.y=-j*4;
+  haloAt(fxPoint(p.x,.146,p.z),r*(.87+.08*Math.sin(time*6)),wet?ice:hot);
+  if(!wet)for(let j=0;j<7;j++)stamp(drop,boulder,fxPoint(a.x+.47*r*Math.cos(j*4),.144,a.z+.47*r*Math.sin(j*4)),.18*r,.055,.39*r).rotation.y=-j*4;
  }
  for(let i=0;i<2;i++){
   const p=round.players[i],b=actors[i],q=actors[1-i];
   if(state.phase==='intro'&&p.kind&&b.swim&&b.pos.y> -2.25){
    const splash=1.7+.64*Math.cos(time*12);
-   for(let j=0;j<3;j++)haloAt(V(b.pos.x,.12+j*.095,b.pos.z),splash+j*.45,foam[j])
+   for(let j=0;j<3;j++)haloAt(fxPoint(b.pos.x,.12+j*.095,b.pos.z),splash+j*.45,foam[j])
   }
   if(p.wind){
    if(round.rest||state.phase!=='fight')continue;
    const charge=1-p.wind/(p.kind?14:16),c=palette[p.kind];
    if(!p.kind){
-    const focus=V(p.tx,.25,p.tz);
+    const focus=fxPoint(p.tx,.25,p.tz);
     stamp(attackRing,c[2],focus,3.7,3.7,1).rotation.x=-pi/2;
     const radius=3.3-2.42*charge;
     stamp(attackRing,c[1],focus,radius,radius,1).rotation.x=-pi/2
    }else{
     // Converging foam marks the locked travel direction during the windup.
-    const axis=V(Math.sin(p.dir),0,Math.cos(p.dir)),rot=aim(axis);
+    const axis=fxPoint(Math.sin(p.dir),0,Math.cos(p.dir)),rot=aim(axis);
     for(let j=0;j<3;j++){
       const d=3.1+2.7*j+charge;
-      const at=V(p.x,.3,p.z).addScaledVector(axis,d);
+      const at=fxPoint(p.x,.3,p.z).addScaledVector(axis,d);
       stamp(blade,c[j%2],at,(p.crest?.73:1)*(2.85-j*.42),1,1.77,rot);
       if(p.crest){
-        const rise=V(at.x,1.1+j*1.64+charge,at.z);
+        const rise=fxPoint(at.x,1.1+j*1.64+charge,at.z);
         stamp(fxRing,c[j%2],rise,1.64,1.64,1).rotation.x=pi/2
       }
     }
    }
-   const chargeAt=b.jaw.localToWorld(V(0,.08,b.i?.78:1.15)),r=.31+.55*charge;
+   const chargeAt=b.jaw.localToWorld(fxPoint(0,.08,b.i?.78:1.15)),r=.31+.55*charge;
    stamp(fxBall,c[1],chargeAt,r,r,r);
    flare(chargeAt,b.i,2+4.5*charge)
   }
-  if(p.burn)flare(b.pos.clone().add(V(0,1.8,0)),0,2.4+.7*Math.sin(time*22));
-  if(p.dash)for(let n=1;n<=4;n++)stamp(drop,palette[p.kind][1],b.pos.clone().add(V(-p.dx*.57*n,1+p.y*.02,-p.dz*.57*n)),.11,.14,.64,aim(V(p.dx,0,p.dz)));
+  if(p.burn)flare(fxCopy(b.pos).add(fxPoint(0,1.8,0)),0,2.4+.7*Math.sin(time*22));
+  if(p.dash)for(let n=1;n<=4;n++)stamp(drop,palette[p.kind][1],fxCopy(b.pos).add(fxPoint(-p.dx*.57*n,1+p.y*.02,-p.dz*.57*n)),.11,.14,.64,aim(fxPoint(p.dx,0,p.dz)));
   if(p.dive){
-   for(let j=0;j<8;j++)stamp(fxBall,fxIce,V(p.x+.68*Math.sin(j*5),.15+.55*((time+j*.31)%1),p.z+.66*Math.cos(j*5)),.075,.085,.075);
+   for(let j=0;j<8;j++)stamp(fxBall,fxIce,fxPoint(p.x+.68*Math.sin(j*5),.15+.55*((time+j*.31)%1),p.z+.66*Math.cos(j*5)),.075,.085,.075);
 
-   for(let j=0;j<3;j++)haloAt(V(p.x+Math.sin(time+j*2)*2,.23,p.z+Math.cos(time+j*2)*2),.74+.28*Math.sin(time*7+j),ice);
+   for(let j=0;j<3;j++)haloAt(fxPoint(p.x+Math.sin(time+j*2)*2,.23,p.z+Math.cos(time+j*2)*2),.74+.28*Math.sin(time*7+j),ice);
   }
   const clashing=round.clash&&b.localJet!==0&&q.localJet!==0;
   const heading=b.jetAim??p.aim??p.angle;
@@ -2158,48 +2180,48 @@ function terrain(){
   const opponent=round.players[1-i];
   const distance=Math.hypot(p.x-opponent.x,p.z-opponent.z),reach=p.jetRange??14;
   const d=Math.min(distance,reach)*(clashing?.5:1);
-  const start=b.jaw.localToWorld(V(0,.042,b.i?.78:1.137));
-  const end=V(p.x+Math.sin(heading)*d,q.pos.y+1.64,p.z+Math.cos(heading)*d);
+  const start=b.jaw.localToWorld(fxPoint(0,.042,b.i?.78:1.137));
+  const end=fxPoint(p.x+Math.sin(heading)*d,q.pos.y+1.64,p.z+Math.cos(heading)*d);
   if(opponent.dive&&!opponent.exposed)end.y=.19;
   if(reach<distance)end.y=T.MathUtils.lerp(p.y+2.4,end.y,reach/distance);
   if(clashing){
     // Beams share one collision point, even at different altitudes or when
     // the combatants are closer than the combined length of both snouts.
-    const other=q.jaw.localToWorld(V(0,.042,q.i?.78:1.137));
+    const other=q.jaw.localToWorld(fxPoint(0,.042,q.i?.78:1.137));
     end.copy(start).lerp(other,.5);
     if((end.x-start.x)*Math.sin(heading)+(end.z-start.z)*Math.cos(heading)<0)start.copy(end)
-  }else if(distance>0&&d<Math.hypot(start.x-p.x,start.z-p.z))start.lerp(V(p.x,start.y,p.z),.76);
-  const v=end.clone().sub(start),axis=aim(v),len=v.length();
+  }else if(distance>0&&d<Math.hypot(start.x-p.x,start.z-p.z))start.lerp(fxPoint(p.x,start.y,p.z),.76);
+  const v=fxCopy(end).sub(start),axis=aim(v),len=v.length();
   // Spray leaves the tip along the impact normal and falls away from the beam.
   if(clashing||reach<distance)for(let j=0;j<5;j++){
     const t=(time*3+j*.23)%1,a=j*2.4;
-    const spray=V(Math.sin(a)*t,Math.cos(a)*t,-t*t).applyQuaternion(axis).add(end);
+    const spray=fxPoint(Math.sin(a)*t,Math.cos(a)*t,-t*t).applyQuaternion(axis).add(end);
     stamp(drop,palette[b.i][j%2],spray,.09,.12,.37*(1-t),axis)
   }
   if(len<.05){flare(end,b.i,4);continue}
   const c=palette[b.i];
   if(b.i){
-   const rot=new T.Quaternion().setFromUnitVectors(upAxis,v.clone().normalize());
-   stamp(jetCore,c[1],start.clone().lerp(end,.5),.45,len,.45,rot);
+   const rot=fxTurn().setFromUnitVectors(upAxis,fxCopy(v).normalize());
+   stamp(jetCore,c[1],fxCopy(start).lerp(end,.5),.45,len,.45,rot);
    stamp(coil,c[0],start,.6,.6,len,axis).rotateZ(time*19);
    stamp(coil,c[2],start,.55,.55,len,axis).rotateZ(time*19+pi);
    for(let j=0;j<5;j++){
      const u=(time*2.7+j*.2)%1,r=.59+.25*u;
-     stamp(jetPulse,c[0],start.clone().lerp(end,u),r,r,r,axis)
+     stamp(jetPulse,c[0],fxCopy(start).lerp(end,u),r,r,r,axis)
    }
   }else{
-   const rot=new T.Quaternion().setFromUnitVectors(upAxis,v.clone().normalize());
-   stamp(jetCore,c[1],start.clone().lerp(end,.5),.32,len,.32,rot);
+   const rot=fxTurn().setFromUnitVectors(upAxis,fxCopy(v).normalize());
+   stamp(jetCore,c[1],fxCopy(start).lerp(end,.5),.32,len,.32,rot);
    // Overlap flowing tongues of unequal length and light the core all
    // the way from the muzzle to the server-confirmed stopping point.
    stamp(coil,c[0],start,.55,.56,len,axis).rotateZ(time*15);
    for(let j=0;j<8;j++){
     const u=(time*1.9+j/8)%1,r=(.36+.79*u)*(.92+.26*Math.sin(j*4+time*9));
     const a=j*2.36+time*6;
-    let here=start.clone().lerp(end,u);
-    here.add(V(Math.cos(a)*u*.49,Math.sin(a)*u*.45,0).applyQuaternion(axis));
+    let here=fxCopy(start).lerp(end,u);
+    here.add(fxPoint(Math.cos(a)*u*.49,Math.sin(a)*u*.45,0).applyQuaternion(axis));
     stamp(flameGeometry,flamePaint,here,r,Math.min(len*(1-u),len*(.41+.15*Math.cos(a))),r,rot).rotateY(j*2.4+time*11);
-    stamp(drop,c[j%3],here.add(V(0,r*1.11,0)),.135,.15,r*.61,axis)
+    stamp(drop,c[j%3],here.add(fxPoint(0,r*1.11,0)),.135,.15,r*.61,axis)
    }
   }
   const pulse=.73+.18*Math.sin(35*time);
@@ -2213,10 +2235,14 @@ function terrain(){
 // their original rendering passes.
 const instanceSets=new Map(),batched=[],lodSwaps=[];
 const sharedFX=new T.MeshBasicMaterial({side:T.DoubleSide});
-function queueInstance(o){
- const m=o.material;
- if(!o.visible||!m.isMeshBasicMaterial||m.transparent||m.map||(m.vertexColors&&m!==flamePaint)||m.side!==T.DoubleSide)return;
- const g=o.geometry;
+// Volcanic Hit can throw fifteen lit rocks on the same frame. They must
+// keep the Standard shader, including its normal and light response, and
+// must never enter the unlit drop group that shares this geometry.
+const stoneBatch=new T.InstancedMesh(drop,boulder,32);
+stoneBatch.instanceMatrix.setUsage(T.DynamicDrawUsage);
+stoneBatch.frustumCulled=false;stoneBatch.visible=false;stoneBatch.count=0;
+scene.add(stoneBatch);
+function effectInstances(g,m){
  let set=instanceSets.get(g);
  if(!set){
    // Flame tongues and the crest are vertex-painted. These geometries
@@ -2227,40 +2253,69 @@ function queueInstance(o){
    mesh.setColorAt(0,m.color);mesh.instanceColor.setUsage(T.DynamicDrawUsage);
    scene.add(mesh);set={mesh};instanceSets.set(g,set)
  }
- const batch=set.mesh;
+ return set.mesh
+}
+function queueInstance(o){
+ if(compactMode&&o.visible&&o.geometry===drop&&o.material===boulder&&stoneBatch.count<stoneBatch.instanceMatrix.count){
+   o.updateMatrix();stoneBatch.setMatrixAt(stoneBatch.count++,o.matrix);
+   batched.push(o);o.visible=false;return
+ }
+ const m=o.material;
+ if(!o.visible||!m.isMeshBasicMaterial||m.transparent||m.map||(m.vertexColors&&m!==flamePaint)||m.side!==T.DoubleSide)return;
+ const batch=effectInstances(o.geometry,m);
  if(batch.count>=batch.instanceMatrix.count)return;
  o.updateMatrix();batch.setMatrixAt(batch.count,o.matrix);batch.setColorAt(batch.count,m.color);
  batch.count++;batched.push(o);o.visible=false
 }
-// Submit the rigid sections of each fighter together on mobile WebGL.
-// Only joint matrices change every frame. Flexible sections, eyes and
-// removable scuffs keep their own geometry. The CPU path still sees the
-// original scene, including identical pose and wear information.
+// Group the mobile fighter in a single draw. Consolidated parts and
+// scuffs are joint-local, so several meshes may share one transform.
+// Keep the flexible vertices contiguous for two small ranged uploads.
+// Append the marks by severity, changing only draw count at HP thresholds.
 const mobileRigs=new WeakMap(),rigPass=[];
 function mobileRig(b){
- const parts=[];
+ const parts=[],flex=[],joints=[],marks=b.wear.marks.slice().sort((a,b)=>a.tier-b.tier);
  let vertices=0,indices=0;
+ function add(o,geo,node){
+   let id=joints.indexOf(node);
+   if(id===-1){id=joints.length;joints.push(node)}
+   parts.push({o,geo,id,offset:vertices,version:geo.attributes.color.version});
+   vertices+=geo.attributes.position.count;indices+=geo.index.count
+ }
  b.g.traverseVisible(o=>{
    if(!o.isMesh||o.material!==b.paint||!o.geometry.index||o.geometry.userData.scuff)return;
-   const full=o.geometry;
-   if(full.attributes.position.usage===T.DynamicDrawUsage)return;
-   const geo=full.userData.facial?full:reducedBodies.get(full)||full;
-   parts.push({o,geo,offset:vertices,version:geo.attributes.color.version});
-   vertices+=geo.attributes.position.count;indices+=geo.index.count
+   const full=o.geometry,geo=full.userData.facial?full:reducedBodies.get(full)||full;
+   if(geo.attributes.position.usage===T.DynamicDrawUsage)flex.push({o,geo});
+   else add(o,geo,o.parent)
  });
+ const flexStart=vertices,rigidCount=parts.length;
+ for(const {o,geo} of flex){
+   if(joints.length>=32&&!joints.includes(o.parent))break;
+   add(o,geo,o.parent)
+ }
+ flex.length=parts.length-rigidCount;
+ const flexCount=vertices-flexStart,baseCount=parts.length;
+ const drawCounts=[indices];
+ let mark=0;
+ for(let tier=1;tier<=4;tier++){
+   while(mark<marks.length&&marks[mark].tier===tier){
+     const {mesh,joint}=marks[mark++];add(mesh,mesh.geometry,joint)
+   }
+   drawCounts.push(indices)
+ }
  // 32 * (4+3) vectors leaves room for built-in matrices even at the
  // WebGL2 minimum of 256 vertex uniform vectors. Fall back for larger rigs.
- if(parts.length<2||parts.length>32||vertices>65535)return null;
+ if(joints.length<2||joints.length>32||vertices>65535)return null;
  const geo=new T.BufferGeometry();
  for(const key of ['position','normal','color'])geo.setAttribute(key,new T.BufferAttribute(new Float32Array(vertices*3),3));
+ for(const a of [geo.attributes.position,geo.attributes.normal])a.setUsage(T.DynamicDrawUsage);
  const joint=new Uint8Array(vertices),index=new Uint16Array(indices);
  let at=0;
- for(let i=0;i<parts.length;i++){
-   const {geo:g,offset}=parts[i];
+ for(const {geo:g,offset,id} of parts){
    for(const key of ['position','normal','color'])geo.attributes[key].array.set(g.attributes[key].array,offset*3);
-   joint.fill(i,offset,offset+g.attributes.position.count);
+   joint.fill(id,offset,offset+g.attributes.position.count);
    for(const j of g.index.array)index[at++]=offset+j
  }
+ parts.length=baseCount;
  geo.setAttribute('jointIndex',new T.BufferAttribute(joint,1));
  geo.setIndex(new T.BufferAttribute(index,1));
  const material=b.paint.clone();
@@ -2272,20 +2327,34 @@ function mobileRig(b){
  // This callback runs after the camera, world and animation transforms
  // have all been updated. Use inverse transpose for nonuniform joint scales.
  mesh.onBeforeRender=(renderer,world,camera)=>{
-   for(let i=0;i<parts.length;i++){
-     const o=parts[i].o;
+   for(let i=0;i<joints.length;i++){
+     const o=joints[i];
      o.modelViewMatrix.multiplyMatrices(camera.matrixWorldInverse,o.matrixWorld).toArray(eye,16*i);
      o.normalMatrix.getNormalMatrix(o.modelViewMatrix).toArray(normal,9*i)
    }
  };
  scene.add(mesh);
- return {mesh,parts}
+ return {mesh,parts,joints,marks,drawCounts,flexStart,flexCount,flex}
 }
 function queueRig(b){
  if(!mobileRigs.has(b))mobileRigs.set(b,mobileRig(b));
  const rig=mobileRigs.get(b);
  if(!rig)return;
- const {mesh,parts}=rig,col=mesh.geometry.attributes.color;
+ const {mesh,parts,marks,drawCounts,flexStart,flexCount,flex}=rig,col=mesh.geometry.attributes.color;
+ mesh.geometry.setDrawRange(0,drawCounts[b.wearTier||0]);
+ for(const {mesh:mark} of marks)if(mark.visible&&mark.parent){mark.visible=false;batched.push(mark)}
+ if(flexCount){
+   const {position,normal}=mesh.geometry.attributes;
+   let at=3*flexStart;
+   for(const {geo} of flex){
+     position.array.set(geo.attributes.position.array,at);
+     normal.array.set(geo.attributes.normal.array,at);
+     at+=geo.attributes.position.array.length
+   }
+   for(const a of [position,normal]){
+     a.clearUpdateRanges();a.addUpdateRange(3*flexStart,3*flexCount);a.needsUpdate=true
+   }
+ }
  for(const part of parts){
    const source=part.geo.attributes.color;
    if(part.version!==source.version){
@@ -2301,6 +2370,12 @@ function queueRig(b){
 // These proxy meshes never enter the scene or submit a draw.
 let clashPrepared=false;
 function primeClash(){
+ // Allocate the common stream, projectile and heavy groups while the
+ // title is visible. No GPU readback, dummy draw or on-screen effects.
+ for(const full of [fxBall,drop,coil,jetPulse,jetCore,fxRing,attackRing,rock,blade,breaker,flameGeometry]){
+   const geo=compactMode&&simpleFX.get(full)||full;
+   effectInstances(geo,full===breaker||full===flameGeometry?flamePaint:sharedFX)
+ }
  const preview=new T.Group();
  for(const [geo,material] of [[fxBall,sharedFX],[flameGeometry,flamePaint]]){
    const o=new T.InstancedMesh(geo,material,1);
@@ -2311,7 +2386,7 @@ function primeClash(){
  // The first tsunami and volcanic impact use different material
  // programs from the streams. Warm these behind the title as well.
  preview.add(new T.Mesh(fxBall,foam[0]),new T.Mesh(floorDisk,poolMat),
-             new T.Mesh(floorDisk,lavaMat),new T.Mesh(drop,boulder));
+             new T.Mesh(floorDisk,lavaMat),new T.Mesh(drop,boulder),new T.InstancedMesh(drop,boulder,1));
  renderer.compile(preview,camera,scene);
  clashPrepared=true
 }
@@ -2326,6 +2401,12 @@ function beginPass(){
  }
  for(const item of effects)queueInstance(item.o);
  for(const o of shatteredStone.meshes)if(o.visible)queueInstance(o);
+ if(stoneBatch.count){
+   // Quality changes can update materials on objects already in the scene.
+   stoneBatch.material=boulder;stoneBatch.visible=true;
+   const a=stoneBatch.instanceMatrix;
+   a.clearUpdateRanges();a.addUpdateRange(0,stoneBatch.count*a.itemSize);a.needsUpdate=true
+ }
  for(const {mesh} of instanceSets.values())if(mesh.count){
    mesh.visible=true;
    for(const a of [mesh.instanceMatrix,mesh.instanceColor]){
@@ -2351,7 +2432,7 @@ function finishPass(){
  for(let i=0;i<lodSwaps.length;i+=2)lodSwaps[i].geometry=lodSwaps[i+1];
  lodSwaps.length=0;
  for(const o of batched)o.visible=true;
- batched.length=0;
+ batched.length=0;stoneBatch.visible=false;stoneBatch.count=0;
  for(const {mesh} of instanceSets.values()){mesh.visible=false;mesh.count=0}
 }
 // Sample existing positions and colour stops so compact flame tongues keep
@@ -2681,7 +2762,7 @@ function surfaceMotion(){
     if(f>=1)continue;
     const r=(leaving?.46:1)+f*amp*(1.25+.37*Math.sin(j*7));
     const y=.14+(wet?1.18:.47)*4*f*(1-f)*amp*(.71+.33*Math.sin(6.8*j));
-    const here=V(src.x+r*Math.sin(a),y,src.z+r*Math.cos(a));
+    const here=fxPoint(src.x+r*Math.sin(a),y,src.z+r*Math.cos(a));
     const size=(1-f)*.107*amp;
     stamp(fxBall,wet?palette[1][j%3]:dustPuff,here,size,size*(1+2*Math.abs(2*f-1)),size).rotation.z=-.79*Math.sin(a)*(1-f);
    }
@@ -2691,7 +2772,7 @@ function surfaceMotion(){
   const walk=Math.min(1,speed/6);
   for(let j=0;j<4;j++){
     const f=(time*1.32+j*.25)%1,off=walk*(.13+f*1.93),w=.81+.77*f;
-    const v=V(p.x-Math.sin(a)*off,.078+.018*j,p.z-Math.cos(a)*off);
+    const v=fxPoint(p.x-Math.sin(a)*off,.078+.018*j,p.z-Math.cos(a)*off);
     stamp(wakeArc,foam[j%2],v,w,w*(.84+.14*walk),1).rotation.set(-pi/2,0,a+(j%2?pi:0)+f*.52)
   }
  }
@@ -2993,13 +3074,22 @@ function renderCinematic(r,enabled){
 // sample the same footprint. No shadow-camera pass, scene readback or
 // additional draw call is needed for the wings, tail or feet.
 const shadeSize=96, shadeSpan=16;
+const clearShadow=new Uint8Array(shadeSize*shadeSize*4);
+clearShadow.fill(255);
+for(let j=3;j<clearShadow.length;j+=4)clearShadow[j]=0;
 function contactShadow(){
  const n=shadeSize,pixels=new Uint8Array(n*n*4);
  pixels.fill(255);
  const tex=new T.DataTexture(pixels,n,n);
  tex.magFilter=tex.minFilter=T.LinearFilter;
  tex.needsUpdate=true;
- const plane=obj(scene,new T.PlaneGeometry(shadeSpan,shadeSpan),new T.MeshBasicMaterial({
+ const quad=new T.PlaneGeometry(shadeSpan,shadeSpan);
+ // Retain the full bounding sphere for culling and transparent sorting.
+ // Only the submitted quad shrinks, never the projected texture or mask.
+ quad.computeBoundingSphere();
+ quad.attributes.position.setUsage(T.DynamicDrawUsage);
+ quad.attributes.uv.setUsage(T.DynamicDrawUsage);
+ const plane=obj(scene,quad,new T.MeshBasicMaterial({
    map:tex,color:0x09132a,fog:false,transparent:true,depthWrite:false
  }));
  plane.rotation.x=-pi/2;
@@ -3007,6 +3097,24 @@ function contactShadow(){
  plane.userData.tmp=new Uint8Array(n*n);
  plane.userData.extent=[0,0,n,n];
  return plane
+}
+// Transparent black still incurs a texture fetch and blending. Follow the
+// padded support of the penumbra in four-texel increments. Keep the
+// original UV-to-ground mapping for every retained texel.
+function cropFootprint(shade,box){
+ const n=shadeSize;
+ const x0=Math.floor(box[0]/4)*4,x1=Math.ceil(box[2]/4)*4;
+ const y0=Math.floor(box[1]/4)*4,y1=Math.ceil(box[3]/4)*4;
+ const key=x0|(x1<<8)|(y0<<16)|(y1<<24);
+ if(key===shade.userData.crop)return;
+ shade.userData.crop=key;
+ const {position,uv}=shade.geometry.attributes;
+ for(let i=0;i<4;i++){
+   const u=((i&1)?x1:x0)/n,v=((i&2)?y0:y1)/n;
+   position.setXY(i,(u-.5)*shadeSpan,(v-.5)*shadeSpan);
+   uv.setXY(i,u,v)
+ }
+ position.needsUpdate=uv.needsUpdate=true
 }
 function castFootprint(b){
  const shade=b.shade,n=shadeSize,scale=n/(shadeSpan*shade.scale.x);
@@ -3089,9 +3197,23 @@ function castFootprint(b){
  // existing ground projection to keep samples inside the texture.
  box[0]=Math.max(0,minX-s-3);box[1]=Math.max(0,minZ-s-3);
  box[2]=Math.min(n,maxX+s+3);box[3]=Math.min(n,maxZ+s+3);
- for(let j=s;j<n*n-s;j++)tmp[j]=(mask[j-s]+2*mask[j]+mask[j+s])>>2;
- for(let j=0;j<s*n;j++)rgba[4*j+3]=rgba[4*(n*n-1-j)+3]=0;
- for(let j=s*n;j<n*n-s*n;j++)rgba[4*j+3]=(tmp[j-s*n]+2*tmp[j]+tmp[j+s*n])>>2;
+ if(renderer?.isWebGLRenderer)cropFootprint(shade,box);
+ // Filter only occupied rows plus the kernel support. Horizontal
+ // neighbours outside a row are transparent, never the adjacent row.
+ const left=Math.max(0,Math.floor(minX)-s),right=Math.min(n,Math.ceil(maxX)+s+1);
+ const low=Math.max(0,Math.floor(minZ)),high=Math.min(n,Math.ceil(maxZ)+1);
+ tmp.fill(0);rgba.set(clearShadow);
+ const a=Math.max(s,left),beyond=Math.min(n-s,right);
+ for(let y=low;y<high;y++){
+   const row=y*n;
+   for(let j=row+left;j<row+a;j++)tmp[j]=(2*mask[j]+mask[j+s])>>2;
+   for(let j=row+a;j<row+beyond;j++)tmp[j]=(mask[j-s]+2*mask[j]+mask[j+s])>>2;
+   for(let j=row+beyond;j<row+right;j++)tmp[j]=(mask[j-s]+2*mask[j])>>2
+ }
+ const stride=s*n,end=Math.min(n-s,high+s);
+ for(let y=Math.max(s,low-s);y<end;y++){
+   for(let j=y*n+left;j<y*n+right;j++)rgba[4*j+3]=(tmp[j-stride]+2*tmp[j]+tmp[j+stride])>>2
+ }
  tex.needsUpdate=true
 }
 

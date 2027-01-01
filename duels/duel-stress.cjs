@@ -97,7 +97,7 @@ async function prepare(b,i,expected){
    for(const e of g.events)if([1,5,11].includes(e.k)&&!s.events.has(e.id))s.events.set(e.id,{seat:e.i,kind:e.k,t:e.t,at})
  })
  await p.addInitScript(()=>{
-   const measure=window.__bench={frames:[],keys:[],visibility:[],sizes:[]}
+   const measure=window.__bench={frames:[],keys:[],visibility:[],sizes:[],timeline:[],tasks:[]}
    document.addEventListener('visibilitychange',()=>measure.visibility.push([performance.now(),document.visibilityState]))
    for(const event of ['keydown','keyup'])window.addEventListener(event,e=>{
       if(!e.repeat&&/^Digit[123]$/.test(e.code))measure.keys.push([performance.now(),event,e.code])
@@ -111,6 +111,16 @@ async function prepare(b,i,expected){
    document.addEventListener('pointerup',e=>{
      if(e.pointerId===finger){finger=null;measure.keys.push([performance.now(),'keyup','Digit2'])}
    },true)
+   const raf=window.requestAnimationFrame.bind(window)
+   const observer=new PerformanceObserver(list=>{
+     for(const t of list.getEntries())measure.tasks.push([t.startTime,t.duration])
+   })
+   observer.observe({entryTypes:['longtask']})
+   window.requestAnimationFrame=fn=>raf(t=>{
+     const n=measure.frames.length,start=performance.now()
+     try{return fn(t)}
+     finally{measure.timeline.push([t,start,performance.now(),n!==measure.frames.length])}
+   })
    const native=CanvasRenderingContext2D.prototype.putImageData
    CanvasRenderingContext2D.prototype.putImageData=function(...args){
      const out=native.apply(this,args),c=this.canvas
@@ -230,6 +240,7 @@ async function report(s){
    heavy:key(1)&&stats(d.frames,[[key(1),d.end]]),
    actions:[...s.events.values()].map(({seat,kind,t})=>[seat,({1:'projectile',11:'windup',5:'heavy'})[kind],t]),
    uses:[hold.at(-1)?.uses,s.snaps.at(-1)?.uses],endHP:s.snaps.at(-1)?.hp}
+ if(process.env.TRACE_FILE)require('node:fs').writeFileSync(process.env.TRACE_FILE+s.i+'.json',JSON.stringify({d,m,start,end,both,clash,heavy:key(1)}))
  console.log(JSON.stringify(m))
  if(!s.snaps.length||s.snaps.some(v=>v.arena!==hostArena||v.roomArena!==hostArena))
    errors.push([s.i,'host arena mismatch',hostArena])
