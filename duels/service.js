@@ -245,6 +245,22 @@ function mailEdge(db,stream,queued,busy,m,stamp,ping){
  stamp.early={seq:m.seq,held:m.held,actions:stamp.actions,moving:moving(m),
    reply:mailCommand(db,m,stream.code,stream.token,packCommand(m,ping,stamp),true).catch(()=>null)}
 }
+function msgStable(m,r,i){
+ return r.phase==='fight'&&!r.g.rest&&m.matchId===r.matchId&&
+   m.roundNo===r.g.number&&m.seq>=r.people[i].seq&&typeof m.held==='boolean'
+}
+// Queue a bounded continuation only on a slow socket. Changed controls
+// continue to use the urgent mailbox. Never allow a waiting movement
+// packet to jump ahead of a press, release, disconnect or room operation.
+function followUp(db,previous,m,stamp,ping){
+ const p=previous.offer,c=p?.next;
+ if(!c||stamp.arrived-p.at<45||m.op!=='input'||!Number.isSafeInteger(m.seq)||
+   m.seq<=p.seq||m.code!==c.code||m.token!==c.token||m.matchId!==c.match||
+   m.roundNo!==c.number||m.held!==c.held||moving(m)!==c.moving||
+   stamp.actions.some(a=>a.action>c.action))return;
+ c.parent={tag:p.tag,packet:p.packet};
+ return {context:c,msg:m,reply:rpc({DB:db},m,ping,c,stamp)}
+}
 async function handle(db,m,ping,stream,stamp){
  await prepare(db);
  let now=Date.now(),code=String(m.code||'').toUpperCase(),queue=m.op==='find';
@@ -273,10 +289,9 @@ async function handle(db,m,ping,stream,stamp){
   const packet=packCommand(m,ping,stamp);
   // Each authenticated seat owns a single inbox. Commit simulation snapshots
   // separately so that a faster writer can also consume its rival's commands.
-  // A live socket can calculate the next step from the last *committed*
-  // revision, then mail the newest command and CAS in one round trip.
-  // Both seats use the inbox returned by the previous transaction. No
-  // connection owns a room, and no uncommitted state is ever sent.
+  // Normally a socket computes from its last committed revision. A slow
+  // socket can also stage a continuation, conditional on that exact parent.
+  // No connection owns a room. Only the SQL readback is sent to clients.
   const cached=stream?.row;
   if(stream)stream.row=null;
   // A new press or release must enter the inbox immediately. Waiting a
@@ -294,7 +309,15 @@ async function handle(db,m,ping,stream,stamp){
   // movement alongside the usual compare-and-swap.
   const delivered=stamp.early?await stamp.early.reply:null;
   const early=delivered&&(delivered.rev>=cached?.rev||!cached);
-  let row=early?delivered:fast?cached:await mailCommand(db,m,code,tok,packet);
+  // The rival may already have a continuation in flight on a different
+  // Worker. A fresh press on an idle socket must invalidate stale cached
+  // branches just like mailEdge does for a busy one.
+  const urgent=stream?.pipeline&&!early&&!fast&&cached&&m.op==='input'&&
+    stream.token===tok&&stream.code===code&&stream.match===m.matchId&&
+    stream.number===m.roundNo&&stamp.arrived-(stream.urgentAt??-Infinity)>=160&&
+    (drive||stream.held!==(m.held===true)||actions.some(a=>a.action>stream.action));
+  if(urgent)stream.urgentAt=stamp.arrived;
+  let row=early?delivered:fast?cached:await mailCommand(db,m,code,tok,packet,urgent);
   if(!row)return {error:"Session expired"};
   for(let pass=0;pass<3;pass++){
    let r=JSON.parse(row.body),i=r.people.findIndex(p=>p.token===tok);
@@ -376,15 +399,35 @@ async function handle(db,m,ping,stream,stamp){
      // when the other socket just won. Its inbox remains available for the
      // next step. A conflict must not overwrite the winner or its timestamp.
      const sn=(early||fast)&&Number.isSafeInteger(m.seq)?m.seq:-1;
+     // A live WebSocket may prepare at most two dependent steady updates
+     // while this SQL response travels back. They may commit ONLY if this
+     // exact parent and its authenticated inbox were actually written.
+     // A revision number alone cannot tell which socket won a race.
+     const parent=stream?.parent;
+     const guard=parent?` AND json_extract(body,'$.commitTag')=? AND box${i}=?
+       AND COALESCE(json_extract(box${1-i},'$.op'),'input')='input'`:'';
+     const check=parent?[row.rev,parent.tag,parent.packet]:[row.rev];
+     const offer=stream?.pipeline&&sn>=0&&msgStable(m,r,i)&&!r.pause&&
+       (stream.depth||0)<2&&r.people.every(p=>now-freshAt(p)<500);
+     if(offer)r.commitTag=session();
+     const body=JSON.stringify(r);
+     if(offer)stream.offer={
+       at:Date.now(),packet,tag:r.commitTag,seq:sn,
+       next:{pipeline:true,depth:(stream.depth||0)+1,
+        row:{...row,body,updated:now,rev:row.rev+1,['box'+i]:packet},
+        code,moving:moving(m),token:tok,match:r.matchId,number:r.g.number,
+        held:m.held===true,action:r.people[i].action}
+     };
      const result=await db.prepare(`UPDATE duels_v5 SET
        box0=CASE WHEN ?=0 AND ?>COALESCE(json_extract(box0,'$.seq'),-1) AND COALESCE(json_extract(box0,'$.op'),'')!='leave' THEN ? ELSE box0 END,
        box1=CASE WHEN ?=1 AND ?>COALESCE(json_extract(box1,'$.seq'),-1) AND COALESCE(json_extract(box1,'$.op'),'')!='leave' THEN ? ELSE box1 END,
-       body=CASE WHEN rev=? THEN ? ELSE body END,
-       updated=CASE WHEN rev=? THEN ? ELSE updated END,
-       rev=CASE WHEN rev=? THEN rev+1 ELSE rev END
+       body=CASE WHEN rev=?${guard} THEN ? ELSE body END,
+       updated=CASE WHEN rev=?${guard} THEN ? ELSE updated END,
+       rev=CASE WHEN rev=?${guard} THEN rev+1 ELSE rev END
        WHERE code=? AND (json_extract(body,'$.people[0].token')=? OR json_extract(body,'$.people[1].token')=?)
-       RETURNING rev,body,updated,queue,box0,box1`).bind(i,sn,packet,i,sn,packet,row.rev,JSON.stringify(r),row.rev,now,row.rev,code,tok,tok).first();
+       RETURNING rev,body,updated,queue,box0,box1`).bind(i,sn,packet,i,sn,packet,...check,body,...check,now,...check,code,tok,tok).first();
      if(!result)return {error:'Room expired'};
+     if(stream)stream.committed=result.rev;
      const current=JSON.parse(result.body);
      if(stream&&current.phase==='fight'&&!current.pause&&!current.g.rest)
        Object.assign(stream,{row:result,code,moving:moving(m),token:tok,match:current.matchId,number:current.g.number,held:m.held===true,action:current.people[i].action});
@@ -454,7 +497,8 @@ export default {async fetch(req,env){
    if(req.headers.get('Origin')&&req.headers.get('Origin')!==u.origin)return new Response('Origin',{status:403});
    if(req.headers.get('Upgrade')?.toLowerCase()==='websocket'){
     const [client,server]=Object.values(new WebSocketPair());server.accept();
-    const stream={};
+    const stream={pipeline:true},following=[];
+    let tail=null,lastRevision=0,lastCode;
     let queued=null,busy=false,probe="",sent=0,ping=0;
     server.addEventListener('message',async e=>{
       if(typeof e.data!=='string'||e.data.length>1024)return;
@@ -463,6 +507,13 @@ export default {async fetch(req,env){
       if(!msg||typeof msg!=='object')return;
       let stamp=stampInput(msg,stream);
       if(busy){
+        const unchanged=!queued||queued.msg.op==='input'&&!queued.stamp.early&&
+          queued.msg.token===msg.token&&queued.msg.code===msg.code&&
+          queued.msg.held===msg.held&&moving(queued.msg)===moving(msg);
+        if(tail&&unchanged){
+          const child=followUp(env.DB,tail,msg,stamp,ping);
+          if(child){queued=null;following.push(child);tail=child.context;return}
+        }
         // Coalesce movement while a database write is in progress. Preserve
         // control operations over periodic input; unacknowledged actions retry.
         if(!queued||queued.msg.op==='input'||msg.op!=='input'){
@@ -474,9 +525,25 @@ export default {async fetch(req,env){
       try{
         do{
           busy={seq:msg.seq,held:msg.held,actions:stamp.actions,moving:moving(msg)};
-          let reply=await rpc(env,msg,ping,stream,stamp);reply.echo=msg.seq;
-          if(Date.now()-sent>2500){probe=session();sent=Date.now();reply.probe=probe}
-          server.send(JSON.stringify(reply));
+          stream.offer=null;stream.committed=0;tail=stream;
+          let item={context:stream,msg,reply:rpc(env,msg,ping,stream,stamp)};
+          do{
+            const reply=await item.reply,ctx=item.context;
+            // Readbacks may finish out of order. Never roll back to an older
+            // revision, and never publish the speculative base on a failed CAS.
+            if(ctx.committed&&lastCode===reply.code&&ctx.committed<lastRevision)continue;
+            if(ctx!==stream){
+              if(!ctx.committed)continue;
+              stream.row=ctx.row;
+              if(ctx.row)Object.assign(stream,{held:ctx.held,action:ctx.action,
+                number:ctx.number,match:ctx.match,moving:ctx.moving})
+            }
+            if(ctx.committed){lastRevision=ctx.committed;lastCode=reply.code}
+            reply.echo=item.msg.seq;
+            if(Date.now()-sent>2500){probe=session();sent=Date.now();reply.probe=probe}
+            server.send(JSON.stringify(reply));
+          }while((item=following.shift())&&server.readyState===1);
+          tail=null;
           msg=queued?.msg;stamp=queued?.stamp;queued=null
         }while(msg&&server.readyState===1)
       }catch{server.close()}finally{busy=false}
